@@ -311,6 +311,7 @@ local FeatureState = {
 	VeilVipDrop        = 0.5,
 	VeilVipMarker      = true,
 	VeilVipLine        = true,
+	VeilVipPanel       = true,
 	VeilVipLockManual = false,
 	VeilVipLockName   = "",
 	VeilVipFreeView    = true,
@@ -856,6 +857,7 @@ do
 			VeilVipDrop = safeClamp(tonumber(FeatureState.VeilVipDrop) or 0.5, 0, 1),
 			VeilVipMarker = FeatureState.VeilVipMarker ~= false,
 			VeilVipLine = FeatureState.VeilVipLine ~= false,
+			VeilVipPanel = FeatureState.VeilVipPanel ~= false,
 			VeilVipLockManual = FeatureState.VeilVipLockManual == true,
 			VeilVipLockName = safeToString(FeatureState.VeilVipLockName, ""),
 			VeilVipFreeView = FeatureState.VeilVipFreeView ~= false,
@@ -1044,6 +1046,7 @@ do
 		FeatureState.VeilVipDrop = safeClamp(tonumber(data.VeilVipDrop) or 0.5, 0, 1)
 		FeatureState.VeilVipMarker = (data.VeilVipMarker ~= false)
 		FeatureState.VeilVipLine = (data.VeilVipLine ~= false)
+		FeatureState.VeilVipPanel = (data.VeilVipPanel ~= false)
 		FeatureState.VeilVipLockManual = (data.VeilVipLockManual == true)
 		FeatureState.VeilVipLockName = safeToString(data.VeilVipLockName, "")
 		FeatureState.VeilVipFreeView = (data.VeilVipFreeView ~= false)
@@ -1180,6 +1183,7 @@ do
 		invokeCallback("Killer / VeilDrop", math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5))
 		invokeCallback("Killer / VeilMarker", FeatureState.VeilVipMarker)
 		invokeCallback("Killer / VeilLine", FeatureState.VeilVipLine)
+		invokeCallback("Killer / VeilPanel", FeatureState.VeilVipPanel ~= false)
 		invokeCallback("Killer / VeilLockManual", FeatureState.VeilVipLockManual)
 		invokeCallback("Killer / VeilLockName", FeatureState.VeilVipLockName)
 		invokeCallback("Killer / VeilFreeView", FeatureState.VeilVipFreeView)
@@ -2113,7 +2117,7 @@ local ID_DICT = {
 	["Silent Veil (Free)"] = "Silent Veil (Gratis)",
 	["Spear throw auto aim • bidik dasar"] = "Lempar tombak auto aim • bidik dasar",
 	["Full: prediction • range • FOV • speed • drop"] = "Full: prediksi • jarak • FOV • kecepatan • drop",
-	["Drop"] = "Drop", ["Target Marker"] = "Penanda Target", ["Target Line"] = "Garis Target",
+	["Drop"] = "Drop", ["Target Marker"] = "Penanda Target", ["Target Line"] = "Garis Target", ["Lock Panel (Floating)"] = "Panel Lock (Floating)",
 	["Counter Parry (Free)"] = "Counter Parry (Gratis)",
 	["Deteksi survivor parry + indicator + auto face"] = "Deteksi parry survivor + indikator + auto hadap",
 	["Show Indicator"] = "Tampilkan Indikator", ["Auto Face"] = "Auto Hadap",
@@ -4776,6 +4780,7 @@ end)()
 		Drop = tonumber(FeatureState.VeilVipDrop) or 0.5,
 		ShowMarker = FeatureState.VeilVipMarker ~= false,
 		ShowLine = FeatureState.VeilVipLine ~= false,
+		ShowPanel = FeatureState.VeilVipPanel ~= false,
 		LockManual = FeatureState.VeilVipLockManual == true,
 		LockName = safeToString(FeatureState.VeilVipLockName, ""),
 		FreeView = FeatureState.VeilVipFreeView ~= false,
@@ -5449,10 +5454,34 @@ end)()
 		sub:SetAttribute("HanxShown", sub.Text)
 		sub.Parent = header
 
+		local hideBtn = Instance.new("TextButton")
+		hideBtn.Name = "HideBtn"
+		hideBtn.BackgroundColor3 = lockRowHot
+		hideBtn.BackgroundTransparency = 0.88
+		hideBtn.BorderSizePixel = 0
+		hideBtn.AnchorPoint = Vector2.new(1, 0)
+		hideBtn.Position = UDim2.new(1, 0, 0, 3)
+		hideBtn.Size = UDim2.fromOffset(22, 22)
+		hideBtn.Font = Enum.Font.GothamBold
+		hideBtn.TextSize = 14
+		hideBtn.TextColor3 = lockTxt
+		hideBtn.Text = "–"
+		hideBtn.AutoButtonColor = true
+		hideBtn.Parent = header
+		local hideCorner = Instance.new("UICorner")
+		hideCorner.CornerRadius = UDim.new(0, 7)
+		hideCorner.Parent = hideBtn
+		hideBtn.MouseButton1Click:Connect(function()
+			Cfg.ShowPanel = false
+			FeatureState.VeilVipPanel = false
+			lastSig = ""
+			pcall(invokeCallback, "Killer / VeilPanel", false)
+		end)
+
 		local modeLbl = Instance.new("TextLabel")
 		modeLbl.BackgroundTransparency = 1
 		modeLbl.AnchorPoint = Vector2.new(1, 0)
-		modeLbl.Position = UDim2.new(1, 0, 0, 8)
+		modeLbl.Position = UDim2.new(1, -28, 0, 8)
 		modeLbl.Size = UDim2.fromOffset(96, 16)
 		modeLbl.Font = Enum.Font.GothamBold
 		modeLbl.TextSize = 10
@@ -5673,7 +5702,8 @@ end)()
 		task.spawn(function()
 			while p.Parent do
 				local okLoop, errLoop = pcall(function()
-				p.Enabled = true
+				p.Enabled = (Cfg.ShowPanel ~= false)
+				if not p.Enabled then return end
 				do
 					if Cfg.LockManual and Cfg.LockName ~= "" then
 						modeLbl.Text = lockTr("LOCK")
@@ -5789,6 +5819,11 @@ end)()
 	Callbacks["Killer / VeilLine"] = function(v)
 		Cfg.ShowLine = (v == true)
 		FeatureState.VeilVipLine = Cfg.ShowLine
+	end
+	Callbacks["Killer / VeilPanel"] = function(v)
+		Cfg.ShowPanel = (v == true)
+		FeatureState.VeilVipPanel = Cfg.ShowPanel
+		if lockPanel then lockPanel.Enabled = Cfg.ShowPanel end
 	end
 	Callbacks["Killer / VeilLockManual"] = function(v)
 		Cfg.LockManual = (v == true)
@@ -8916,6 +8951,8 @@ local function buildKiller()
 			  GetState = function() return FeatureState.VeilVipMarker ~= false end },
 			{ Type = "toggle", Label = "Target Line", Key = "Killer / VeilLine", Default = true,
 			  GetState = function() return FeatureState.VeilVipLine ~= false end },
+			{ Type = "toggle", Label = "Lock Panel (Floating)", Key = "Killer / VeilPanel", Default = true,
+			  GetState = function() return FeatureState.VeilVipPanel ~= false end },
 			{ Type = "toggle", Label = "Manual Lock (Pick Target)", Key = "Killer / VeilLockManual", Default = false,
 			  GetState = function() return FeatureState.VeilVipLockManual == true end },
 			{ Type = "toggle", Label = "Free View (All Directions)", Key = "Killer / VeilFreeView", Default = true,
