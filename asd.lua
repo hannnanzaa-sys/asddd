@@ -1,4 +1,4 @@
--- HANX HUB v4.6 - SKILLCHECK RESTORED + VEIL AUTO TORSO AIM + HOLD REMOTE FIX
+-- HANX HUB v4.8 - SKILLCHECK RESTORED + VEIL FREE & VIP TORSO SOLVER
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -4977,12 +4977,12 @@ end)()
 		SharedEnv.HanxVeilCalib = calib
 	end
 	calib.speed = math.clamp(tonumber(calib.speed) or 1, 0.2, 4)
-	calib.gravity = math.clamp(tonumber(calib.gravity) or 1, 0.1, 6)
+	calib.gravity = math.clamp(tonumber(calib.gravity) or 1, 0.05, 8)
 
 	local function getGravity()
 		local g = math.max(0, tonumber(workspace.Gravity) or 196.2)
 		local drop = math.clamp(tonumber(Cfg.Drop) or 0.5, 0, 1)
-		local gScale = math.clamp(tonumber(calib.gravity) or 1, 0.1, 6)
+		local gScale = math.clamp(tonumber(calib.gravity) or 1, 0.05, 8)
 		return Vector3.new(0, -g * drop * gScale, 0)
 	end
 
@@ -5138,19 +5138,19 @@ end)()
 	-- ===== VIP SOLVER v3: silent aim lurus presisi (magnet ke hitbox target) =====
 	-- Tidak ada arc lewat objek. Tombak selalu lurus/parabola rendah ke target.
 	local AIM_Y_OFFSET = 0.25
-	local MIN_LATENCY = 0.04
+	local MIN_LATENCY = 0.03
 	local MAX_LEAD = 70
 
 	-- Least-squares kuadratik (posisi + vel + akselerasi) dari histori sampel target.
 	local function fitMotion(samples)
 		local n = #samples
-		if n < 5 then return nil end
+		if n < 4 then return nil end
 		local last = samples[n]
 		local c0, c1, c2, c3, c4 = 0, 0, 0, 0, 0
 		local sx0, sx1, sx2 = {0, 0, 0}, {0, 0, 0}, {0, 0, 0}
 		for i = n, 1, -1 do
 			local tau = samples[i].t - last.t
-			if tau < -0.40 then break end
+			if tau < -0.35 then break end
 			local t2 = tau * tau
 			c0 = c0 + 1
 			c1 = c1 + tau
@@ -5162,7 +5162,7 @@ end)()
 			sx1[1] = sx1[1] + tau * p.X; sx1[2] = sx1[2] + tau * p.Y; sx1[3] = sx1[3] + tau * p.Z
 			sx2[1] = sx2[1] + t2 * p.X; sx2[2] = sx2[2] + t2 * p.Y; sx2[3] = sx2[3] + t2 * p.Z
 		end
-		if c0 < 5 then return nil end
+		if c0 < 4 then return nil end
 		local function det3(a, b, c, d, e, f, g, h, k)
 			return a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g)
 		end
@@ -5223,28 +5223,28 @@ end)()
 
 		local predVel = Vector3.zero
 		local predAcc = Vector3.zero
-		if Cfg.Predict then
+		if true then
 			local live = aimPart.AssemblyLinearVelocity or hrp.AssemblyLinearVelocity or Vector3.zero
 			local estV, estA = nil, Vector3.zero
 			if tracker.char == targetChar then
 				estV, estA = fitMotion(tracker.samples)
 			end
 			if estV then
-				predVel = estV * 0.75 + live * 0.25
-				predAcc = estA
+				predVel = estV * 0.45 + live * 0.55
+				predAcc = estA * 0.5
 			else
 				predVel = live
 			end
 			predVel = Vector3.new(predVel.X, math.clamp(predVel.Y, -YVEL_CLAMP, YVEL_CLAMP), predVel.Z)
 			if predVel.Magnitude > VEL_CAP then predVel = predVel.Unit * VEL_CAP end
-			if predAcc.Y > 40 or predAcc.Y < -40 then predAcc = Vector3.new(predAcc.X, 0, predAcc.Z) end
+			if predAcc.Y > 30 or predAcc.Y < -30 then predAcc = Vector3.new(predAcc.X, 0, predAcc.Z) end
 		end
 		local aimBase = aimPart.Position + Vector3.new(0, AIM_Y_OFFSET * 0.5, 0)
 
 		local function aimAt(tFlight)
 			local dt = math.min(tFlight + latency, 6)
 			local shift = 0.5 * predAcc * dt * dt
-			local cap = (dt > 0.8) and 5 or 9
+			local cap = (dt > 0.8) and 3.5 or 6
 			if shift.Magnitude > cap then shift = shift.Unit * cap end
 			local lead = predVel * dt + shift
 			local leadCap = math.clamp(60 * dt, 50, 180)
@@ -5307,10 +5307,14 @@ end)()
 		calibBusy = true
 		task.spawn(function()
 			local cand, spawnT = nil, nil
+			local myChar = LP.Character
 			local conn
 			conn = workspace.DescendantAdded:Connect(function(d)
 				if cand then return end
-				if d:IsA("BasePart") then
+				if d:IsA("BasePart") and d ~= myChar then
+					-- jangan ambil bagian tubuh kita sendiri
+					local okIn, inside = pcall(function() return myChar ~= nil and d:IsDescendantOf(myChar) end)
+					if okIn and inside then return end
 					local n = string.lower(d.Name)
 					for _, kw in ipairs({ "spear", "knife", "dagger", "tombak", "projectile", "veil" }) do
 						if string.find(n, kw, 1, true) then
@@ -5321,38 +5325,67 @@ end)()
 					end
 				end
 			end)
-			local deadline = os.clock() + 0.3
+			local deadline = os.clock() + 0.9
 			while not cand and os.clock() < deadline do task.wait() end
 			if conn then pcall(function() conn:Disconnect() end) end
 			if not cand then calibBusy = false; return end
-			task.wait(0.05)
-			local p1 = cand.Position
-			local t1 = os.clock() - spawnT
-			task.wait(0.08)
-			if not cand.Parent then calibBusy = false; return end
-			local p2 = cand.Position
-			local t2 = os.clock() - spawnT
-			if t2 - t1 < 0.03 or t1 < 0.02 then calibBusy = false; return end
-			-- speed horizontal
-			local vhReq = Vector3.new(vReq.X, 0, vReq.Z)
-			local vhReal = Vector3.new(p2.X - p1.X, 0, p2.Z - p1.Z) / (t2 - t1)
-			if vhReq.Magnitude > 5 and vhReal.Magnitude > 5 then
-				if vhReq.Unit:Dot(vhReal.Unit) > 0.5 then
-					local sScale = math.clamp(vhReal.Magnitude / vhReq.Magnitude, 0.2, 4)
-					calib.speed = math.clamp((tonumber(calib.speed) or 1) * 0.5 + sScale * 0.5, 0.2, 4)
-				end
-			end
-			-- gravity vertikal
-			local a1 = p1.Y - origin.Y
-			local a2 = p2.Y - origin.Y
-			local gReal = 2 * (a1 / t1 - a2 / t2) / (t2 - t1)
-			local worldG = math.max(1, tonumber(workspace.Gravity) or 196.2)
-			local assumed = worldG * math.clamp(tonumber(Cfg.Drop) or 0.5, 0.05, 1)
-			if gReal > 5 and gReal < 800 then
-				local gScale = math.clamp(gReal / assumed, 0.1, 6)
-				calib.gravity = math.clamp((tonumber(calib.gravity) or 1) * 0.5 + gScale * 0.5, 0.1, 6)
+			-- Ambil 4 sampel posisi + waktu supaya kecepatan & gravitasi bisa dihitung bersih
+			local pts = {}
+			task.wait(0.04)
+			for _ = 1, 4 do
+				if not cand or not cand.Parent then break end
+				pts[#pts + 1] = { t = os.clock() - spawnT, p = cand.Position }
+				task.wait(0.045)
 			end
 			calibBusy = false
+			if #pts < 3 then return end
+			-- kecepatan tiap segmen
+			local vs = {}
+			for i = 2, #pts do
+				local dt = pts[i].t - pts[i - 1].t
+				if dt < 0.015 then return end
+				vs[#vs + 1] = { t = (pts[i].t + pts[i - 1].t) * 0.5, v = (pts[i].p - pts[i - 1].p) / dt }
+			end
+			if #vs < 2 then return end
+			-- speed horizontal: rata-rata segmen
+			local vhReq = Vector3.new(vReq.X, 0, vReq.Z)
+			local sumH, nH = 0, 0
+			for _, sgm in ipairs(vs) do
+				local vh = Vector3.new(sgm.v.X, 0, sgm.v.Z)
+				if vh.Magnitude > 5 then
+					sumH = sumH + vh.Magnitude
+					nH = nH + 1
+				end
+			end
+			if vhReq.Magnitude > 5 and nH > 0 then
+				local vhRealMag = sumH / nH
+				local dirDot = 0
+				for _, sgm in ipairs(vs) do
+					local vh = Vector3.new(sgm.v.X, 0, sgm.v.Z)
+					if vh.Magnitude > 5 then dirDot = dirDot + vhReq.Unit:Dot(vh.Unit) end
+				end
+				if (dirDot / nH) > 0.5 then
+					local sScale = math.clamp(vhRealMag / vhReq.Magnitude, 0.2, 4)
+					calib.speed = math.clamp((tonumber(calib.speed) or 1) * 0.35 + sScale * 0.65, 0.2, 4)
+				end
+			end
+			-- gravitasi: perubahan kecepatan vertikal antar segmen
+			local gReal = nil
+			for i = 2, #vs do
+				local dt = vs[i].t - vs[i - 1].t
+				if dt > 0.01 then
+					local ay = (vs[i].v.Y - vs[i - 1].v.Y) / dt
+					if ay < -2 then gReal = -ay end
+				end
+			end
+			if gReal then
+				local worldG = math.max(1, tonumber(workspace.Gravity) or 196.2)
+				local assumed = worldG * math.clamp(tonumber(Cfg.Drop) or 0.5, 0.05, 1)
+				if gReal > 3 and gReal < 900 then
+					local gScale = math.clamp(gReal / assumed, 0.05, 8)
+					calib.gravity = math.clamp((tonumber(calib.gravity) or 1) * 0.35 + gScale * 0.65, 0.05, 8)
+				end
+			end
 		end)
 	end
 
@@ -5382,16 +5415,8 @@ end)()
 		if typeof(args[1]) == "Vector3" and type(args[2]) == "number" and typeof(args[3]) == "Vector3" then
 			hasVelField = true
 		end
-		local dir, speed
-		if isVip then
-			dir, speed = solveThrow(targetChar, origin, nil, hasVelField)
-		else
-			local v = (hrp.Position + Vector3.new(0, 0.2, 0)) - origin
-			if v.Magnitude > 0.001 then
-				dir = v.Unit
-				speed = math.clamp(tonumber(Cfg.Speed) or 180, 60, 300)
-			end
-		end
+		-- Free dan VIP sama-sama pakai solver torso + prediksi, jadi tidak meleset.
+		local dir, speed = solveThrow(targetChar, origin, nil, hasVelField)
 		if not dir then return false end
 		lastThrow = { origin = origin, v = dir * speed }
 		if payload then
@@ -5495,7 +5520,7 @@ end)()
 			tracker.char, tracker.samples = nil, {}
 			return
 		end
-		local range = vipOn and (tonumber(Cfg.Range) or 300) or 120
+		local range = tonumber(Cfg.Range) or 300
 		-- Bebas kamera: arah pandang tidak membatasi, target terdekat selalu dipilih.
 		local freeView = true
 		local fovPx = nil
@@ -6105,7 +6130,7 @@ local function buildHome()
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(68, 46),
 		Size = UDim2.new(1, -68, 0, 26),
-		Text = "Engine: Hanx Hub v4.6\nPlace ID: " .. tostring(game.PlaceId),
+		Text = "Engine: Hanx Hub v4.8\nPlace ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
