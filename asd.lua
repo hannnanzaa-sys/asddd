@@ -1,4 +1,4 @@
--- HANX HUB v4.2 - UI SHORT LABELS + NO SKILLCHECK + SILENT VEIL LOCK PANEL + AUTO CALIBRATION
+-- HANX HUB v4.4 - SKILLCHECK RESTORED + VEIL FREE VIEW AUTO TORSO AIM + LONG RANGE
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -290,6 +290,8 @@ local FeatureState = {
 	CamDBDFreeCursor   = false,
 	HDMode             = false,
 	TofFreeEnable      = false,
+	TrapSkill          = false,
+	TrapSkillMode      = "Legit",
 	VaultEnabled       = false,
 	VaultMode          = "Fast",
 	VaultUnlimited     = false,
@@ -315,6 +317,9 @@ local FeatureState = {
 	VeilVipLockManual = false,
 	VeilVipLockName   = "",
 	VeilVipFreeView    = true,
+	GenSkill           = false,
+	GenSkillMode       = "Normal",
+	GenSkillSpeed      = 1,
 	TofFreeFov         = 90,
 	TofFreeZigZag      = false,
 	TofFreeShowCircle  = false,
@@ -870,6 +875,11 @@ do
 			CamDBDLean = FeatureState.CamDBDLean or 0.35,
 			CamDBDFreeCursor = FeatureState.CamDBDFreeCursor == true,
 			SkipLoading = FeatureState.SkipLoading == true,
+			TrapSkill = FeatureState.TrapSkill == true,
+			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
+			GenSkill = FeatureState.GenSkill == true,
+			GenSkillMode = FeatureState.GenSkillMode or "Normal",
+			GenSkillSpeed = safeClamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3),
 			ParryFreeEnable = FeatureState.ParryFreeEnable == true,
 			ParryFreeRange = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35),
 			ParryFreeFace = safeClamp(tonumber(FeatureState.ParryFreeFace) or 8, 0, 10),
@@ -1059,6 +1069,11 @@ do
 		FeatureState.CamDBDLean = tonumber(data.CamDBDLean) or 0.35
 		FeatureState.CamDBDFreeCursor = (data.CamDBDFreeCursor == true)
 		FeatureState.SkipLoading = (data.SkipLoading == true)
+		FeatureState.TrapSkill = (data.TrapSkill == true)
+		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
+		FeatureState.GenSkill = (data.GenSkill == true)
+		FeatureState.GenSkillMode = data.GenSkillMode or "Normal"
+		FeatureState.GenSkillSpeed = safeClamp(tonumber(data.GenSkillSpeed) or 1, 1, 3)
 		FeatureState.ParryFreeEnable = (data.ParryFreeEnable == true)
 		FeatureState.ParryFreeRange = safeClamp(tonumber(data.ParryFreeRange) or 14, 5, 35)
 		FeatureState.ParryFreeFace = safeClamp(tonumber(data.ParryFreeFace) or 8, 0, 10)
@@ -1142,6 +1157,21 @@ do
 		invokeCallback("Misc / CamDBDLean", FeatureState.CamDBDLean)
 		invokeCallback("Misc / CamDBDFreeCursor", FeatureState.CamDBDFreeCursor)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
+		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
+		if FeatureState.GenSkillMode == "Instant" and vip then
+			invokeCallback("Survivor / GenInstant", true)
+		elseif FeatureState.GenSkillMode == "Perfect" then
+			invokeCallback("Survivor / GenPerfect", true)
+		else
+			invokeCallback("Survivor / GenNormal", true)
+		end
+		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
+		if FeatureState.TrapSkillMode == "Instant" then
+			invokeCallback("Survivor / TrapInstant", true)
+		else
+			invokeCallback("Survivor / TrapInstant", false)
+		end
+		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
 		invokeCallback("Killer / CP_Free_ShowInd", data.CP_Free_ShowInd ~= false)
 		invokeCallback("Killer / CP_Free_AutoFace", data.CP_Free_AutoFace == true)
 		invokeCallback("Killer / CP_Free_OnlyAttack", data.CP_Free_OnlyAttack == true)
@@ -1183,9 +1213,6 @@ do
 		invokeCallback("Killer / VeilDrop", math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5))
 		invokeCallback("Killer / VeilMarker", FeatureState.VeilVipMarker)
 		invokeCallback("Killer / VeilLine", FeatureState.VeilVipLine)
-		invokeCallback("Killer / VeilPanel", FeatureState.VeilVipPanel ~= false)
-		invokeCallback("Killer / VeilLockManual", FeatureState.VeilVipLockManual)
-		invokeCallback("Killer / VeilLockName", FeatureState.VeilVipLockName)
 		invokeCallback("Killer / VeilFreeView", FeatureState.VeilVipFreeView)
 		
 		return true
@@ -2075,6 +2102,7 @@ local ID_DICT = {
 	["Combat & killer tracking tools"] = "Alat tempur & pelacak killer",
 	["Save presets, multi load & auto load"] = "Simpan preset, multi load & auto load",
 	["OBJECTS"] = "OBJEK", ["KILLER COMBAT"] = "TEMPUR KILLER", ["KILLER TRACKING"] = "PELACAK KILLER",
+	["SKILL CHECK GENERATOR"] = "GENERATOR SKILL CHECK", ["SKILL CHECK TRAPS"] = "TRAP SKILL CHECK",
 	["CONFIG PRESETS (SAVE & MULTI LOAD)"] = "PRESET CONFIG (SIMPAN & MULTI LOAD)",
 	["AUTO LOAD & WINDOW"] = "AUTO LOAD & JENDELA",
 	["SESSION & QUICK ACTIONS"] = "SESI & AKSI CEPAT", ["Status Fitur"] = "Status Fitur",
@@ -4358,6 +4386,136 @@ end)
 	
 end)()
 
+-- ===== AUTO SKILL CHECK TRAP (BEAR TRAP) =====
+-- Logic saja; atur lewat toggle hub atau getgenv().HanxTrap.Enabled / .Mode ("Legit"/"Instant").
+;(function()
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local UIS = game:GetService("UserInputService")
+	local GS = game:GetService("GuiService")
+	local VIM = game:GetService("VirtualInputManager")
+	local LP = Players.LocalPlayer
+	local isMob = UIS.TouchEnabled and not UIS.KeyboardEnabled
+
+	local old = SharedEnv.HanxTrap
+	if old and old.Stop then pcall(old.Stop) end
+	local S = { Enabled = FeatureState.TrapSkill == true, Mode = FeatureState.TrapSkillMode or "Legit" }
+	SharedEnv.HanxTrap = S
+
+	local function findCheck()
+		local pg = LP:FindFirstChildOfClass("PlayerGui")
+		if not pg then return nil end
+		for _, gn in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
+			local root = pg:FindFirstChild(gn, true)
+			if root and root.Enabled ~= false then
+				local c = root:FindFirstChild("Check", true)
+				if c and c.Visible then return c, pg end
+			end
+		end
+	end
+
+	local function press(pg)
+		if isMob and pg then
+			local btn = pg:FindFirstChild("check", true)
+			if btn and btn:IsA("GuiObject") and btn.Visible then
+				local p, s, ins = btn.AbsolutePosition, btn.AbsoluteSize, GS:GetGuiInset()
+				local x, y = p.X + s.X / 2 + ins.X, p.Y + s.Y / 2 + ins.Y
+				pcall(function()
+					VIM:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y)
+					task.wait(0.01)
+					VIM:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y)
+				end)
+				if firesignal and btn:IsA("GuiButton") then pcall(function() firesignal(btn.MouseButton1Click) end) end
+				return
+			end
+		end
+		pcall(function()
+			VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+			task.wait(0.01)
+			VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+		end)
+	end
+
+	local function delta(a, b)
+		local d = b - a
+		if d > 180 then d = d - 360 elseif d < -180 then d = d + 360 end
+		return d
+	end
+
+	-- apakah jarum lewat jendela [sp, ep] (derajat, boleh melewati 360) antara frame lalu dan sekarang
+	local function crossed(prev, now, sp, ep)
+		local function inside(r)
+			if sp > ep then return r >= sp or r <= ep end
+			return r >= sp and r <= ep
+		end
+		if inside(now) then return true end
+		if prev == nil then return false end
+		local d = delta(prev, now)
+		local steps = math.abs(math.floor(d))
+		if steps < 2 then return false end
+		local step = d / steps
+		for i = 1, steps do
+			if inside((prev + step * i) % 360) then return true end
+		end
+		return false
+	end
+
+	local lastLine, lastPress, busy = nil, 0, false
+	local conn = RunService.RenderStepped:Connect(function()
+		if unloaded or not S.Enabled or busy then return end
+		local check, pg = findCheck()
+		if not check then lastLine = nil return end
+		local line = check:FindFirstChild("Line", true)
+		-- target skill check trap: TrapPerfect kalau tampil, kalau tidak TrapGoal
+		local target = check:FindFirstChild("TrapPerfect", true)
+		if not (target and target.Visible) then target = check:FindFirstChild("TrapGoal", true) end
+		if not (line and target and target.Visible) then lastLine = nil return end
+
+		local lr, tr = line.Rotation % 360, target.Rotation % 360
+		local fire
+		if S.Mode == "Instant" then
+			pcall(function() line.Rotation = target.Rotation + 109 end)
+			fire = true
+		else
+			fire = crossed(lastLine, lr, (tr + 102) % 360, (tr + 116) % 360)
+		end
+		lastLine = lr
+		if fire and os.clock() - lastPress > 0.25 then
+			busy, lastPress = true, os.clock()
+			task.spawn(function()
+				press(pg)
+				task.wait(S.Mode == "Instant" and 0.35 or 0.08)
+				busy, lastLine = false, nil
+			end)
+		end
+	end)
+
+	S.Stop = function() conn:Disconnect() end
+
+	-- Bridge toggle hub ke logic trap.
+	Callbacks["Survivor / TrapSkill"] = function(v)
+		S.Enabled = (v == true)
+		FeatureState.TrapSkill = S.Enabled
+		lastLine, busy = nil, false
+	end
+	local function setTrapMode(mode)
+		S.Mode = mode
+		FeatureState.TrapSkillMode = mode
+		lastLine, busy = nil, false
+		refreshToggleVisuals()
+	end
+	Callbacks["Survivor / TrapLegit"] = function(v)
+		setTrapMode("Legit")
+	end
+	Callbacks["Survivor / TrapInstant"] = function(v)
+		if v == true then
+			setTrapMode("Instant")
+		else
+			setTrapMode("Legit")
+		end
+	end
+end)()
+
 -- ===== FAST VAULT / ALWAYS VAULT / UNLIMITED VAULT =====
 -- Logic saja; atur lewat toggle hub atau getgenv().HanxVault.Fast / .Always / .Unlimited.
 ;(function()
@@ -5060,7 +5218,7 @@ end)()
 		local predVel = Vector3.zero
 		local predAcc = Vector3.zero
 		if Cfg.Predict then
-			local live = hrp.AssemblyLinearVelocity or Vector3.zero
+			local live = aimPart.AssemblyLinearVelocity or hrp.AssemblyLinearVelocity or Vector3.zero
 			local estV, estA = nil, Vector3.zero
 			if tracker.char == targetChar then
 				estV, estA = fitMotion(tracker.samples)
@@ -5090,7 +5248,7 @@ end)()
 
 		-- iterasi fixed-point: waktu terbang ↔ posisi target di waktu kena
 		local tFlight = 0.2
-		for _ = 1, 5 do
+		for _ = 1, 8 do
 			local aim = aimAt(tFlight)
 			local rel = aim - origin
 			local d = Vector3.new(rel.X, 0, rel.Z).Magnitude
@@ -5319,28 +5477,15 @@ end)()
 			return
 		end
 		local range = vipOn and (tonumber(Cfg.Range) or 300) or 120
-		local freeView = vipOn and (Cfg.FreeView ~= false)
-		local fovPx = (vipOn and not freeView) and (tonumber(Cfg.Fov) or 160) or nil
-		local t = nil
-		if vipOn and Cfg.LockManual and Cfg.LockName ~= "" then
-			local locked = resolveLockedChar(Cfg.LockName)
-			if locked then
-				local lhrp = locked:FindFirstChild("HumanoidRootPart")
-				local lhum = locked:FindFirstChildOfClass("Humanoid")
-				if lhrp and lhum and lhum.Health > 0 then
-					local myHRP2 = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-					local ldist = myHRP2 and (lhrp.Position - myHRP2.Position).Magnitude or 0
-					t = { char = locked, hrp = lhrp, hum = lhum, px = 0, dist = ldist }
-				end
-			end
-		end
-		if not t then
-			t = pick(candidates(range, fovPx, freeView), freeView)
-		end
+		-- Bebas kamera: arah pandang tidak membatasi, target terdekat selalu dipilih.
+		local freeView = true
+		local fovPx = nil
+		local t = pick(candidates(range, fovPx, true), true)
 		target = t and t.char or nil
 		if t then
 			local hrp = t.hrp
-			trackTarget(target, hrp)
+			local aimP = getAimPart(t.char) or hrp
+			trackTarget(target, aimP)
 			local markerOn = (not vipOn) or Cfg.ShowMarker
 			local markerSize = math.clamp(42 + t.dist * 0.045, 42, 68)
 			marker.Size = UDim2.fromOffset(markerSize, markerSize)
@@ -5373,396 +5518,6 @@ end)()
 			tracker.char, tracker.samples = nil, {}
 		end
 	end)
-
-	-- ===== FLOATING PANEL MODERN: LOCK SURVIVOR (VIP) =====
-	local lockPanel = nil
-	local lockBg = Color3.fromRGB(10, 6, 22)
-	local lockRow = Color3.fromRGB(22, 13, 44)
-	local lockRowHot = Color3.fromRGB(65, 155, 255)
-	local lockTxt = Color3.fromRGB(244, 240, 255)
-	local lockMuted = Color3.fromRGB(160, 148, 200)
-	local lockGold = Color3.fromRGB(255, 196, 84)
-	local LOCK_LOGO_ID = HANX_ASSETS.logo_id or "rbxassetid://122823093583910"
-
-	local function lockTr(txt)
-		local fn = SharedEnv.HanxTr
-		if type(fn) == "function" then
-			local ok, out = pcall(fn, txt)
-			if ok and type(out) == "string" then return out end
-		end
-		return txt
-	end
-
-	local function lockSet(name)
-		if name == "" then
-			Cfg.LockManual = false
-			Cfg.LockName = ""
-		else
-			Cfg.LockManual = true
-			Cfg.LockName = name
-		end
-		FeatureState.VeilVipLockManual = Cfg.LockManual
-		FeatureState.VeilVipLockName = Cfg.LockName
-	end
-
-	local function buildLockPanel()
-		local parentGui = guiParent or LP:FindFirstChild("PlayerGui")
-		if not parentGui then return nil end
-		local p = Instance.new("ScreenGui")
-		p.Name = "HanxVeilLockPanel"
-		p.ResetOnSpawn = false
-		p.DisplayOrder = 60
-		p.Parent = parentGui
-		if type(SharedEnv.HanxLangRegister) == "function" then
-			pcall(SharedEnv.HanxLangRegister, p)
-		end
-
-		local card = Instance.new("Frame")
-		card.Name = "Card"
-		card.Position = UDim2.new(0, 16, 0, 130)
-		card.Size = UDim2.fromOffset(224, 92)
-		card.BackgroundColor3 = lockBg
-		card.BackgroundTransparency = 0.05
-		card.BorderSizePixel = 0
-		card.Parent = p
-		local cardCorner = Instance.new("UICorner")
-		cardCorner.CornerRadius = UDim.new(0, 16)
-		cardCorner.Parent = card
-		local cardStroke = Instance.new("UIStroke")
-		cardStroke.Color = lockRowHot
-		cardStroke.Thickness = 1.2
-		cardStroke.Transparency = 0.45
-		cardStroke.Parent = card
-		local cardPad = Instance.new("UIPadding")
-		cardPad.PaddingLeft = UDim.new(0, 10)
-		cardPad.PaddingRight = UDim.new(0, 10)
-		cardPad.PaddingTop = UDim.new(0, 8)
-		cardPad.PaddingBottom = UDim.new(0, 10)
-		cardPad.Parent = card
-
-		-- header: logo + judul + status
-		local header = Instance.new("Frame")
-		header.Size = UDim2.new(1, 0, 0, 30)
-		header.BackgroundTransparency = 1
-		header.Parent = card
-
-		local logo = Instance.new("ImageLabel")
-		logo.BackgroundTransparency = 1
-		logo.Position = UDim2.fromOffset(0, 2)
-		logo.Size = UDim2.fromOffset(26, 26)
-		logo.Image = LOCK_LOGO_ID
-		logo.ScaleType = Enum.ScaleType.Fit
-		logo.Parent = header
-
-		local title = Instance.new("TextLabel")
-		title.BackgroundTransparency = 1
-		title.Position = UDim2.fromOffset(34, 2)
-		title.Size = UDim2.new(1, -120, 0, 14)
-		title.Font = Enum.Font.GothamBold
-		title.TextSize = 11
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextColor3 = lockTxt
-		title.Text = "LOCK SURVIVOR"
-		title.Parent = header
-
-		local sub = Instance.new("TextLabel")
-		sub.BackgroundTransparency = 1
-		sub.Position = UDim2.fromOffset(34, 15)
-		sub.Size = UDim2.new(1, -120, 0, 12)
-		sub.Font = Enum.Font.Gotham
-		sub.TextSize = 9
-		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.TextColor3 = lockMuted
-		sub.Text = lockTr("VIP • pick target")
-		sub:SetAttribute("HanxBase", "VIP • pick target")
-		sub:SetAttribute("HanxShown", sub.Text)
-		sub.Parent = header
-
-		local hideBtn = Instance.new("TextButton")
-		hideBtn.Name = "HideBtn"
-		hideBtn.BackgroundColor3 = lockRowHot
-		hideBtn.BackgroundTransparency = 0.88
-		hideBtn.BorderSizePixel = 0
-		hideBtn.AnchorPoint = Vector2.new(1, 0)
-		hideBtn.Position = UDim2.new(1, 0, 0, 3)
-		hideBtn.Size = UDim2.fromOffset(22, 22)
-		hideBtn.Font = Enum.Font.GothamBold
-		hideBtn.TextSize = 14
-		hideBtn.TextColor3 = lockTxt
-		hideBtn.Text = "–"
-		hideBtn.AutoButtonColor = true
-		hideBtn.Parent = header
-		local hideCorner = Instance.new("UICorner")
-		hideCorner.CornerRadius = UDim.new(0, 7)
-		hideCorner.Parent = hideBtn
-		hideBtn.MouseButton1Click:Connect(function()
-			Cfg.ShowPanel = false
-			FeatureState.VeilVipPanel = false
-			lastSig = ""
-			pcall(invokeCallback, "Killer / VeilPanel", false)
-		end)
-
-		local modeLbl = Instance.new("TextLabel")
-		modeLbl.BackgroundTransparency = 1
-		modeLbl.AnchorPoint = Vector2.new(1, 0)
-		modeLbl.Position = UDim2.new(1, -28, 0, 8)
-		modeLbl.Size = UDim2.fromOffset(96, 16)
-		modeLbl.Font = Enum.Font.GothamBold
-		modeLbl.TextSize = 10
-		modeLbl.TextXAlignment = Enum.TextXAlignment.Right
-		modeLbl.TextColor3 = lockRowHot
-		modeLbl.Text = lockTr("AUTO")
-		modeLbl.Parent = header
-
-		local rows = Instance.new("Frame")
-		rows.Name = "Rows"
-		rows.Position = UDim2.fromOffset(0, 36)
-		rows.Size = UDim2.new(1, 0, 0, 0)
-		rows.BackgroundTransparency = 1
-		rows.Parent = card
-		local layout = Instance.new("UIListLayout")
-		layout.Padding = UDim.new(0, 4)
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.Parent = rows
-
-		-- drag lewat header
-		local dragging, dragStart, startPos = false, nil, nil
-		header.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = true
-				dragStart = input.Position
-				startPos = card.Position
-			end
-		end)
-		UserInputService.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = false
-			end
-		end)
-		UserInputService.InputChanged:Connect(function(input)
-			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-				local d = input.Position - dragStart
-				card.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-			end
-		end)
-
-		-- cache icin kecil: lock icon dibuat sekali per baris
-		local function makeLockIcon(parent, color)
-			local img = Instance.new("ImageLabel")
-			img.BackgroundTransparency = 1
-			img.AnchorPoint = Vector2.new(1, 0.5)
-			img.Position = UDim2.new(1, -8, 0.5, 0)
-			img.Size = UDim2.fromOffset(14, 14)
-			img.ImageColor3 = color
-			img.ImageTransparency = 1
-			img.Parent = parent
-			-- coba Lucide kalau sudah termuat; fallback glyph (bukan emoji)
-			local ok = pcall(function()
-				if Lucide and type(Lucide.ImageLabel) == "function" then
-					local tmp = Lucide.ImageLabel("lock", 14, { BackgroundTransparency = 1 })
-					if tmp and tmp.Image and tmp.Image ~= "" then
-						img.Image = tmp.Image
-						img.ImageRectOffset = tmp.ImageRectOffset
-						img.ImageRectSize = tmp.ImageRectSize
-						img.ImageColor3 = color
-						img.ImageTransparency = 0
-					end
-					if tmp then tmp:Destroy() end
-				end
-			end)
-			if not ok or img.Image == "" then
-				img.ImageTransparency = 1
-				local shackle = Instance.new("Frame")
-				shackle.AnchorPoint = Vector2.new(0.5, 0)
-				shackle.Position = UDim2.new(0.5, 0, 0, 1)
-				shackle.Size = UDim2.fromOffset(8, 7)
-				shackle.BackgroundTransparency = 1
-				shackle.Parent = img
-				local sc = Instance.new("UICorner")
-				sc.CornerRadius = UDim.new(1, 0)
-				sc.Parent = shackle
-				local ss = Instance.new("UIStroke")
-				ss.Color = color
-				ss.Thickness = 1.6
-				ss.Parent = shackle
-				local body = Instance.new("Frame")
-				body.AnchorPoint = Vector2.new(0.5, 0)
-				body.Position = UDim2.new(0.5, 0, 0, 6)
-				body.Size = UDim2.fromOffset(11, 8)
-				body.BackgroundColor3 = color
-				body.BorderSizePixel = 0
-				body.Parent = img
-				local bc2 = Instance.new("UICorner")
-				bc2.CornerRadius = UDim.new(0, 2)
-				bc2.Parent = body
-			end
-			return img
-		end
-
-		local lastSig = ""
-		local rowCount = 0
-
-		local function addRow(label, name, order, plr)
-			local active = (name == "" and not Cfg.LockManual) or (name ~= "" and Cfg.LockManual and Cfg.LockName == name)
-			local btn = Instance.new("TextButton")
-			btn.AutoButtonColor = false
-			btn.LayoutOrder = order
-			btn.Size = UDim2.new(1, 0, 0, 30)
-			btn.BackgroundColor3 = active and lockRowHot or lockRow
-			btn.BackgroundTransparency = active and 0.35 or 0
-			btn.BorderSizePixel = 0
-			btn.Text = ""
-			btn.Parent = rows
-			local bc = Instance.new("UICorner")
-			bc.CornerRadius = UDim.new(0, 10)
-			bc.Parent = btn
-			local bs = Instance.new("UIStroke")
-			bs.Color = active and lockRowHot or lockRow
-			bs.Thickness = 1
-			bs.Transparency = active and 0.25 or 0.7
-			bs.Parent = btn
-
-			-- avatar / ikon kiri
-			local iconBox = Instance.new("Frame")
-			iconBox.Position = UDim2.fromOffset(6, 4)
-			iconBox.Size = UDim2.fromOffset(22, 22)
-			iconBox.BackgroundColor3 = Color3.fromRGB(34, 20, 66)
-			iconBox.BackgroundTransparency = 0.15
-			iconBox.BorderSizePixel = 0
-			iconBox.Parent = btn
-			local irc = Instance.new("UICorner")
-			irc.CornerRadius = UDim.new(1, 0)
-			irc.Parent = iconBox
-			if plr then
-				local head = Instance.new("ImageLabel")
-				head.BackgroundTransparency = 1
-				head.Size = UDim2.fromScale(1, 1)
-				head.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48", plr.UserId)
-				head.Parent = iconBox
-				local hc = Instance.new("UICorner")
-				hc.CornerRadius = UDim.new(1, 0)
-				hc.Parent = head
-			else
-				local dot = Instance.new("TextLabel")
-				dot.BackgroundTransparency = 1
-				dot.Size = UDim2.fromScale(1, 1)
-				dot.Font = Enum.Font.GothamBold
-				dot.TextSize = 12
-				dot.TextColor3 = lockTxt
-				dot.Text = string.upper(string.sub(label, 1, 1))
-				dot.Parent = iconBox
-			end
-
-			local txt = Instance.new("TextLabel")
-			txt.BackgroundTransparency = 1
-			txt.Position = UDim2.fromOffset(34, 0)
-			txt.Size = UDim2.new(1, -60, 1, 0)
-			txt.Font = Enum.Font.GothamSemibold
-			txt.TextSize = 10.5
-			txt.TextColor3 = active and Color3.fromRGB(255, 255, 255) or lockTxt
-			txt.TextXAlignment = Enum.TextXAlignment.Left
-			txt.TextTruncate = Enum.TextTruncate.AtEnd
-			txt.Text = lockTr(label)
-			txt.Parent = btn
-
-			if name == "" then
-				-- ikon target kecil untuk AUTO
-				local autoDot = Instance.new("Frame")
-				autoDot.AnchorPoint = Vector2.new(1, 0.5)
-				autoDot.Position = UDim2.new(1, -8, 0.5, 0)
-				autoDot.Size = UDim2.fromOffset(14, 14)
-				autoDot.BackgroundTransparency = 1
-				autoDot.Parent = btn
-				local ring = Instance.new("UIStroke")
-				ring.Color = lockRowHot
-				ring.Thickness = 1.6
-				ring.Parent = autoDot
-				local rc = Instance.new("UICorner")
-				rc.CornerRadius = UDim.new(1, 0)
-				rc.Parent = autoDot
-			else
-				local lockIcon = makeLockIcon(btn, active and Color3.fromRGB(255, 255, 255) or lockMuted)
-				lockIcon.Name = "LockIcon"
-			end
-
-			btn.MouseButton1Click:Connect(function()
-				if not isVipUnlocked() then
-					lockSet(name)
-					lastSig = ""
-					return
-				end
-				if not Cfg.Enabled then
-					pcall(invokeCallback, "Killer / VeilVip", true)
-				end
-				if name == "" then
-					lockSet("")
-				elseif Cfg.LockManual and Cfg.LockName == name then
-					lockSet("")
-				else
-					lockSet(name)
-				end
-				lastSig = ""
-			end)
-		end
-
-		local function rebuildRows(list)
-			for _, ch in ipairs(rows:GetChildren()) do
-				if ch:IsA("GuiObject") then ch:Destroy() end
-			end
-			addRow("AUTO (Nearest)", "", 1, nil)
-			local n = 0
-			for _, c in ipairs(list) do
-				n = n + 1
-				if n >= 8 then break end
-				local plr = Players:GetPlayerFromCharacter(c.char)
-				local label = plr and plr.DisplayName or c.char.Name
-				addRow(label, c.char.Name, n + 1, plr)
-			end
-			local total = (n + 1) * 34 - 4
-			rows.Size = UDim2.new(1, 0, 0, total)
-			card.Size = UDim2.fromOffset(224, 36 + total + 18)
-		end
-
-		task.spawn(function()
-			while p.Parent do
-				local okLoop, errLoop = pcall(function()
-				p.Enabled = (Cfg.ShowPanel ~= false)
-				if not p.Enabled then return end
-				do
-					if Cfg.LockManual and Cfg.LockName ~= "" then
-						modeLbl.Text = lockTr("LOCK")
-						modeLbl.TextColor3 = lockGold
-					else
-						modeLbl.Text = lockTr("AUTO")
-						modeLbl.TextColor3 = lockRowHot
-					end
-					local list = candidates(tonumber(Cfg.Range) or 300, nil, true)
-					table.sort(list, function(a, b) return a.dist < b.dist end)
-					-- signature unik: char name + display name + lock state
-					local sig = tostring(SharedEnv.HanxLangCode or "EN") .. "|" .. tostring(Cfg.LockManual) .. "|" .. tostring(Cfg.LockName)
-					for _, c in ipairs(list) do
-						local plr = Players:GetPlayerFromCharacter(c.char)
-						sig = sig .. "|" .. c.char.Name .. ":" .. (plr and plr.DisplayName or "")
-					end
-					if sig ~= lastSig then
-						lastSig = sig
-						rebuildRows(list)
-					end
-				end
-				end)
-				if not okLoop then warn("[HANX] lock panel loop:", tostring(errLoop)) end
-				task.wait(0.6)
-			end
-		end)
-		return p
-	end
-
-	do
-		local okP, errP = pcall(buildLockPanel)
-		if not okP then
-			warn("[HANX] lock panel error:", tostring(errP))
-		end
-	end
 
 	local function installHook()
 		if hooked then return end
@@ -5844,19 +5599,6 @@ end)()
 		Cfg.ShowLine = (v == true)
 		FeatureState.VeilVipLine = Cfg.ShowLine
 	end
-	Callbacks["Killer / VeilPanel"] = function(v)
-		Cfg.ShowPanel = (v == true)
-		FeatureState.VeilVipPanel = Cfg.ShowPanel
-		if lockPanel then lockPanel.Enabled = Cfg.ShowPanel end
-	end
-	Callbacks["Killer / VeilLockManual"] = function(v)
-		Cfg.LockManual = (v == true)
-		FeatureState.VeilVipLockManual = Cfg.LockManual
-	end
-	Callbacks["Killer / VeilLockName"] = function(v)
-		Cfg.LockName = safeToString(v, "")
-		FeatureState.VeilVipLockName = Cfg.LockName
-	end
 	Callbacks["Killer / VeilFreeView"] = function(v)
 		Cfg.FreeView = (v == true)
 		FeatureState.VeilVipFreeView = Cfg.FreeView
@@ -5868,10 +5610,300 @@ end)()
 		if renderConn then pcall(function() renderConn:Disconnect() end) end
 		pcall(function() marker:Destroy() end)
 		pcall(function() sg:Destroy() end)
-		if lockPanel then pcall(function() lockPanel:Destroy() end) end
 		for k in pairs(Cfg) do Cfg[k] = nil end
 	end
 end)()
+
+-- ===== AUTO SKILL CHECK GENERATOR (HANX) =====
+-- Logic HANX: zona sukses = Goal + 102..116 (sama seperti skill check trap).
+-- Normal  : tekan saat garis masuk zona sukses.
+-- Perfect : tekan saat garis di tengah zona (Goal + 107..111).
+-- Instant : paksa garis ke Goal + 109, tekan, lalu tutup prompt (VIP).
+local genState = {
+	speedChar = nil,
+	speedOrig = nil,
+	instantBusy = false,
+	lastTrigger = 0,
+	hookOn = false,
+	busy = false,
+	prevVisible = false,
+	check = nil,
+	line = nil,
+	goal = nil,
+	action = nil,
+	normal = { wasActive = false },
+	perfect = { wasActive = false },
+}
+
+local GEN_TRIGGER_DELAY = 0.035
+local GEN_SUCCESS_MIN, GEN_SUCCESS_MAX = 102, 116
+local GEN_PERFECT_MIN, GEN_PERFECT_MAX = 107, 111
+
+genState.refresh = function()
+	pcall(function()
+		local pg = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")) or PlayerGui
+		if not pg then return end
+		local gui = pg:FindFirstChild("SkillCheckPromptGui")
+		if not gui then
+			genState.check, genState.line, genState.goal = nil, nil, nil
+			return
+		end
+		local chk = gui:FindFirstChild("Check")
+		if chk then
+			genState.check = chk
+			genState.line = chk:FindFirstChild("Line")
+			genState.goal = chk:FindFirstChild("Goal")
+		end
+		local surv = pg:FindFirstChild("Survivor-mob")
+		if surv then
+			local ctl = surv:FindFirstChild("Controls")
+			if ctl then genState.action = ctl:FindFirstChild("action") end
+		end
+	end)
+end
+
+-- Prompt trap punya frame sendiri. Generator tidak boleh menyentuhnya.
+genState.isTrapCheck = function(chk)
+	if not chk then return false end
+	local tp = chk:FindFirstChild("TrapPerfect", true)
+	local tg = chk:FindFirstChild("TrapGoal", true)
+	if tp and tp:IsA("GuiObject") and tp.Visible then return true end
+	if tg and tg:IsA("GuiObject") and tg.Visible then return true end
+	return false
+end
+
+genState.trigger = function()
+	local now = os.clock()
+	if (now - genState.lastTrigger) < GEN_TRIGGER_DELAY then return false end
+	genState.lastTrigger = now
+	pcall(function()
+		local vim = game:GetService("VirtualInputManager")
+		vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+		task.wait(0.01)
+		vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+	end)
+	local action = genState.action
+	if action then
+		pcall(function()
+			if action:IsA("GuiButton") then action:Activate() end
+		end)
+		if type(firesignal) == "function" then
+			pcall(function() firesignal(action.MouseButton1Down) end)
+		end
+	end
+	return true
+end
+
+genState.inZone = function(lr, gr, lo, hi)
+	local d = (lr - gr) % 360
+	return d >= lo and d <= hi
+end
+
+genState.instant = function()
+	local check, line, goal = genState.check, genState.line, genState.goal
+	if not (check and line and goal and check.Parent and check.Visible) then return end
+	pcall(function() line.Rotation = (tonumber(goal.Rotation) or 0) + 109 end)
+	genState.trigger()
+	task.delay(0.05, function()
+		pcall(function()
+			if check and check.Parent then check.Visible = false end
+		end)
+	end)
+end
+
+genState.reset = function()
+	genState.busy = false
+	genState.prevVisible = false
+	genState.instantBusy = false
+	genState.normal.wasActive = false
+	genState.perfect.wasActive = false
+end
+
+genState.applySpeed = function(on)
+	local char = LocalPlayer.Character
+	if on and char then
+		if genState.speedChar ~= char then
+			if genState.speedChar and genState.speedOrig then
+				pcall(function()
+					genState.speedChar:SetAttribute("skillcheckspeed", genState.speedOrig.lower)
+					genState.speedChar:SetAttribute("SkillCheckSpeed", genState.speedOrig.upper)
+				end)
+			end
+			genState.speedChar = char
+			genState.speedOrig = {
+				lower = char:GetAttribute("skillcheckspeed"),
+				upper = char:GetAttribute("SkillCheckSpeed"),
+			}
+		end
+		local spd = math.clamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3)
+		if genState.appliedSpd ~= spd or genState.appliedChar ~= char then
+			genState.appliedSpd, genState.appliedChar = spd, char
+			if spd <= 1 then
+				pcall(function()
+					char:SetAttribute("skillcheckspeed", genState.speedOrig and genState.speedOrig.lower)
+					char:SetAttribute("SkillCheckSpeed", genState.speedOrig and genState.speedOrig.upper)
+				end)
+			else
+				pcall(function() char:SetAttribute("skillcheckspeed", spd) end)
+				pcall(function() char:SetAttribute("SkillCheckSpeed", spd) end)
+			end
+		end
+	elseif genState.speedChar then
+		local oldChar, oldVals = genState.speedChar, genState.speedOrig
+		pcall(function()
+			oldChar:SetAttribute("skillcheckspeed", oldVals and oldVals.lower)
+			oldChar:SetAttribute("SkillCheckSpeed", oldVals and oldVals.upper)
+		end)
+		genState.speedChar, genState.speedOrig = nil, nil
+		genState.appliedSpd, genState.appliedChar = nil, nil
+	end
+end
+
+genState.installHook = function()
+	if genState.hookOn then return end
+	if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
+	local nowHook = os.clock()
+	if (nowHook - (genState.hookAt or 0)) < 3 then return end
+	genState.hookAt = nowHook
+	local ok = pcall(function()
+		local oldNamecall
+		oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+			-- [ARCEUS FIX] getnamecallmethod / checkcaller bisa error di layer protect executor
+			local mOk, method = pcall(getnamecallmethod)
+			if not mOk then return oldNamecall(self, ...) end
+			if method == "FireServer" and FeatureState.GenSkill == true then
+				local callerOk = true
+				if type(checkcaller) == "function" then
+					local cOk, cVal = pcall(checkcaller)
+					callerOk = cOk and cVal == true
+				end
+				if not callerOk then
+					local okName, name = pcall(function() return self.Name end)
+					if okName and name then
+						local n = string.lower(tostring(name))
+						if string.find(n, "skillcheck", 1, true) or string.find(n, "skill check", 1, true) then
+							local isFail = string.find(n, "fail", 1, true) ~= nil
+							local isResult = string.find(n, "result", 1, true) or string.find(n, "valid", 1, true)
+								or string.find(n, "success", 1, true)
+							if isFail then
+								local okP, parent = pcall(function() return self.Parent end)
+								local valid = nil
+								if okP and parent then
+									valid = parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent")
+								end
+								if valid then
+									return oldNamecall(valid, true)
+								end
+								return
+							elseif isResult then
+								local args = { ... }
+								args[1] = true
+								return oldNamecall(self, table.unpack(args))
+							end
+						end
+					end
+				end
+			end
+			return oldNamecall(self, ...)
+		end)
+	end)
+	genState.hookOn = ok
+end
+
+genState.lastApplySpeed = nil
+trackConn(RunService.RenderStepped:Connect(function()
+	local gsOn = FeatureState.GenSkill == true
+	if genState.lastApplySpeed ~= gsOn then
+		genState.lastApplySpeed = gsOn
+		genState.applySpeed(gsOn)
+	end
+	if unloaded or not FeatureState.GenSkill then
+		genState.prevVisible = false
+		genState.busy = false
+		return
+	end
+	genState.installHook()
+	-- refresh berkala: prompt bisa dibuat ulang tiap skill check
+	local nowT = os.clock()
+	if not (genState.check and genState.check.Parent) or (nowT - (genState.refreshAt or 0)) > 0.5 then
+		genState.refreshAt = nowT
+		genState.refresh()
+	end
+	local check, line, goal = genState.check, genState.line, genState.goal
+	if not (check and line and goal and check.Parent) then
+		genState.prevVisible = false
+		return
+	end
+	if genState.isTrapCheck(check) then
+		genState.prevVisible = false
+		return
+	end
+	local visible = check.Visible
+	if visible and not genState.prevVisible then
+		genState.busy = false
+	end
+	genState.prevVisible = visible
+	if not visible then return end
+
+	if FeatureState.GenSkillMode == "Instant" and isVipUnlocked() then
+		if not genState.instantBusy then
+			genState.instantBusy = true
+			genState.instant()
+			task.delay(0.12, function() genState.instantBusy = false end)
+		end
+		return
+	end
+	if genState.busy then return end
+
+	local lr = tonumber(line.Rotation) or 0
+	local gr = tonumber(goal.Rotation) or 0
+	local lo, hi = GEN_SUCCESS_MIN, GEN_SUCCESS_MAX
+	if FeatureState.GenSkillMode == "Perfect" then
+		lo, hi = GEN_PERFECT_MIN, GEN_PERFECT_MAX
+	end
+	if genState.inZone(lr, gr, lo, hi) then
+		genState.busy = true
+		genState.trigger()
+		task.delay(0.07, function() genState.busy = false end)
+	end
+end))
+
+Callbacks["Survivor / GenSkill"] = function(v)
+	FeatureState.GenSkill = (v == true)
+	genState.reset()
+	genState.instantBusy = false
+	if FeatureState.GenSkill then
+		pcall(genState.installHook)
+	end
+end
+Callbacks["Survivor / GenSkillSpeed"] = function(v)
+	FeatureState.GenSkillSpeed = math.clamp(tonumber(v) or 1, 1, 3)
+end
+genState.setMode = function(mode)
+	FeatureState.GenSkillMode = mode
+	genState.reset()
+	genState.instantBusy = false
+	refreshToggleVisuals()
+end
+Callbacks["Survivor / GenNormal"] = function()
+	genState.setMode("Normal")
+end
+Callbacks["Survivor / GenPerfect"] = function(v)
+	if v == true then
+		genState.setMode("Perfect")
+	elseif FeatureState.GenSkillMode == "Perfect" then
+		genState.setMode("Normal")
+	end
+end
+Callbacks["Survivor / GenInstant"] = function(v)
+	if v == true and isVipUnlocked() then
+		genState.setMode("Instant")
+	elseif FeatureState.GenSkillMode == "Instant" then
+		genState.setMode("Normal")
+	else
+		refreshToggleVisuals()
+	end
+end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
 local rejoinBusy = false
@@ -6041,7 +6073,7 @@ local function buildHome()
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(68, 46),
 		Size = UDim2.new(1, -68, 0, 26),
-		Text = "Engine: Hanx Hub v4.2\nPlace ID: " .. tostring(game.PlaceId),
+		Text = "Engine: Hanx Hub v4.4\nPlace ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
@@ -8975,10 +9007,6 @@ local function buildKiller()
 			  GetState = function() return FeatureState.VeilVipMarker ~= false end },
 			{ Type = "toggle", Label = "Target Line", Key = "Killer / VeilLine", Default = true,
 			  GetState = function() return FeatureState.VeilVipLine ~= false end },
-			{ Type = "toggle", Label = "Lock Panel (Floating)", Key = "Killer / VeilPanel", Default = true,
-			  GetState = function() return FeatureState.VeilVipPanel ~= false end },
-			{ Type = "toggle", Label = "Manual Lock (Pick Target)", Key = "Killer / VeilLockManual", Default = false,
-			  GetState = function() return FeatureState.VeilVipLockManual == true end },
 			{ Type = "toggle", Label = "Free View (All Directions)", Key = "Killer / VeilFreeView", Default = true,
 			  GetState = function() return FeatureState.VeilVipFreeView ~= false end },
 		},
@@ -12913,6 +12941,50 @@ local function buildSurvivor()
 		},
 	})
 
+	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
+	addFeatureRow(genFreeSec, {
+		Title = "Auto Generator",
+		Subtitle = "Normal • Perfect • Instant",
+		Icon = "wrench",
+		Key = "Survivor / GenSkill",
+		Vip = false,
+		SyncKey = "GenSkill",
+		GetState = function() return FeatureState.GenSkill == true end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Mode Normal",
+				Default = true,
+				Key = "Survivor / GenNormal",
+				GetState = function() return (FeatureState.GenSkillMode or "Normal") == "Normal" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Perfect",
+				Default = false,
+				Key = "Survivor / GenPerfect",
+				GetState = function() return FeatureState.GenSkillMode == "Perfect" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Instant (VIP)",
+				Default = false,
+				Key = "Survivor / GenInstant",
+				GetState = function() return FeatureState.GenSkillMode == "Instant" and isVipUnlocked() end,
+			},
+			{
+				Type = "slider",
+				Label = "Skill Speed",
+				Min = 1,
+				Max = 3,
+				Default = 1,
+				Suffix = "x",
+				Key = "Survivor / GenSkillSpeed",
+				GetState = function() return FeatureState.GenSkillSpeed end,
+			},
+		},
+	})
+
 	local vipSec = sectionCard(GUIRefs.RightColumn, "TWIST OF FATE (VIP)")
 	addFeatureRow(vipSec, {
 		Title = "TOF VIP Omni-Aim",
@@ -13057,6 +13129,32 @@ local function buildSurvivor()
 
 	local parryVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
 
+	local trapSec = sectionCard(GUIRefs.RightColumn, "SKILL CHECK TRAPS")
+	addFeatureRow(trapSec, {
+		Title = "Auto Trap Check",
+		Subtitle = "Legit • Instant • FREE",
+		Icon = "bug",
+		Key = "Survivor / TrapSkill",
+		Vip = false,
+		SyncKey = "TrapSkill",
+		GetState = function() return FeatureState.TrapSkill == true end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Mode Legit",
+				Default = true,
+				Key = "Survivor / TrapLegit",
+				GetState = function() return (FeatureState.TrapSkillMode or "Legit") == "Legit" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Instant",
+				Default = false,
+				Key = "Survivor / TrapInstant",
+				GetState = function() return FeatureState.TrapSkillMode == "Instant" end,
+			},
+		},
+	})
 	addFeatureRow(parryVipSec, {
 		Title = "Auto Parry VIP",
 		Subtitle = "Double ring • anti fake",
@@ -13193,7 +13291,7 @@ end
 -- ============================================================================
 GUIRefs.Pages = {
 	{ Name = "Home",     Subtitle = "Script information, links & redeem key",        Icon = "home",     Color = Color3.fromRGB(167, 139, 250), Build = buildHome },
-	{ Name = "Survivor", Subtitle = "Twist of Fate • Parry", Icon = "shield",   Color = Color3.fromRGB(56, 218, 227), Build = buildSurvivor },
+	{ Name = "Survivor", Subtitle = "Twist of Fate • Parry • Skill Check", Icon = "shield",   Color = Color3.fromRGB(56, 218, 227), Build = buildSurvivor },
 	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(96, 165, 250), Build = buildVisuals },
 	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(251, 113, 133), Build = buildKiller },
 	{ Name = "Misc",     Subtitle = "Server setting, anti lag & anti AFK",            Icon = "layers",   Color = Color3.fromRGB(250, 204, 21), Build = buildMisc },
