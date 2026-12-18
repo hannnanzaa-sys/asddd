@@ -6694,8 +6694,8 @@ Callbacks["Survivor / GenInstant"] = function(v)
 end
 
 -- ===== AUTO FARM GEN (VIP) — AUTO REPAIR + SKILL CHECK INSTANT =====
--- Logic diadaptasi dari Violence District. Fokus hanya repair generator.
--- Anti-kedut: karakter di-noclip + di-anchor di titik gen, teleport hanya saat pindah target.
+-- Karakter dikunci di titik gen, jeda sebentar, lalu repair.
+-- Tunggu sampai gen selesai (progress 100) baru pindah ke gen lain.
 ;(function()
 	local Players = game:GetService("Players")
 	local CollectionService = game:GetService("CollectionService")
@@ -6712,15 +6712,12 @@ end
 
 	local GEN_DONE = 100
 	local SPARE_GENS = 1
-	local FINISH_FIRST = 85
-	local ARRIVE_RADIUS = 4
-	local DRIFT_LIMIT = 8
+	local SETTLE = 0.5
+	local LOCK_DIST = 1.5
+	local REPAIR_TICK = 0.1
+	local RETRY = 0.8
+	local MOVE_DELAY = 0.35
 	local DISTANCE_WEIGHT = 0.05
-	local STALL_TIME = 8
-	local STALL_BAN = 30
-	local REPAIR_TICK = 0.15
-	local TELEPORT_COOLDOWN = 0.3
-	local REFIRE_DELAY = 0.6
 
 	local alive = true
 	local conns = {}
@@ -6761,7 +6758,6 @@ end
 			end
 		end
 		if loose then return loose end
-		-- fallback terakhir: remote apa pun yang namanya mengandung "repair" di folder generator
 		for _, d in ipairs(descs) do
 			if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
 				local n = string.lower(safeToString(d.Name, ""))
@@ -6791,9 +6787,13 @@ end
 		return ok
 	end
 
-	-- ===== PROMPT REPAIR (cara utama: tekan prompt REPAIR di gen) =====
+	-- ===== PROMPT REPAIR =====
+	local PromptCache = setmetatable({}, { __mode = "k" })
+
 	local function findPrompt(point)
 		if not point then return nil end
+		local cached = PromptCache[point]
+		if cached and cached.Parent then return cached end
 		local gen = point:FindFirstAncestor("Generator")
 		local best = nil
 		local function consider(p)
@@ -6804,13 +6804,32 @@ end
 			return false
 		end
 		for _, d in ipairs(point:GetDescendants()) do
-			if consider(d) then return best end
+			if consider(d) then break end
 		end
-		if gen then
+		if not best and gen then
 			for _, d in ipairs(gen:GetDescendants()) do
-				if consider(d) then return best end
+				if consider(d) then break end
 			end
 		end
+		if not best then
+			local ok, descs = pcall(function() return workspace:GetDescendants() end)
+			if ok then
+				local targetPos = point.Position
+				for _, d in ipairs(descs) do
+					if d:IsA("ProximityPrompt") then
+						local txt = string.lower(safeToString(d.ActionText, ""))
+						if string.find(txt, "repair", 1, true) then
+							local pp = d.Parent
+							if pp and pp:IsA("BasePart") and (pp.Position - targetPos).Magnitude <= 20 then
+								best = d
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+		if best then PromptCache[point] = best end
 		return best
 	end
 
@@ -6903,7 +6922,7 @@ end
 			or ch:GetAttribute("Trapped") == true
 	end
 
-	-- ===== ANTI-KEDUT: noclip + anchor di titik kerja =====
+	-- ===== KUNCI POSISI (anti balik + anti kedut) =====
 	local collideSaved = {}
 	local anchoredRoot = nil
 
@@ -6939,22 +6958,6 @@ end
 		end
 	end
 
-	local lastTeleport = 0
-	local function teleportTo(cf)
-		local hrp = myRoot()
-		if not hrp then return false end
-		local now = os.clock()
-		if now - lastTeleport < TELEPORT_COOLDOWN then return false end
-		lastTeleport = now
-		pcall(function()
-			hrp.Anchored = false
-			hrp.CFrame = cf
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
-		end)
-		return true
-	end
-
 	local function holdSpot(point)
 		local gen = point:FindFirstAncestor("Generator")
 		local look = gen and gen:GetPivot().Position or (point.Position + point.CFrame.LookVector)
@@ -6962,39 +6965,41 @@ end
 		return CFrame.lookAt(spot, Vector3.new(look.X, spot.Y, look.Z)), spot
 	end
 
-	local function hold(point, locked)
+	-- Taruh karakter persis di titik gen dan kunci. Tidak pakai cooldown,
+	-- supaya kalau game menarik balik karakter, langsung dikembalikan.
+	local function placeAt(cf)
 		local hrp = myRoot()
 		if not hrp then return end
-		local cf, spot = holdSpot(point)
-		local flat = Vector3.new(hrp.Position.X - spot.X, 0, hrp.Position.Z - spot.Z).Magnitude
-		if flat <= (locked and DRIFT_LIMIT or ARRIVE_RADIUS) then return end
-		if teleportTo(cf) then setAnchor(true) end
+		pcall(function()
+			hrp.Anchored = false
+			hrp.CFrame = cf
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			hrp.Anchored = true
+		end)
+		anchoredRoot = hrp
 	end
 
 	-- ===== JOB =====
 	local Job = nil
-	local Gen = nil
-	local Banned = {}
-	local LastMap = nil
+	local NextMoveAt = 0
 
 	local function genUsable(gen)
 		if not gen or not gen.Parent then return false end
-		if genProgress(gen) >= GEN_DONE then return false end
-		return os.clock() >= (Banned[gen] or 0)
+		return genProgress(gen) < GEN_DONE
 	end
 
 	local function pointOn(gen)
 		for _, point in ipairs(pointsOf(gen)) do
-			local mine = Job and Job.Target == point
-			if not mine and CollectionService:HasTag(point, "doing action") then continue end
-			return point
+			if not CollectionService:HasTag(point, "doing action") then
+				return point
+			end
 		end
 		return nil
 	end
 
 	local function pickGenPoint(pos)
-		local point = genUsable(Gen) and pointOn(Gen)
-		if point then return point end
+		if gensLeft() <= 0 then return nil end
 		local best, bestScore = nil, math.huge
 		for _, candidate in ipairs(generators()) do
 			if genUsable(candidate) then
@@ -7005,76 +7010,60 @@ end
 				end
 			end
 		end
-		Gen = best and best:FindFirstAncestor("Generator")
 		return best
 	end
 
-	local function jobAlive(job)
-		local target = job.Target
-		if not target or not target.Parent then return false end
-		return genUsable(job.Gen) and gensLeft() > 0
-	end
-
-	local function finish()
-		local job = Job
-		Job = nil
-		setAnchor(false)
-		if not (job and job.Fired) or not job.Target or not job.Target.Parent then return end
-		fireRemote(RepairRemote, job.Target, false)
-	end
-
-	local function watchdog(job)
-		if os.clock() - job.Checked < STALL_TIME then return end
-		local progress = genProgress(job.Gen)
-		job.Checked = os.clock()
-		if progress > job.Progress then
-			job.Progress = progress
-			return
-		end
-		if job.Gen then Banned[job.Gen] = os.clock() + STALL_BAN end
-		Gen = nil
-		finish()
-	end
-
 	local function startRepair(job)
-		local prompt = findPrompt(job.Target)
-		if prompt and triggerPrompt(prompt) then return true end
+		if job.Prompt and triggerPrompt(job.Prompt) then return true end
 		if not RepairRemote then refreshRemote() end
 		if RepairRemote then return fireRemote(RepairRemote, job.Target, true) end
 		return false
 	end
 
+	local function stopRepair(job)
+		if not job then return end
+		local prompt = job.Prompt
+		if prompt and prompt.Parent then pcall(function() prompt:InputHoldEnd() end) end
+		fireRemote(RepairRemote, job.Target, false)
+	end
+
+	local function finish()
+		local job = Job
+		Job = nil
+		stopRepair(job)
+		NextMoveAt = os.clock() + MOVE_DELAY
+		setAnchor(false)
+	end
+
 	local function runJob(job)
-		hold(job.Target, job.Fired)
-		if not job.Fired then
-			job.Fired = true
-			job.Progress = genProgress(job.Gen)
-			job.Checked = os.clock()
-			job.LastFire = os.clock()
-			setAnchor(true)
-			startRepair(job)
+		local hrp = myRoot()
+		if not hrp then return end
+		local now = os.clock()
+		local cf, spot = holdSpot(job.Target)
+		local flat = Vector3.new(hrp.Position.X - spot.X, 0, hrp.Position.Z - spot.Z).Magnitude
+		-- Kunci ulang tiap tick: kalau melenceng, langsung tarik balik.
+		if flat > LOCK_DIST or math.abs(hrp.Position.Y - spot.Y) > 2.5 then
+			placeAt(cf)
+		elseif not hrp.Anchored then
+			hrp.Anchored = true
+			anchoredRoot = hrp
+		end
+		-- Jeda dulu setelah sampai, baru mulai repair.
+		if not job.Started then
+			if now - job.Since >= SETTLE then
+				job.Started = true
+				job.LastTry = now
+				job.Prompt = findPrompt(job.Target)
+				startRepair(job)
+			end
 			return
 		end
-		local now = os.clock()
-		if now - job.LastFire >= REFIRE_DELAY then
-			local progress = genProgress(job.Gen)
-			if progress <= job.Progress then
-				job.LastFire = now
-				local hrp = myRoot()
-				if hrp and job.Target and job.Target.Parent then
-					local _, spot = holdSpot(job.Target)
-					local flat = Vector3.new(hrp.Position.X - spot.X, 0, hrp.Position.Z - spot.Z).Magnitude
-					if flat > DRIFT_LIMIT then
-						lastTeleport = 0
-						hold(job.Target, false)
-					end
-				end
-				startRepair(job)
-			else
-				job.Progress = progress
-			end
+		-- Kalau progress belum jalan, coba lagi (tetap di gen yang sama).
+		if now - job.LastTry >= RETRY then
+			job.LastTry = now
+			if not (job.Prompt and job.Prompt.Parent) then job.Prompt = findPrompt(job.Target) end
+			startRepair(job)
 		end
-		watchdog(job)
 	end
 
 	local function active()
@@ -7088,15 +7077,7 @@ end
 			setNoclip(false)
 			return
 		end
-		local map = mapRoot()
-		if map ~= LastMap then
-			LastMap = map
-			Gen = nil
-			table.clear(Banned)
-		end
 		if not myRoleSurvivor() then
-			Gen = nil
-			table.clear(Banned)
 			if Job then finish() end
 			setNoclip(false)
 			return
@@ -7108,31 +7089,38 @@ end
 			return
 		end
 		setNoclip(true)
+		local now = os.clock()
 		local job = Job
-		if job and not jobAlive(job) then
-			finish()
-			job = nil
-		end
-		if not job then
-			local root = myRoot()
-			if not root then return end
-			local point = pickGenPoint(root.Position)
-			if point then
-				job = { Target = point, Gen = point:FindFirstAncestor("Generator"), Since = os.clock(), Fired = false, Progress = 0, Checked = os.clock(), LastFire = 0 }
-				Job = job
+		if job then
+			local gen = job.Gen
+			-- Baru selesai kalau gen sudah 100% atau hilang. Tidak pindah sebelum itu.
+			if not gen or not gen.Parent or genProgress(gen) >= GEN_DONE or not job.Target or not job.Target.Parent then
+				finish()
+				job = nil
 			end
 		end
-		if not job then
-			setAnchor(false)
-			return
+		if not job and now >= NextMoveAt then
+			local root = myRoot()
+			if root then
+				local point = pickGenPoint(root.Position)
+				if point then
+					local gen = point:FindFirstAncestor("Generator")
+					if gen then
+						job = { Target = point, Gen = gen, Since = now, Started = false, LastTry = 0, Prompt = nil }
+						Job = job
+						local cf, spot = holdSpot(point)
+						placeAt(cf)
+					end
+				end
+			end
 		end
-		runJob(job)
+		if job then runJob(job) end
 	end
 
 	keep(LP.CharacterAdded:Connect(function()
 		anchoredRoot = nil
 		table.clear(collideSaved)
-		Gen = nil
+		table.clear(PromptCache)
 		Job = nil
 	end))
 
