@@ -1,4 +1,4 @@
--- HANX HUB v4.4 - SKILLCHECK RESTORED + VEIL FREE VIEW AUTO TORSO AIM + LONG RANGE
+-- HANX HUB v4.5 - SKILLCHECK RESTORED + VEIL AUTO TORSO AIM + TAP/HOLD SPEED FIX
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -5206,11 +5206,17 @@ end)()
 		return char:FindFirstChild("HumanoidRootPart")
 	end
 
-	local function solveThrow(targetChar, origin)
+	local function solveThrow(targetChar, origin, gameSpeed, allowBump)
 		local hrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
 		if not hrp then return nil end
 		local aimPart = getAimPart(targetChar) or hrp
-		local launchSpeed = math.clamp(tonumber(Cfg.Speed) or 180, 60, 300) * math.clamp(tonumber(calib.speed) or 1, 0.2, 4)
+		local launchSpeed
+		if type(gameSpeed) == "number" and gameSpeed > 0 then
+			-- Pakai speed asli dari game (tap vs hold beda charge), bukan asumsi.
+			launchSpeed = math.clamp(gameSpeed, 30, 1500)
+		else
+			launchSpeed = math.clamp(tonumber(Cfg.Speed) or 180, 60, 300) * math.clamp(tonumber(calib.speed) or 1, 0.2, 4)
+		end
 		local gVec = getGravity()
 		local gMag = math.abs(gVec.Y)
 		local latency = getPingHalf() + MIN_LATENCY
@@ -5254,8 +5260,10 @@ end)()
 			local d = Vector3.new(rel.X, 0, rel.Z).Magnitude
 			local y = rel.Y
 			local useSpeed = launchSpeed
-			if gMag > 0.001 then
-				-- jarak jauh: naikkan speed ke minimum yang masih bisa mencapai target
+			if allowBump and gMag > 0.001 then
+				-- jarak jauh: naikkan speed ke minimum yang masih bisa mencapai target.
+				-- Hanya kalau server memang memakai speed kiriman kita; kalau tidak,
+				-- bump bikin tombak kelebihan jauh (overshoot).
 				local vMin = math.sqrt(gMag * (math.max(y, 0) + math.sqrt(d * d + y * y))) * 1.04
 				if vMin > useSpeed then useSpeed = vMin end
 			end
@@ -5269,12 +5277,21 @@ end)()
 		local d = Vector3.new(rel.X, 0, rel.Z).Magnitude
 		local y = rel.Y
 		local speedF = launchSpeed
-		if gMag > 0.001 then
+		if allowBump and gMag > 0.001 then
 			local vMin = math.sqrt(gMag * (math.max(y, 0) + math.sqrt(d * d + y * y))) * 1.04
 			if vMin > speedF then speedF = vMin end
 		end
 		local tF = flightTimeLow(d, y, speedF, gMag)
-		if not tF then tF = math.max(0.05, rel.Magnitude / speedF) end
+		if not tF then
+			-- Sudut rendah tidak cukup dengan speed ini: pakai lemparan 45° (jarak maksimum).
+			local flat = Vector3.new(rel.X, 0, rel.Z)
+			if flat.Magnitude > 0.001 then
+				local F = flat.Unit
+				local v45 = (F * math.cos(math.rad(45)) + Vector3.new(0, math.sin(math.rad(45)), 0)) * speedF
+				if v45.Magnitude > 0.001 then return v45.Unit, v45.Magnitude end
+			end
+			tF = math.max(0.05, rel.Magnitude / speedF)
+		end
 		if gMag < 0.001 then tF = math.max(0.05, rel.Magnitude / speedF) end
 		local v = velocityFor(origin, aim, tF, gMag)
 		if v.Magnitude < 0.001 then return nil end
@@ -5358,9 +5375,33 @@ end)()
 		else
 			origin = camera.CFrame.Position + camera.CFrame.LookVector * SPAWN_OFFSET
 		end
+		-- [TAP vs HOLD] Ambil speed/charge asli dari argumen game sebelum ditimpa.
+		-- Kalau game kirim power/charge sendiri, itu yang dipakai solver supaya tidak overshoot.
+		local gameSpeed, usesOwnSpeed = nil, false
+		if payload then
+			for _, k in ipairs({ "Speed", "Power", "Force", "VelocityMagnitude", "Charge", "ChargeTime", "ThrowPower", "LaunchSpeed" }) do
+				local val = payload[k]
+				if typeof(val) == "number" and val >= 25 and val <= 1500 then
+					gameSpeed, usesOwnSpeed = val, true
+					break
+				end
+			end
+			if not gameSpeed and typeof(payload.Velocity) == "Vector3" and payload.Velocity.Magnitude >= 25 then
+				gameSpeed, usesOwnSpeed = payload.Velocity.Magnitude, true
+			end
+		end
+		if not gameSpeed then
+			for i = 1, 4 do
+				local val = args[i]
+				if type(val) == "number" and val >= 40 and val <= 1500 then
+					gameSpeed, usesOwnSpeed = val, true
+					break
+				end
+			end
+		end
 		local dir, speed
 		if isVip then
-			dir, speed = solveThrow(targetChar, origin)
+			dir, speed = solveThrow(targetChar, origin, gameSpeed, usesOwnSpeed)
 		else
 			local v = (hrp.Position + Vector3.new(0, 0.2, 0)) - origin
 			if v.Magnitude > 0.001 then
@@ -5369,7 +5410,7 @@ end)()
 			end
 		end
 		if not dir then return false end
-		lastThrow = { origin = origin, v = dir * speed }
+		lastThrow = { origin = origin, v = dir * speed, gameSpeed = gameSpeed, allowBump = usesOwnSpeed }
 		if payload then
 			payload.Origin = origin
 			payload.Direction = dir
@@ -6073,7 +6114,7 @@ local function buildHome()
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(68, 46),
 		Size = UDim2.new(1, -68, 0, 26),
-		Text = "Engine: Hanx Hub v4.4\nPlace ID: " .. tostring(game.PlaceId),
+		Text = "Engine: Hanx Hub v4.5\nPlace ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
