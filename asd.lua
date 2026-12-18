@@ -1,4 +1,4 @@
--- HANX HUB v7.0 - SILENT VEIL HANX (FREE TERBATAS + VIP FULL LOGIC)
+-- HANX HUB v7.0
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -231,7 +231,7 @@ local function trackConn(conn)
 end
 
 local WHITE = Color3.fromRGB(255, 255, 255)
-local MUTED_PURPLE = Color3.fromRGB(168, 152, 208)
+local MUTED_PURPLE = Color3.fromRGB(198, 186, 236)
 
 local Theme = {
 	Background    = Color3.fromRGB(6, 3, 14),
@@ -240,17 +240,17 @@ local Theme = {
 	Section       = Color3.fromRGB(20, 10, 42),
 	Control       = Color3.fromRGB(29, 15, 60),
 	Hover         = Color3.fromRGB(41, 22, 82),
-	Stroke        = Color3.fromRGB(104, 48, 204),
+	Stroke        = Color3.fromRGB(140, 92, 255),
 	StrokeSoft    = Color3.fromRGB(64, 28, 130),
 	Text          = WHITE,
 	Muted         = MUTED_PURPLE,
-	Accent        = Color3.fromRGB(92, 36, 194),
-	AccentDeep    = Color3.fromRGB(56, 20, 124),
+	Accent        = Color3.fromRGB(118, 62, 235),
+	AccentDeep    = Color3.fromRGB(78, 34, 172),
 	AccentBright  = WHITE,
 	Gold          = WHITE,
-	GoldSoft      = Color3.fromRGB(44, 22, 88),
+	GoldSoft      = Color3.fromRGB(96, 64, 16),
 	FreeTag       = WHITE,
-	FreePillBg    = Color3.fromRGB(26, 44, 56),
+	FreePillBg    = Color3.fromRGB(14, 100, 88),
 	ExpireAlert   = WHITE,
 	ExpireAmber   = WHITE,
 	Danger        = WHITE,
@@ -302,21 +302,6 @@ local FeatureState = {
 	ButcherAimHeight   = 0.5,
 	ButcherLowHp       = false,
 	ButcherAimHead     = false,
-	VeilFreeEnabled    = false,
-	VeilFreeFov        = 160,
-	VeilFreePredict    = false,
-	VeilVipEnabled     = false,
-	VeilVipPredict     = true,
-	VeilVipRange       = 500,
-	VeilVipFov         = 240,
-	VeilVipSpeed       = 180,
-	VeilVipDrop        = 5,
-	VeilVipMarker      = true,
-	VeilVipFovCircle   = true,
-	VeilVipTrail       = true,
-	VeilVipPanel       = true,
-	VeilVipLockManual  = false,
-	VeilVipLockName    = "",
 	GenSkill           = false,
 	GenSkillMode       = "Normal",
 	GenSkillSpeed      = 1,
@@ -843,21 +828,6 @@ do
 			ButcherAimHeight = safeClamp(tonumber(FeatureState.ButcherAimHeight) or 0.5, -2, 3),
 			ButcherLowHp = FeatureState.ButcherLowHp == true,
 			ButcherAimHead = FeatureState.ButcherAimHead == true,
-			VeilFreeEnabled = FeatureState.VeilFreeEnabled == true,
-			VeilFreeFov = safeClamp(tonumber(FeatureState.VeilFreeFov) or 160, 40, 900),
-			VeilFreePredict = FeatureState.VeilFreePredict == true,
-			VeilVipEnabled = FeatureState.VeilVipEnabled == true,
-			VeilVipPredict = FeatureState.VeilVipPredict ~= false,
-			VeilVipRange = safeClamp(tonumber(FeatureState.VeilVipRange) or 500, 30, 2000),
-			VeilVipFov = safeClamp(tonumber(FeatureState.VeilVipFov) or 240, 30, 900),
-			VeilVipSpeed = safeClamp(tonumber(FeatureState.VeilVipSpeed) or 180, 60, 180),
-			VeilVipDrop = safeClamp(tonumber(FeatureState.VeilVipDrop) or 5, 0, 10),
-			VeilVipMarker = FeatureState.VeilVipMarker ~= false,
-			VeilVipFovCircle = FeatureState.VeilVipFovCircle ~= false,
-			VeilVipTrail = FeatureState.VeilVipTrail ~= false,
-			VeilVipPanel = FeatureState.VeilVipPanel ~= false,
-			VeilVipLockManual = FeatureState.VeilVipLockManual == true,
-			VeilVipLockName = safeToString(FeatureState.VeilVipLockName, ""),
 			CamDBD = FeatureState.CamDBD == true,
 			CamDBDSide = FeatureState.CamDBDSide or 1,
 			CamDBDSideOffset = FeatureState.CamDBDSideOffset or 2.6,
@@ -970,6 +940,42 @@ do
 		return list
 	end
 
+	function ConfigManager.ListSavedSlots()
+		local seen, list = {}, {}
+		for k, v in pairs(SharedEnv.HanxHubV4_ConfigSlots) do
+			if v ~= nil then
+				local clean = sanitizeSlotName(k)
+				if not seen[clean] then
+					seen[clean] = true
+					table.insert(list, clean)
+				end
+			end
+		end
+		if hasFileIO() and type(listfiles) == "function" then
+			pcall(function()
+				if isfolder(FOLDER_NAME) then
+					local prefix = "slot_" .. tostring(LocalPlayer.UserId) .. "_"
+					for _, filePath in ipairs(listfiles(FOLDER_NAME)) do
+						local baseName = string.match(safeToString(filePath, ""), "([^/\\]+)%.json$")
+						if baseName and string.sub(baseName, 1, #prefix) == prefix then
+							local slot = sanitizeSlotName(string.sub(baseName, #prefix + 1))
+							if not seen[slot] then
+								seen[slot] = true
+								table.insert(list, slot)
+							end
+						end
+					end
+				end
+			end)
+		end
+		table.sort(list)
+		return list
+	end
+
+	function ConfigManager.HasSlot(slotName)
+		return readSlotData(slotName) ~= nil
+	end
+
 	function ConfigManager.SaveSlot(slotName)
 		local name = sanitizeSlotName(slotName)
 		local snap = collectSnapshot()
@@ -1042,21 +1048,6 @@ do
 		FeatureState.ButcherAimHeight = safeClamp(tonumber(data.ButcherAimHeight) or 0.5, -2, 3)
 		FeatureState.ButcherLowHp = (data.ButcherLowHp == true)
 		FeatureState.ButcherAimHead = vip and (data.ButcherAimHead == true) or false
-		FeatureState.VeilFreeEnabled = (data.VeilFreeEnabled == true)
-		FeatureState.VeilFreeFov = safeClamp(tonumber(data.VeilFreeFov) or 160, 40, 900)
-		FeatureState.VeilFreePredict = (data.VeilFreePredict == true)
-		FeatureState.VeilVipEnabled = vip and (data.VeilVipEnabled == true) or false
-		FeatureState.VeilVipPredict = (data.VeilVipPredict ~= false)
-		FeatureState.VeilVipRange = safeClamp(tonumber(data.VeilVipRange) or 500, 30, 2000)
-		FeatureState.VeilVipFov = safeClamp(tonumber(data.VeilVipFov) or 240, 30, 900)
-		FeatureState.VeilVipSpeed = safeClamp(tonumber(data.VeilVipSpeed) or 180, 60, 180)
-		FeatureState.VeilVipDrop = safeClamp(tonumber(data.VeilVipDrop) or 5, 0, 10)
-		FeatureState.VeilVipMarker = (data.VeilVipMarker ~= false)
-		FeatureState.VeilVipFovCircle = (data.VeilVipFovCircle ~= false)
-		FeatureState.VeilVipTrail = (data.VeilVipTrail ~= false)
-		FeatureState.VeilVipPanel = (data.VeilVipPanel ~= false)
-		FeatureState.VeilVipLockManual = (data.VeilVipLockManual == true)
-		FeatureState.VeilVipLockName = safeToString(data.VeilVipLockName, "")
 		FeatureState.CamDBD = (data.CamDBD == true)
 		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
 		FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
@@ -1191,21 +1182,6 @@ do
 		invokeCallback("Killer / ButcherAimH", FeatureState.ButcherAimHeight)
 		invokeCallback("Killer / ButcherLowHp", FeatureState.ButcherLowHp)
 		invokeCallback("Killer / ButcherAimHead", FeatureState.ButcherAimHead)
-		invokeCallback("Killer / VeilFree", FeatureState.VeilFreeEnabled)
-		invokeCallback("Killer / VeilFreeFov", FeatureState.VeilFreeFov)
-		invokeCallback("Killer / VeilFreePredict", FeatureState.VeilFreePredict)
-		invokeCallback("Killer / VeilVip", FeatureState.VeilVipEnabled)
-		invokeCallback("Killer / VeilPredict", FeatureState.VeilVipPredict)
-		invokeCallback("Killer / VeilRange", FeatureState.VeilVipRange)
-		invokeCallback("Killer / VeilFov", FeatureState.VeilVipFov)
-		invokeCallback("Killer / VeilSpeed", FeatureState.VeilVipSpeed)
-		invokeCallback("Killer / VeilDrop", FeatureState.VeilVipDrop)
-		invokeCallback("Killer / VeilMarker", FeatureState.VeilVipMarker)
-		invokeCallback("Killer / VeilFovCircle", FeatureState.VeilVipFovCircle)
-		invokeCallback("Killer / VeilTrail", FeatureState.VeilVipTrail)
-		invokeCallback("Killer / VeilPanel", FeatureState.VeilVipPanel)
-		invokeCallback("Killer / VeilLockManual", FeatureState.VeilVipLockManual)
-		invokeCallback("Killer / VeilLockName", FeatureState.VeilVipLockName)
 		if data.AutoLoadEnabled ~= nil then
 			pcall(ConfigManager.SetAutoLoad, data.AutoLoadEnabled == true, safeToString(data.AutoLoadSlotName, FeatureState.ActiveSlotName or "default"))
 		end
@@ -1265,6 +1241,65 @@ do
 			FeatureState.AutoLoadSlotName = sanitizeSlotName(mem.slot or "default")
 		end
 		return FeatureState.AutoLoadEnabled, FeatureState.AutoLoadSlotName
+	end
+
+	function ConfigManager.RenameSlot(oldName, newName)
+		local old = sanitizeSlotName(oldName)
+		local new = sanitizeSlotName(newName)
+		local data = readSlotData(old)
+		if not data then
+			return false, "Slot '" .. old .. "' not found"
+		end
+		if new == old then
+			return true, "Slot name unchanged"
+		end
+		if readSlotData(new) then
+			return false, "Slot '" .. new .. "' already exists"
+		end
+		SharedEnv.HanxHubV4_ConfigSlots[new] = data
+		if hasFileIO() and ensureFolder() then
+			pcall(function()
+				writefile(slotFilePath(new), HttpService:JSONEncode(data))
+			end)
+			if type(delfile) == "function" then
+				pcall(function()
+					local p = slotFilePath(old)
+					if isfile(p) then delfile(p) end
+				end)
+			end
+		end
+		SharedEnv.HanxHubV4_ConfigSlots[old] = nil
+		if FeatureState.ActiveSlotName == old then
+			FeatureState.ActiveSlotName = new
+		end
+		if FeatureState.AutoLoadSlotName == old then
+			pcall(ConfigManager.SetAutoLoad, FeatureState.AutoLoadEnabled == true, new)
+		end
+		return true, "Renamed '" .. old .. "' to '" .. new .. "'"
+	end
+
+	function ConfigManager.DeleteSlot(slotName)
+		local name = sanitizeSlotName(slotName)
+		local data = readSlotData(name)
+		if not data then
+			return false, "Slot '" .. name .. "' not found"
+		end
+		SharedEnv.HanxHubV4_ConfigSlots[name] = nil
+		if hasFileIO() and ensureFolder() and type(delfile) == "function" then
+			pcall(function()
+				local p = slotFilePath(name)
+				if isfile(p) then delfile(p) end
+			end)
+		end
+		if FeatureState.ActiveSlotName == name then
+			FeatureState.ActiveSlotName = "default"
+		end
+		if FeatureState.AutoLoadSlotName == name then
+			local fallback = "default"
+			local hasDefault = (ConfigManager.HasSlot and ConfigManager.HasSlot(fallback)) == true
+			pcall(ConfigManager.SetAutoLoad, hasDefault and (FeatureState.AutoLoadEnabled == true) or false, fallback)
+		end
+		return true, "Deleted slot '" .. name .. "'"
 	end
 end
 
@@ -1376,9 +1411,16 @@ GUIRefs.ScreenGui = make("ScreenGui", {
 
 GUIRefs.camera = workspace.CurrentCamera
 GUIRefs.viewport = (GUIRefs.camera and GUIRefs.camera.ViewportSize) or Vector2.new(1280, 720)
-GUIRefs.baseWidth, GUIRefs.baseHeight = 1040, 500
+-- [GUI SIZE] Ukuran dasar lebar 900x520 (landscape, tidak terlalu lebar). Zoom hanya mengubah UIScale.
+GUIRefs.baseWidth, GUIRefs.baseHeight = 900, 520
 GUIRefs.screenMargin = 10
 GUIRefs.floatTopSafeMargin = 62
+GUIRefs.zoom = 1
+GUIRefs.zoomMin, GUIRefs.zoomMax = 0.5, 1.35
+GUIRefs.compactMode = false
+GUIRefs.headerCompact = false
+GUIRefs.currentFps = 60
+GUIRefs.currentPingMs = 0
 
 local function computeSafeScale(vp)
 	local isCompact = math.min(vp.X, vp.Y) <= 560
@@ -1386,11 +1428,10 @@ local function computeSafeScale(vp)
 	local minFloor = 0.28
 	local availW = math.max(240, vp.X - GUIRefs.screenMargin * 2)
 	local availH = math.max(180, vp.Y - GUIRefs.screenMargin * 2)
-	local mobileFactor = isCompact and 0.85 or 1.0
+	local mobileFactor = 1.0
 	return safeClamp(math.min((availW / GUIRefs.baseWidth) * mobileFactor, (availH / GUIRefs.baseHeight) * mobileFactor, maxCap), minFloor, maxCap)
 end
 
--- Hanya teks yang diperbesar di layar HP. Panel diperlebar ke 1040x500 agar judul fitur tidak terpotong.
 local FONT_BOOST = (math.min(GUIRefs.viewport.X, GUIRefs.viewport.Y) <= 560) and 1.25 or 1
 local function fsz(px)
 	return math.floor((px * FONT_BOOST) + 0.5)
@@ -1482,15 +1523,20 @@ end
 
 if GUIRefs.camera then
 	trackConn(GUIRefs.camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		GUIRefs.UIScale.Scale = computeSafeScale(GUIRefs.camera.ViewportSize)
-		lockRootInsideScreen()
+		GUIRefs.viewport = GUIRefs.camera.ViewportSize
+		if type(GUIRefs.applyResponsiveLayout) == "function" then
+			GUIRefs.applyResponsiveLayout()
+		else
+			GUIRefs.UIScale.Scale = computeSafeScale(GUIRefs.viewport)
+			lockRootInsideScreen()
+		end
 		lockFloatInsideScreen()
 	end))
 end
 
-GUIRefs.sidebarWidth = 220
-GUIRefs.panelGap = 14
-GUIRefs.panelRadius = 22
+GUIRefs.sidebarWidth = 150
+GUIRefs.panelGap = 10
+GUIRefs.panelRadius = 20
 
 local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
 	local r = radius or GUIRefs.panelRadius
@@ -1566,6 +1612,7 @@ local Sidebar = make("Frame", {
 corner(Sidebar, GUIRefs.panelRadius)
 GUIRefs.SidebarOutline = stroke(Sidebar, Theme.Stroke, 1.25, 0.32)
 attachStaticRoundedBg(Sidebar, 0.62, GUIRefs.panelRadius)
+GUIRefs.Sidebar = Sidebar
 
 GUIRefs.SidebarTop = make("Frame", {
 	BackgroundTransparency = 1,
@@ -1574,7 +1621,7 @@ GUIRefs.SidebarTop = make("Frame", {
 	ZIndex = 3,
 }, Sidebar)
 
-createRoundedImage(GUIRefs.SidebarTop, UDim2.fromOffset(42, 42), UDim2.fromOffset(0, 2), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+GUIRefs.SidebarLogo = createRoundedImage(GUIRefs.SidebarTop, UDim2.fromOffset(42, 42), UDim2.fromOffset(0, 2), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
 
 GUIRefs.TitleLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
@@ -1582,9 +1629,10 @@ GUIRefs.TitleLabel = make("TextLabel", {
 	Size = UDim2.new(1, -50, 0, 18),
 	Text = "HANX HUB",
 	TextColor3 = WHITE,
-	TextSize = fsz(14),
+	TextSize = fsz(18),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
+	TextWrapped = true,
 }, GUIRefs.SidebarTop)
 GUIRefs.TitleGradient = Instance.new("UIGradient")
 GUIRefs.TitleGradient.Color = ColorSequence.new({
@@ -1597,13 +1645,13 @@ GUIRefs.TitleGradient.Color = ColorSequence.new({
 GUIRefs.TitleGradient.Offset = Vector2.new(-0.6, 0)
 GUIRefs.TitleGradient.Parent = GUIRefs.TitleLabel
 
-make("TextLabel", {
+GUIRefs.SidebarSubTitle = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(50, 21),
-	Size = UDim2.new(1, -50, 0, 20),
+	Size = UDim2.new(1, -50, 0, 22),
 	Text = "THANK YOU FOR USING HANX HUB",
 	TextColor3 = Theme.Muted,
-	TextSize = fsz(7.8),
+	TextSize = fsz(12),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
@@ -1619,7 +1667,7 @@ GUIRefs.SearchBox = make("Frame", {
 }, Sidebar)
 corner(GUIRefs.SearchBox, 11)
 GUIRefs.SearchStroke = stroke(GUIRefs.SearchBox, Theme.Stroke, 1, 0.42)
-addIcon(GUIRefs.SearchBox, "search", 13, WHITE, UDim2.fromOffset(10, 9.5))
+GUIRefs.SearchIcon = addIcon(GUIRefs.SearchBox, "search", 12, WHITE, UDim2.fromOffset(8, 8.5))
 
 GUIRefs.SearchInput = make("TextBox", {
 	BackgroundTransparency = 1,
@@ -1662,141 +1710,106 @@ listLayout(GUIRefs.NavScroll, Enum.FillDirection.Vertical, 10)
 GUIRefs.ProfileCard = make("Frame", {
 	Name = "ProfileCard",
 	Position = UDim2.new(0, 12, 1, -80),
-	Size = UDim2.new(1, -24, 0, 68),
-	BackgroundColor3 = Theme.Section,
-	BackgroundTransparency = 0.28,
+	Size = UDim2.new(1, -24, 0, 78),
+	BackgroundColor3 = Color3.fromRGB(40, 24, 92),
+	BackgroundTransparency = 0.02,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 3,
 }, Sidebar)
-corner(GUIRefs.ProfileCard, 15)
-GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Color3.fromRGB(110, 170, 230), 1.2, 0.25)
-GUIRefs.ProfileGlowGrads = {}
-GUIRefs.ProfileGlowBars = {}
-;(function()
-	-- Garis cahaya yang muter mengelilingi kartu profil
-	local glowColor = Color3.fromRGB(135, 210, 255)
-	local function addGlowBar(name, size, position, vertical, index)
-		local bar = make("Frame", {
-			Name = name,
-			Size = size,
-			Position = position,
-			BackgroundColor3 = glowColor,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			ZIndex = 6,
-		}, GUIRefs.ProfileCard)
-		local g = Instance.new("UIGradient")
-		g.Color = ColorSequence.new(glowColor)
-		if vertical then g.Rotation = 90 end
-		g.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.3, 1),
-			NumberSequenceKeypoint.new(0.5, 0),
-			NumberSequenceKeypoint.new(0.7, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		g.Parent = bar
-		GUIRefs.ProfileGlowGrads[index] = g
-		GUIRefs.ProfileGlowBars[index] = bar
-	end
-	-- ujung tiap sisi masuk sedikit supaya tidak nembus sudut bulat kartu
-	addGlowBar("GlowTop", UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 0, 0), false, 1)
-	addGlowBar("GlowRight", UDim2.new(0, 2, 1, -16), UDim2.new(1, -2, 0, 8), true, 2)
-	addGlowBar("GlowBottom", UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 1, -2), false, 3)
-	addGlowBar("GlowLeft", UDim2.new(0, 2, 1, -16), UDim2.new(0, 0, 0, 8), true, 4)
-	-- Ekor cahaya yang jalan terus mengelilingi kartu, nyambung dari sisi ke sisi
-	GUIRefs.ProfileGlowUpdate = function(now, ringCol)
-		local card = GUIRefs.ProfileCard
-		if not card then return end
-		local grads = GUIRefs.ProfileGlowGrads
-		local bars = GUIRefs.ProfileGlowBars
-		local bw = math.max(card.AbsoluteSize.X - 16, 1)
-		local bh = math.max(card.AbsoluteSize.Y - 16, 1)
-		local perim = 2 * (bw + bh)
-		local trail = math.min(80, perim * 0.45)
-		local head = (now * 90) % perim
-		local starts = {0, bw, bw + bh, bw * 2 + bh}
-		local lens = {bw, bh, bw, bh}
-		for i = 1, 4 do
-			local g = grads[i]
-			local bar = bars[i]
-			if g and bar then
-				local b0, len = starts[i], lens[i]
-				local b1 = b0 + len
-				local pts = {{0, 1}, {1, 1}}
-				for copy = 0, 1 do
-					local hp = head + copy * perim
-					local lo = math.max(b0, hp - trail)
-					local hi = math.min(b1, hp)
-					if hi > lo + 0.001 then
-						local function toG(p)
-							local q = (p - b0) / len
-							if i > 2 then q = 1 - q end
-							return math.clamp(q, 0, 1)
-						end
-						table.insert(pts, {toG(lo), math.clamp((hp - lo) / trail, 0, 1)})
-						table.insert(pts, {toG(hi), math.clamp((hp - hi) / trail, 0, 1)})
-					end
-				end
-				table.sort(pts, function(a, b) return a[1] < b[1] end)
-				local keys = {}
-				for k = 1, #pts do
-					local t, v = pts[k][1], pts[k][2]
-					if #keys > 0 and math.abs(t - keys[#keys][1]) < 0.001 then
-						if v < keys[#keys][2] then keys[#keys][2] = v end
-					else
-						table.insert(keys, {t, v})
-					end
-				end
-				-- pastikan keypoint selalu mulai di 0 dan berakhir tepat di 1.0
-				for k = 1, #keys do
-					keys[k][1] = math.clamp(keys[k][1], 0, 1)
-					keys[k][2] = math.clamp(keys[k][2], 0, 1)
-				end
-				table.sort(keys, function(a, b) return a[1] < b[1] end)
-				local clean = {}
-				for k = 1, #keys do
-					if #clean == 0 or math.abs(keys[k][1] - clean[#clean][1]) > 0.0005 then
-						table.insert(clean, { keys[k][1], keys[k][2] })
-					elseif keys[k][2] < clean[#clean][2] then
-						clean[#clean][2] = keys[k][2]
-					end
-				end
-				if #clean == 0 then
-					clean = { { 0, 1 }, { 1, 1 } }
-				else
-					if clean[1][1] > 0 then
-						table.insert(clean, 1, { 0, clean[1][2] })
-					else
-						clean[1][1] = 0
-					end
-					if clean[#clean][1] < 1 then
-						table.insert(clean, { 1, clean[#clean][2] })
-					else
-						clean[#clean][1] = 1
-					end
-				end
-				local kp = {}
-				for k = 1, #clean do
-					table.insert(kp, NumberSequenceKeypoint.new(clean[k][1], clean[k][2]))
-				end
-				local okNS = pcall(function() g.Transparency = NumberSequence.new(kp) end)
-				if not okNS then g.Transparency = NumberSequence.new({{0, 1}, {1, 1}}) end
-				g.Color = ColorSequence.new(ringCol)
-				bar.BackgroundColor3 = ringCol
-			end
-		end
-	end
-end)()
+corner(GUIRefs.ProfileCard, 16)
+GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Color3.fromRGB(196, 166, 255), 1.4, 0.04)
+do
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(106, 68, 214)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(52, 32, 126)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 16, 62)),
+	})
+	grad.Rotation = 135
+	grad.Parent = GUIRefs.ProfileCard
+	GUIRefs.ProfileGradient = grad
+end
+-- Animasi cincin putar dihapus supaya kartu profil ringan di HP.
+GUIRefs.ProfileGlowGrads = nil
+GUIRefs.ProfileGlowBars = nil
+GUIRefs.ProfileGlowUpdate = nil
+-- Garis aksen statis di bagian atas kartu profil
+do
+	local topSheen = make("Frame", {
+		Name = "TopSheen",
+		BackgroundColor3 = Color3.fromRGB(205, 180, 255),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, -28, 0, 2),
+		Position = UDim2.fromOffset(14, 0),
+		ZIndex = 6,
+	}, GUIRefs.ProfileCard)
+	corner(topSheen, 99)
+end
 
-local _, AvatarImg = createRoundedImage(GUIRefs.ProfileCard, UDim2.fromOffset(34, 34), UDim2.fromOffset(9, 7), 11, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 0)
+local ProfileAvatarHolder, AvatarImg = createRoundedImage(GUIRefs.ProfileCard, UDim2.fromOffset(44, 44), UDim2.fromOffset(10, 12), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 0)
+GUIRefs.ProfileAvatarHolder = ProfileAvatarHolder
+GUIRefs.ProfileAvatar = AvatarImg
+do
+	local hs = ProfileAvatarHolder:FindFirstChildOfClass("UIStroke")
+	if hs then
+		hs.Color = Color3.fromRGB(190, 160, 255)
+		hs.Thickness = 1.8
+		hs.Transparency = 0.02
+	end
+end
+local ProfileOnlineDot = make("Frame", {
+	Name = "OnlineDot",
+	Size = UDim2.fromOffset(11, 11),
+	Position = UDim2.fromOffset(45, 45),
+	BackgroundColor3 = Color3.fromRGB(90, 240, 140),
+	BorderSizePixel = 0,
+	ZIndex = 5,
+}, GUIRefs.ProfileCard)
+corner(ProfileOnlineDot, 5)
+stroke(ProfileOnlineDot, Color3.fromRGB(26, 18, 52), 1.6, 0)
+GUIRefs.ProfileOnlineDot = ProfileOnlineDot
 pcall(function()
 	local image = Players:GetUserThumbnailAsync(
 		LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100
 	)
 	if image then AvatarImg.Image = image end
 end)
+
+-- Samarkan username di kartu profil. Contoh: FTW_Npz -> ft***pz
+GUIRefs.MaskUsername = function(raw)
+	local name = safeToString(raw, "")
+	if name == "" then return "user" end
+	local n = #name
+	local low = string.lower(name)
+	if n <= 2 then
+		return string.sub(low, 1, 1) .. "***"
+	elseif n <= 4 then
+		return string.sub(low, 1, 1) .. "***" .. string.sub(low, n, n)
+	elseif n <= 7 then
+		return string.sub(low, 1, 2) .. "***" .. string.sub(low, n - 1, n)
+	end
+	return string.sub(low, 1, 3) .. "***" .. string.sub(low, n - 2, n)
+end
+
+do
+	-- Nama display disimpan ke file supaya tetap ada setelah rejoin.
+	if type(isfile) == "function" and type(readfile) == "function" and type(isfolder) == "function" then
+		pcall(function()
+			if isfolder(VIP_FOLDER_NAME) then
+				local path = VIP_FOLDER_NAME .. "/profile_" .. tostring(LocalPlayer.UserId) .. ".txt"
+				if isfile(path) then
+					local raw = readfile(path)
+					if type(raw) == "string" then
+						local clean = string.gsub(raw, "^%s*(.-)%s*$", "%1")
+						if clean ~= "" then SharedEnv.HanxHubV4_ProfileName = string.sub(clean, 1, 24) end
+					end
+				end
+			end
+		end)
+	end
+end
 
 GUIRefs.GetProfileName = function()
 	local saved = SharedEnv.HanxHubV4_ProfileName
@@ -1806,50 +1819,68 @@ end
 
 GUIRefs.ProfileName = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(49, 6),
-	Size = UDim2.new(1, -72, 0, 15),
+	Position = UDim2.fromOffset(58, 8),
+	Size = UDim2.new(1, -90, 0, 15),
 	Text = GUIRefs.GetProfileName(),
 	TextColor3 = WHITE,
-	TextSize = fsz(11),
+	TextSize = fsz(12),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextWrapped = true,
 }, GUIRefs.ProfileCard)
 
 GUIRefs.ProfileHandle = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(49, 21),
-	Size = UDim2.new(1, -74, 0, 14),
-	Text = "@" .. tostring(LocalPlayer.Name) .. " [FREE]",
-	TextColor3 = Theme.Muted,
+	Position = UDim2.fromOffset(58, 24),
+	Size = UDim2.new(1, -90, 0, 14),
+	Text = "@" .. GUIRefs.MaskUsername(LocalPlayer.Name) .. " [FREE]",
+	TextColor3 = Color3.fromRGB(206, 196, 246),
 	TextSize = fsz(9),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 }, GUIRefs.ProfileCard)
 
+GUIRefs.ProfileMetaBox = make("Frame", {
+	Name = "ProfileMetaBox",
+	Position = UDim2.fromOffset(10, 56),
+	Size = UDim2.new(1, -20, 0, 22),
+	BackgroundColor3 = Color3.fromRGB(22, 12, 52),
+	BackgroundTransparency = 0.05,
+	BorderSizePixel = 0,
+	ZIndex = 4,
+}, GUIRefs.ProfileCard)
+corner(GUIRefs.ProfileMetaBox, 8)
+stroke(GUIRefs.ProfileMetaBox, Color3.fromRGB(186, 160, 255), 1, 0.55)
+
 GUIRefs.ProfileMeta = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(10, 46),
-	Size = UDim2.new(1, -20, 0, 14),
+	Position = UDim2.fromOffset(8, 0),
+	Size = UDim2.new(1, -16, 1, 0),
 	Text = "Time: 00:00 | VIP: --:--",
 	TextColor3 = WHITE,
 	TextSize = fsz(9),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Center,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-}, GUIRefs.ProfileCard)
+	ZIndex = 5,
+}, GUIRefs.ProfileMetaBox)
 
 GUIRefs.ProfileActionBtn = make("TextButton", {
 	AutoButtonColor = false,
-	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-	BackgroundTransparency = 1,
+	BackgroundColor3 = Theme.AccentDeep,
+	BackgroundTransparency = 0.02,
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -9, 0, 10),
-	Size = UDim2.fromOffset(20, 20),
+	Position = UDim2.new(1, -10, 0, 12),
+	Size = UDim2.fromOffset(24, 24),
 	Text = "",
+	ZIndex = 5,
 }, GUIRefs.ProfileCard)
-addIcon(GUIRefs.ProfileActionBtn, "square-pen", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+corner(GUIRefs.ProfileActionBtn, 8)
+GUIRefs.ProfileBtnStroke = stroke(GUIRefs.ProfileActionBtn, Color3.fromRGB(198, 178, 255), 1.1, 0.3)
+addIcon(GUIRefs.ProfileActionBtn, "square-pen", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+addHover(GUIRefs.ProfileActionBtn, Theme.AccentDeep, Theme.Accent, GUIRefs.ProfileBtnStroke, WHITE)
 
 trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
 	if GUIRefs.ProfileNamePopup and GUIRefs.ProfileNamePopup.Parent then
@@ -1857,99 +1888,205 @@ trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
 		GUIRefs.ProfileNamePopup = nil
 		return
 	end
-	local popup = make("Frame", {
+
+	local overlay = make("Frame", {
 		Name = "ProfileNamePopup",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(320, 150),
-		BackgroundColor3 = Theme.Panel,
-		BackgroundTransparency = 0.04,
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromScale(0, 0),
+		BackgroundColor3 = Color3.fromRGB(6, 3, 16),
+		BackgroundTransparency = 0.42,
 		BorderSizePixel = 0,
 		Active = true,
 		ZIndex = 60,
 	}, GUIRefs.Root)
-	corner(popup, 14)
-	stroke(popup, Theme.Stroke, 1.2, 0.2)
-	GUIRefs.ProfileNamePopup = popup
+	GUIRefs.ProfileNamePopup = overlay
 
-	make("TextLabel", {
+	local popup = make("Frame", {
+		Name = "ProfileNameCard",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(340, 182),
+		BackgroundColor3 = Color3.fromRGB(36, 21, 84),
+		BackgroundTransparency = 0.02,
+		BorderSizePixel = 0,
+		Active = true,
+		ZIndex = 61,
+	}, overlay)
+	corner(popup, 16)
+	stroke(popup, Color3.fromRGB(186, 158, 255), 1.2, 0.12)
+
+	local accentBar = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(205, 180, 255),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, -40, 0, 2),
+		Position = UDim2.fromOffset(20, 0),
+		ZIndex = 62,
+	}, popup)
+	corner(accentBar, 99)
+
+	local popupTitle = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(16, 12),
-		Size = UDim2.new(1, -32, 0, 20),
-		Text = "Change Name",
+		Position = UDim2.fromOffset(18, 12),
+		Size = UDim2.new(1, -64, 0, 18),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = "Display Name",
 		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		TextSize = fsz(15),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 61,
+		TextWrapped = true,
+		TextScaled = false,
+		ZIndex = 62,
 	}, popup)
+	make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 13 }, popupTitle)
 
-	local box = make("TextBox", {
-		Position = UDim2.fromOffset(16, 40),
-		Size = UDim2.new(1, -32, 0, 34),
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.1,
-		Text = GUIRefs.GetProfileName(),
-		PlaceholderText = "Enter your name...",
-		PlaceholderColor3 = Theme.Muted,
-		TextColor3 = WHITE,
-		TextSize = fsz(11),
+	local popupSub = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 34),
+		Size = UDim2.new(1, -36, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = "Tampil di kartu profil. Username tetap disamarkan.",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(10),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		ClearTextOnFocus = false,
-		ZIndex = 61,
+		TextWrapped = true,
+		TextScaled = false,
+		ZIndex = 62,
 	}, popup)
-	corner(box, 9)
-	stroke(box, Theme.Stroke, 1, 0.35)
+	make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, popupSub)
+
+	local closeBtn = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.2,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(24, 24),
+		Text = "",
+		ZIndex = 63,
+	}, popup)
+	corner(closeBtn, 8)
+	stroke(closeBtn, Theme.Stroke, 1, 0.35)
+	addIcon(closeBtn, "x", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+	local inputWrap = make("Frame", {
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(18, 62),
+		Size = UDim2.new(1, -36, 0, 38),
+		ZIndex = 62,
+	}, popup)
+	corner(inputWrap, 10)
+	local inputStroke = stroke(inputWrap, Theme.Stroke, 1, 0.35)
+	addIcon(inputWrap, "square-pen", 12, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(11, 13))
+
+	local box = make("TextBox", {
+		Position = UDim2.fromOffset(31, 0),
+		Size = UDim2.new(1, -42, 1, 0),
+		BackgroundTransparency = 1,
+		Text = GUIRefs.GetProfileName(),
+		PlaceholderText = "Masukkan nama display...",
+		PlaceholderColor3 = Theme.Muted,
+		TextColor3 = WHITE,
+		TextSize = fsz(13),
+		Font = Enum.Font.GothamSemibold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		TextWrapped = false,
+		TextScaled = false,
+		ZIndex = 63,
+	}, inputWrap)
+	trackConn(box.Focused:Connect(function()
+		inputStroke.Color = WHITE
+		inputStroke.Transparency = 0.2
+	end))
+	trackConn(box.FocusLost:Connect(function()
+		inputStroke.Color = Theme.Stroke
+		inputStroke.Transparency = 0.35
+	end))
+
+	local hintLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 106),
+		Size = UDim2.new(0.45, 0, 0, 12),
+		Text = "Maks. 24 karakter",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(9),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 62,
+	}, popup)
 
 	local function closePopup()
-		if popup and popup.Parent then popup:Destroy() end
-		if GUIRefs.ProfileNamePopup == popup then GUIRefs.ProfileNamePopup = nil end
+		if overlay and overlay.Parent then overlay:Destroy() end
+		if GUIRefs.ProfileNamePopup == overlay then GUIRefs.ProfileNamePopup = nil end
 	end
 
 	local function saveName()
 		local clean = string.gsub(safeToString(box.Text, ""), "^%s*(.-)%s*$", "%1")
+		if clean == "" then clean = tostring(LocalPlayer.DisplayName or LocalPlayer.Name) end
 		clean = string.sub(clean, 1, 24)
-		if clean ~= "" then
-			SharedEnv.HanxHubV4_ProfileName = clean
-			if GUIRefs.ProfileName then GUIRefs.ProfileName.Text = clean end
-		end
+		SharedEnv.HanxHubV4_ProfileName = clean
+		if GUIRefs.ProfileName then GUIRefs.ProfileName.Text = clean end
+		pcall(function()
+			if type(isfolder) == "function" and type(makefolder) == "function" and type(writefile) == "function" then
+				if not isfolder(VIP_FOLDER_NAME) then makefolder(VIP_FOLDER_NAME) end
+				writefile(VIP_FOLDER_NAME .. "/profile_" .. tostring(LocalPlayer.UserId) .. ".txt", clean)
+			end
+		end)
 		closePopup()
+		if type(GUIRefs.applyResponsiveLayout) == "function" then pcall(GUIRefs.applyResponsiveLayout) end
 	end
 
 	local saveBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 88),
-		Size = UDim2.fromOffset(88, 28),
+		Position = UDim2.new(1, -18, 0, 126),
+		Size = UDim2.fromOffset(96, 34),
 		Text = "Save",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
-		ZIndex = 61,
+		TextWrapped = true,
+		TextScaled = false,
+		ZIndex = 62,
 	}, popup)
-	corner(saveBtn, 9)
+	corner(saveBtn, 10)
+	stroke(saveBtn, Color3.fromRGB(198, 178, 255), 1, 0.4)
+	addHover(saveBtn, Theme.Accent, Theme.Hover, nil, nil)
 
 	local cancelBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.05,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -112, 0, 88),
-		Size = UDim2.fromOffset(88, 28),
+		Position = UDim2.new(1, -122, 0, 126),
+		Size = UDim2.fromOffset(96, 34),
 		Text = "Cancel",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
-		ZIndex = 61,
+		TextWrapped = true,
+		TextScaled = false,
+		ZIndex = 62,
 	}, popup)
-	corner(cancelBtn, 9)
+	corner(cancelBtn, 10)
+	stroke(cancelBtn, Theme.Stroke, 1, 0.35)
+	addHover(cancelBtn, Theme.Control, Theme.Hover, nil, nil)
 
 	trackConn(saveBtn.MouseButton1Click:Connect(saveName))
 	trackConn(cancelBtn.MouseButton1Click:Connect(closePopup))
+	trackConn(closeBtn.MouseButton1Click:Connect(closePopup))
 	trackConn(box.FocusLost:Connect(function(enterPressed)
 		if enterPressed then saveName() end
 	end))
+	if type(GUIRefs.applyTextPolicy) == "function" then pcall(GUIRefs.applyTextPolicy, popup) end
+	if type(GUIRefs.applyResponsiveLayout) == "function" then pcall(GUIRefs.applyResponsiveLayout) end
 	task.defer(function()
 		if box and box.Parent then pcall(function() box:CaptureFocus() end) end
 	end)
@@ -1972,8 +2109,8 @@ attachStaticRoundedBg(GUIRefs.Right, 0.64, GUIRefs.panelRadius)
 
 GUIRefs.PageHeader = make("Frame", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(18, 10),
-	Size = UDim2.new(1, -36, 0, 46),
+	Position = UDim2.fromOffset(14, 10),
+	Size = UDim2.new(1, -28, 0, 46),
 	ZIndex = 3,
 }, GUIRefs.Right)
 
@@ -1982,7 +2119,7 @@ GUIRefs.DragHeaderStrip = make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 0),
-	Size = UDim2.new(1, -240, 1, 0),
+	Size = UDim2.new(1, -264, 1, 0),
 	Text = "",
 	ZIndex = 2,
 }, GUIRefs.PageHeader)
@@ -1990,10 +2127,10 @@ GUIRefs.DragHeaderStrip = make("TextButton", {
 GUIRefs.PageTitle = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 1),
-	Size = UDim2.new(1, -245, 0, 20),
+	Size = UDim2.new(1, -270, 0, 20),
 	Text = "Home",
 	TextColor3 = WHITE,
-	TextSize = fsz(15),
+	TextSize = fsz(20),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 3,
@@ -2002,7 +2139,7 @@ GUIRefs.PageTitle = make("TextLabel", {
 GUIRefs.PageSubTitle = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 22),
-	Size = UDim2.new(1, -245, 0, 16),
+	Size = UDim2.new(1, -270, 0, 16),
 	Text = "Script information, links & redeem key",
 	TextColor3 = Theme.Muted,
 	TextSize = fsz(10),
@@ -2110,7 +2247,7 @@ GUIRefs.LangBtn = make("TextButton", {
 	Size = UDim2.fromOffset(42, 30),
 	Text = "EN",
 	TextColor3 = WHITE,
-	TextSize = fsz(10.5),
+	TextSize = fsz(14),
 	Font = Enum.Font.GothamBold,
 	ZIndex = 4,
 }, GUIRefs.PageHeader)
@@ -2272,7 +2409,6 @@ local ID_DICT = {
 	["Auto Trap Check"] = "Cek Trap Otomatis",
 	["Legit • Instant • FREE"] = "Legit • Instan • FREE",
 	["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instan",
-	["Anti Fake Hit"] = "Anti Fake Hit", ["Anti Delay Timing"] = "Anti Delay Timing",
 	["Twist of Fate • Parry • Skill Check"] = "Twist of Fate • Parry • Skill Check",
 	["REDEEM KEY"] = "REDEEM KEY",
 	["LOCK SURVIVOR"] = "KUNCI SURVIVOR", ["LOCK"] = "KUNCI",
@@ -2280,7 +2416,6 @@ local ID_DICT = {
 	["Killer + realtime distance"] = "Killer + jarak real-time",
 	["VIP • pick target"] = "VIP • pilih target",
 	["Full: prediction • range • FOV • speed • drop"] = "Full: prediksi • jarak • FOV • kecepatan • drop",
-	["Manual Lock (Pick Target)"] = "Lock Manual (Pilih Target)",
 	["Free View (All Directions)"] = "Free View (Semua Arah)",
 	["Track survivor on map"] = "Lacak survivor di map",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["Aim Head"] = "Aim ke Kepala",
@@ -2312,21 +2447,12 @@ local ID_DICT = {
 	[" • Auto Load: "] = " • Auto Load: ",
 	["ROLE: FREE"] = "ROLE: GRATIS",
 	["Auto load slot"] = "Slot auto load", ["Status Fitur"] = "Status Fitur",
-	["Veil Aim"] = "Veil Aim",
-	["Target Highlight"] = "Penanda Target",
-	["FOV Circle"] = "Lingkaran FOV",
-	["Hold Trail"] = "Jejak Tombak",
-	["VEIL LOCK"] = "VEIL LOCK",
-	["HANX • SPEAR AIM"] = "HANX • SPEAR AIM",
-	["AUTO (FOV / TERDEKAT)"] = "AUTO (FOV / TERDEKAT)",
-	["LOCK: AUTO"] = "LOCK: AUTO",
 }
 
 -- Kamus balik: literal Indonesia di kode -> English (buat mode EN)
 local EN_DICT = {
 	["Lacak survivor di map"] = "Track survivor on map",
 	["Full: prediction • range • FOV • speed • drop • arc lewat penghalang"] = "Full: prediction • range • FOV • speed • drop",
-	["Lock Manual (Pilih Target)"] = "Manual Lock (Pick Target)",
 	["Free View (Semua Arah)"] = "Free View (All Directions)",
 	["Hapus lampu, efek, tekstur & pohon • FREE"] = "Remove lights, effects, textures & trees • FREE",
 	["Terang penuh, tanpa kabut & bayangan • FREE"] = "Fullbright, no fog & shadows • FREE",
@@ -2391,10 +2517,6 @@ local EN_DICT = {
 	["Jarak Maks Player"] = "Player Max Distance", ["Jarak Objek"] = "Object Distance",
 	["Transparansi Isi"] = "Fill Transparency",
 	["Waktu: "] = "Time: ", ["Tier: "] = "Tier: ", ["User ID: "] = "User ID: ",
-	["Penanda Target"] = "Target Highlight",
-	["Lingkaran FOV"] = "FOV Circle",
-	["Jejak Tombak"] = "Hold Trail",
-	["Panel Lock (Floating)"] = "Lock Panel (Floating)",
 }
 local LangRoots = {}
 SharedEnv.HanxLangCode = LangState.Code
@@ -2539,21 +2661,21 @@ GUIRefs.HeaderDivider = make("Frame", {
 	BackgroundColor3 = Theme.Stroke,
 	BackgroundTransparency = 0.55,
 	BorderSizePixel = 0,
-	Position = UDim2.new(0, 18, 0, 60),
-	Size = UDim2.new(1, -36, 0, 1),
+	Position = UDim2.new(0, 14, 0, 60),
+	Size = UDim2.new(1, -28, 0, 1),
 	ZIndex = 3,
 }, GUIRefs.Right)
 
 GUIRefs.Columns = make("Frame", {
 	Name = "Columns",
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(18, 70),
-	Size = UDim2.new(1, -36, 1, -114),
+	Position = UDim2.fromOffset(14, 70),
+	Size = UDim2.new(1, -28, 1, -114),
 	ClipsDescendants = true,
 	ZIndex = 3,
 }, GUIRefs.Right)
 
-listLayout(GUIRefs.Columns, Enum.FillDirection.Horizontal, 14)
+listLayout(GUIRefs.Columns, Enum.FillDirection.Horizontal, 12)
 
 local function nextOrder(parent)
 	if not parent then return 0 end
@@ -2569,14 +2691,14 @@ local function createColumn(parent, order)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
-		Size = UDim2.new(0.5, -7, 1, 0),
+		Size = UDim2.new(0.5, -5, 1, 0),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = Theme.Stroke,
 	}, parent)
-	pad(column, 2, 2, 2, 8)
-	listLayout(column, Enum.FillDirection.Vertical, 12)
+	pad(column, 2, 2, 2, 6)
+	listLayout(column, Enum.FillDirection.Vertical, 10)
 	return column
 end
 
@@ -2586,8 +2708,8 @@ GUIRefs.RightColumn = createColumn(GUIRefs.Columns, 2)
 -- FOOTER 3 PILL SEJAJAR
 GUIRefs.FooterBar = make("Frame", {
 	Name = "FooterBar",
-	Position = UDim2.new(0, 18, 1, -36),
-	Size = UDim2.new(1, -36, 0, 26),
+	Position = UDim2.new(0, 14, 1, -36),
+	Size = UDim2.new(1, -28, 0, 26),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ZIndex = 3,
@@ -2602,7 +2724,7 @@ GUIRefs.FpsPill = make("Frame", {
 }, GUIRefs.FooterBar)
 corner(GUIRefs.FpsPill, 99)
 stroke(GUIRefs.FpsPill, Theme.Stroke, 1, 0.42)
-addIcon(GUIRefs.FpsPill, "gauge", 12, WHITE, UDim2.fromOffset(10, 7))
+GUIRefs.FpsIcon = addIcon(GUIRefs.FpsPill, "gauge", 12, WHITE, UDim2.fromOffset(10, 7))
 GUIRefs.FpsLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
@@ -2623,7 +2745,7 @@ GUIRefs.PingPill = make("Frame", {
 }, GUIRefs.FooterBar)
 corner(GUIRefs.PingPill, 99)
 stroke(GUIRefs.PingPill, Theme.Stroke, 1, 0.42)
-addIcon(GUIRefs.PingPill, "activity", 12, WHITE, UDim2.fromOffset(10, 7))
+GUIRefs.PingIcon = addIcon(GUIRefs.PingPill, "activity", 12, WHITE, UDim2.fromOffset(10, 7))
 GUIRefs.PingLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
@@ -2654,11 +2776,349 @@ GUIRefs.RoleLabel = make("TextLabel", {
 	Size = UDim2.new(1, -32, 1, 0),
 	Text = "ROLE: FREE",
 	TextColor3 = WHITE,
-	TextSize = fsz(10),
+	TextSize = fsz(12),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextWrapped = true,
 }, GUIRefs.RolePill)
+
+-- ================= ZOOM BAR (+ / -) DI ATAS GUI =================
+GUIRefs.ZoomBar = make("Frame", {
+	Name = "ZoomBar",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 5),
+	Size = UDim2.fromOffset(128, 26),
+	BackgroundColor3 = Theme.Section,
+	BackgroundTransparency = 0.18,
+	BorderSizePixel = 0,
+	ZIndex = 30,
+}, GUIRefs.Right)
+corner(GUIRefs.ZoomBar, 99)
+GUIRefs.ZoomStroke = stroke(GUIRefs.ZoomBar, Theme.Stroke, 1, 0.35)
+
+local function makeZoomBtn(name, text, anchorPoint, position, size)
+	return make("TextButton", {
+		Name = name,
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		AnchorPoint = anchorPoint,
+		Position = position,
+		Size = size,
+		Text = text,
+		TextColor3 = WHITE,
+		TextSize = 16,
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextScaled = false,
+		ZIndex = 31,
+	}, GUIRefs.ZoomBar)
+end
+
+GUIRefs.ZoomMinus = makeZoomBtn("ZoomMinus", "−", Vector2.new(0, 0), UDim2.fromOffset(0, 0), UDim2.fromOffset(30, 26))
+GUIRefs.ZoomPct = makeZoomBtn("ZoomPct", "100%", Vector2.new(0, 0), UDim2.fromOffset(30, 0), UDim2.new(1, -60, 1, 0))
+GUIRefs.ZoomPct.TextSize = 13
+GUIRefs.ZoomPlus = makeZoomBtn("ZoomPlus", "+", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(30, 26))
+
+-- ================= TEXT POLICY (TextScaled=false, Wrapped, Constraint) =================
+GUIRefs.applyTextPolicy = function(root)
+	if not root then return end
+	local list = {}
+	if root:IsA("TextLabel") or root:IsA("TextButton") or root:IsA("TextBox") then table.insert(list, root) end
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then table.insert(list, d) end
+	end
+	for _, obj in ipairs(list) do
+		pcall(function() obj.TextScaled = false end)
+		pcall(function() obj.TextWrapped = true end)
+		pcall(function() obj.TextTruncate = Enum.TextTruncate.None end)
+		local isIconGlyph = iconJobOf and iconJobOf[obj] ~= nil
+		local baseSize = tonumber(obj:GetAttribute("HanxBaseTextSize"))
+		if not baseSize then
+			baseSize = tonumber(obj.TextSize) or 14
+			if (not isIconGlyph) and baseSize < 9 then baseSize = 9 end
+			pcall(function() obj:SetAttribute("HanxBaseTextSize", baseSize) end)
+		end
+		local size = baseSize
+		if not isIconGlyph then
+			size = math.clamp(math.floor(baseSize * 0.82 + 0.5), 9, baseSize)
+			pcall(function() obj.TextSize = size end)
+		end
+		local c = obj:FindFirstChildOfClass("UITextSizeConstraint")
+		if not c then
+			c = Instance.new("UITextSizeConstraint")
+			c.Parent = obj
+		end
+		pcall(function()
+			if isIconGlyph then
+				c.MaxTextSize = math.clamp(math.floor(size + 0.5), 6, 22)
+				c.MinTextSize = math.clamp(c.MaxTextSize - 2, 4, c.MaxTextSize)
+			else
+				c.MaxTextSize = math.clamp(math.floor(size + 0.5), 8, 24)
+				c.MinTextSize = math.clamp(math.floor(size - 2 + 0.5), 7, c.MaxTextSize)
+			end
+		end)
+	end
+end
+
+-- ================= RESPONSIVE LAYOUT ENGINE =================
+local function getViewportSize()
+	local cam = workspace.CurrentCamera
+	local vp = (cam and cam.ViewportSize) or GUIRefs.viewport
+	if not vp or vp.X <= 0 or vp.Y <= 0 then vp = Vector2.new(1280, 720) end
+	return vp
+end
+
+GUIRefs.formatRoleLabel = function(isVip, expiringSoon, remainingSec)
+	local tr = SharedEnv.HanxLangTranslate or function(x) return x end
+	if expiringSoon then
+		if GUIRefs.compactFooter then
+			return string.format("VIP %.1fs", math.max(0, remainingSec or 0))
+		end
+		return string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
+	end
+	if GUIRefs.compactFooter then
+		return tr(isVip and "VIP" or "FREE")
+	end
+	return tr("ROLE: " .. (isVip and "VIP" or "FREE"))
+end
+
+GUIRefs.syncFooterLabels = function()
+	local fps = math.floor(tonumber(GUIRefs.currentFps) or 60)
+	local ping = math.floor(tonumber(GUIRefs.currentPingMs) or 0)
+	if GUIRefs.compactFooter then
+		GUIRefs.FpsLabel.Text = tostring(fps) .. " FPS"
+		GUIRefs.PingLabel.Text = tostring(ping) .. " ms"
+	else
+		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(fps)
+		GUIRefs.PingLabel.Text = "PING: " .. tostring(ping) .. "ms"
+	end
+end
+
+GUIRefs.applyResponsiveLayout = function()
+	if not GUIRefs.Root or not GUIRefs.Root.Parent then return end
+	local vp = getViewportSize()
+	GUIRefs.viewport = vp
+	local z = safeClamp(tonumber(GUIRefs.zoom) or 1, GUIRefs.zoomMin, GUIRefs.zoomMax)
+	GUIRefs.zoom = z
+	local margin = GUIRefs.screenMargin
+	local baseScale = computeSafeScale(vp)
+	local maxAllowed = safeClamp(
+		math.min(math.max(120, vp.X - margin * 2) / GUIRefs.baseWidth, math.max(120, vp.Y - margin * 2) / GUIRefs.baseHeight),
+		0.2, 1.0
+	)
+	GUIRefs.UIScale.Scale = math.min(baseScale * z, maxAllowed)
+	if not GUIRefs.isExpanded then
+		if GUIRefs.Root.Size.X.Offset ~= GUIRefs.baseWidth or GUIRefs.Root.Size.Y.Offset ~= GUIRefs.baseHeight then
+			GUIRefs.Root.Size = UDim2.fromOffset(GUIRefs.baseWidth, GUIRefs.baseHeight)
+		end
+		GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	GUIRefs.compactMode = false
+	GUIRefs.headerCompact = false
+	GUIRefs.compactFooter = false
+
+	-- Zoom bar di atas GUI
+	if GUIRefs.ZoomBar then
+		GUIRefs.ZoomBar.Position = UDim2.new(0.5, 0, 0, 5)
+		GUIRefs.ZoomBar.Size = UDim2.fromOffset(128, 26)
+		if GUIRefs.ZoomPct then
+			GUIRefs.ZoomPct.Text = tostring(math.floor(z * 100 + 0.5)) .. "%"
+		end
+	end
+
+	-- Sidebar lebar 170, kartu profil dihitung supaya teks tidak terpotong
+	local sbW, gap = 170, 10
+	local sideW = GUIRefs.baseWidth
+	local rightW = sideW - sbW - gap
+	GUIRefs.sidebarWidth = sbW
+	GUIRefs.panelGap = gap
+	GUIRefs.Sidebar.Position = UDim2.fromOffset(0, 0)
+	GUIRefs.Sidebar.Size = UDim2.new(0, sbW, 1, 0)
+	GUIRefs.Right.Position = UDim2.fromOffset(sbW + gap, 0)
+	GUIRefs.Right.Size = UDim2.new(1, -(sbW + gap), 1, 0)
+	GUIRefs.SidebarTop.Position = UDim2.fromOffset(12, 12)
+	GUIRefs.SidebarTop.Size = UDim2.new(1, -24, 0, 52)
+	if GUIRefs.SidebarLogo then
+		GUIRefs.SidebarLogo.Position = UDim2.fromOffset(0, 4)
+		GUIRefs.SidebarLogo.Size = UDim2.fromOffset(34, 34)
+	end
+	GUIRefs.TitleLabel.Position = UDim2.fromOffset(40, 4)
+	GUIRefs.TitleLabel.Size = UDim2.new(1, -40, 0, 22)
+	GUIRefs.TitleLabel.TextSize = 15
+	if GUIRefs.SidebarSubTitle then
+		GUIRefs.SidebarSubTitle.Visible = true
+		GUIRefs.SidebarSubTitle.Position = UDim2.fromOffset(40, 26)
+		GUIRefs.SidebarSubTitle.Size = UDim2.new(1, -40, 0, 24)
+		GUIRefs.SidebarSubTitle.TextSize = 9
+	end
+	GUIRefs.SearchBox.Position = UDim2.fromOffset(12, 68)
+	GUIRefs.SearchBox.Size = UDim2.new(1, -24, 0, 32)
+	if GUIRefs.SearchIcon then GUIRefs.SearchIcon.Position = UDim2.fromOffset(8, 8.5) end
+	GUIRefs.SearchInput.Position = UDim2.fromOffset(28, 0)
+	GUIRefs.SearchInput.Size = UDim2.new(1, -34, 1, 0)
+	GUIRefs.SearchInput.TextSize = 10
+
+	local function setFinalTextSize(obj, sz)
+		if not obj then return end
+		obj.TextSize = sz
+		local c = obj:FindFirstChildOfClass("UITextSizeConstraint")
+		if c then
+			c.MaxTextSize = sz
+			c.MinTextSize = math.max(6, sz - 2)
+		end
+	end
+
+	-- Kartu profil modern: avatar 40 + nama + handle + chip meta
+	local cardW = sbW - 24
+	local nameX = 63
+	local nameW = math.max(40, cardW - nameX - 31)
+	local nameLines = math.max(1, math.ceil(#tostring(GUIRefs.ProfileName.Text or "") * 6.6 / nameW))
+	local handleY = 11 + nameLines * 15 + 2
+	local handleLines = math.max(1, math.ceil(#tostring(GUIRefs.ProfileHandle.Text or "") * 5.4 / nameW))
+	local metaW = cardW - 20 - 16
+	local metaLines = math.max(1, math.ceil(#tostring(GUIRefs.ProfileMeta.Text or "") * 5.6 / metaW))
+	local metaBoxH = math.max(23, metaLines * 13 + 8)
+	local metaY = math.max(64, handleY + handleLines * 12 + 5)
+	local profileH = math.max(95, metaY + metaBoxH + 10)
+	local profileBottom = 8
+	GUIRefs.ProfileCard.Position = UDim2.new(0, 12, 1, -(profileH + profileBottom))
+	GUIRefs.ProfileCard.Size = UDim2.new(1, -24, 0, profileH)
+	if GUIRefs.ProfileAvatarHolder then
+		GUIRefs.ProfileAvatarHolder.Position = UDim2.fromOffset(10, 12)
+		GUIRefs.ProfileAvatarHolder.Size = UDim2.fromOffset(44, 44)
+	end
+	if GUIRefs.ProfileOnlineDot then
+		GUIRefs.ProfileOnlineDot.Position = UDim2.fromOffset(45, 45)
+		GUIRefs.ProfileOnlineDot.Size = UDim2.fromOffset(11, 11)
+	end
+	GUIRefs.ProfileActionBtn.AnchorPoint = Vector2.new(1, 0)
+	GUIRefs.ProfileActionBtn.Position = UDim2.new(1, -10, 0, 12)
+	GUIRefs.ProfileActionBtn.Size = UDim2.fromOffset(24, 24)
+	GUIRefs.ProfileName.Position = UDim2.fromOffset(nameX, 11)
+	GUIRefs.ProfileName.Size = UDim2.new(1, -(nameX + 31), 0, 0)
+	GUIRefs.ProfileName.AutomaticSize = Enum.AutomaticSize.Y
+	setFinalTextSize(GUIRefs.ProfileName, 13)
+	GUIRefs.ProfileHandle.Visible = true
+	GUIRefs.ProfileHandle.Position = UDim2.fromOffset(nameX, handleY)
+	GUIRefs.ProfileHandle.Size = UDim2.new(1, -(nameX + 31), 0, 0)
+	GUIRefs.ProfileHandle.AutomaticSize = Enum.AutomaticSize.Y
+	setFinalTextSize(GUIRefs.ProfileHandle, 9)
+	if GUIRefs.ProfileMetaBox then
+		GUIRefs.ProfileMetaBox.Position = UDim2.fromOffset(10, metaY)
+		GUIRefs.ProfileMetaBox.Size = UDim2.new(1, -20, 0, metaBoxH)
+	end
+	GUIRefs.ProfileMeta.Visible = true
+	GUIRefs.ProfileMeta.Position = UDim2.fromOffset(8, 0)
+	GUIRefs.ProfileMeta.Size = UDim2.new(1, -16, 1, 0)
+	GUIRefs.ProfileMeta.AutomaticSize = Enum.AutomaticSize.None
+	GUIRefs.ProfileMeta.TextYAlignment = Enum.TextYAlignment.Center
+	setFinalTextSize(GUIRefs.ProfileMeta, 9)
+	GUIRefs.NavScroll.Position = UDim2.fromOffset(12, 116)
+	GUIRefs.NavScroll.Size = UDim2.new(1, -24, 1, -(116 + profileH + profileBottom + 6))
+
+	-- Header & kolom lebar (landscape)
+	local rPad = 10
+	local headerY = 33
+	local phW = rightW - rPad * 2
+	local subText = tostring(GUIRefs.PageSubTitle.Text or "")
+	local subW = math.max(80, phW - 270)
+	local subLines = math.max(1, math.ceil((#subText * 6.2) / subW))
+	local subH = math.max(14, subLines * 13)
+	local headerH = math.max(40, 22 + subH + 1)
+	local dividerY = headerY + headerH + 2
+	local columnsY = dividerY + 4
+	GUIRefs.PageHeader.Position = UDim2.fromOffset(rPad, headerY)
+	GUIRefs.PageHeader.Size = UDim2.new(1, -rPad * 2, 0, headerH)
+	GUIRefs.PageTitle.Position = UDim2.fromOffset(0, 0)
+	GUIRefs.PageTitle.Size = UDim2.new(1, -270, 0, 18)
+	setFinalTextSize(GUIRefs.PageTitle, 15)
+	GUIRefs.PageSubTitle.Position = UDim2.fromOffset(0, 19)
+	GUIRefs.PageSubTitle.Size = UDim2.new(1, -270, 0, 0)
+	GUIRefs.PageSubTitle.AutomaticSize = Enum.AutomaticSize.Y
+	setFinalTextSize(GUIRefs.PageSubTitle, 9)
+	GUIRefs.DragHeaderStrip.Position = UDim2.fromOffset(0, 0)
+	GUIRefs.DragHeaderStrip.Size = UDim2.new(1, -264, 1, 0)
+	GUIRefs.Close.AnchorPoint = Vector2.new(1, 0.5)
+	GUIRefs.Close.Position = UDim2.new(1, 0, 0.5, 0)
+	GUIRefs.Close.Size = UDim2.fromOffset(30, 30)
+	GUIRefs.Minimize.AnchorPoint = Vector2.new(1, 0.5)
+	GUIRefs.Minimize.Position = UDim2.new(1, -36, 0.5, 0)
+	GUIRefs.Minimize.Size = UDim2.fromOffset(30, 30)
+	GUIRefs.ExpandBtn.AnchorPoint = Vector2.new(1, 0.5)
+	GUIRefs.ExpandBtn.Position = UDim2.new(1, -72, 0.5, 0)
+	GUIRefs.ExpandBtn.Size = UDim2.fromOffset(30, 30)
+	GUIRefs.LangBtn.AnchorPoint = Vector2.new(1, 0.5)
+	GUIRefs.LangBtn.Position = UDim2.new(1, -222, 0.5, 0)
+	GUIRefs.LangBtn.Size = UDim2.fromOffset(42, 30)
+	GUIRefs.LangBtn.TextSize = 11
+	GUIRefs.VipBadge.AnchorPoint = Vector2.new(1, 0.5)
+	GUIRefs.VipBadge.Position = UDim2.new(1, -112, 0.5, 0)
+	GUIRefs.VipBadge.Size = UDim2.fromOffset(106, 30)
+	GUIRefs.VipBadge.Visible = true
+	GUIRefs.HeaderDivider.Position = UDim2.new(0, rPad, 0, dividerY)
+	GUIRefs.HeaderDivider.Size = UDim2.new(1, -rPad * 2, 0, 1)
+	GUIRefs.Columns.Position = UDim2.fromOffset(rPad, columnsY)
+	GUIRefs.Columns.Size = UDim2.new(1, -rPad * 2, 1, -(columnsY + 38))
+
+	-- Footer 3 pill seperti semula
+	GUIRefs.FooterBar.Position = UDim2.new(0, rPad, 1, -32)
+	GUIRefs.FooterBar.Size = UDim2.new(1, -rPad * 2, 0, 24)
+	GUIRefs.FpsPill.Position = UDim2.new(0, 0, 0, 0)
+	GUIRefs.FpsPill.Size = UDim2.new(0.24, -5, 1, 0)
+	GUIRefs.PingPill.Position = UDim2.new(0.24, 2.5, 0, 0)
+	GUIRefs.PingPill.Size = UDim2.new(0.32, -5, 1, 0)
+	GUIRefs.RolePill.Position = UDim2.new(0.56, 2.5, 0, 0)
+	GUIRefs.RolePill.Size = UDim2.new(0.44, -2.5, 1, 0)
+	for _, ic in ipairs({ GUIRefs.FpsIcon, GUIRefs.PingIcon, GUIRefs.RolePillIcon }) do
+		if ic then ic.Visible = true end
+	end
+	for _, lb in ipairs({ GUIRefs.FpsLabel, GUIRefs.PingLabel, GUIRefs.RoleLabel }) do
+		lb.Position = UDim2.fromOffset(26, 0)
+		lb.Size = UDim2.new(1, -30, 1, 0)
+		lb.TextXAlignment = Enum.TextXAlignment.Left
+		setFinalTextSize(lb, 9)
+	end
+	if GUIRefs.syncFooterLabels then GUIRefs.syncFooterLabels() end
+	if GUIRefs.RoleLabel and GUIRefs.formatRoleLabel then
+		local rem = State.ExpiresAt and (State.ExpiresAt - os.clock()) or nil
+		GUIRefs.RoleLabel.Text = GUIRefs.formatRoleLabel(State.IsVip == true, State.ExpiringSoon == true, rem)
+	end
+
+	if type(GUIRefs.reflowColumns) == "function" then GUIRefs.reflowColumns(false) end
+	GUIRefs.LeftColumn.Size = UDim2.new(0.5, -6, 1, 0)
+	GUIRefs.RightColumn.Size = UDim2.new(0.5, -6, 1, 0)
+	GUIRefs.RightColumn.Visible = true
+
+	if GUIRefs.ConfirmBox then
+		GUIRefs.ConfirmBox.Size = UDim2.fromOffset(340, 150)
+	end
+	if GUIRefs.ProfileNamePopup and GUIRefs.ProfileNamePopup.Parent then
+		GUIRefs.ProfileNamePopup.Size = UDim2.fromOffset(320, 140)
+	end
+	lockRootInsideScreen()
+end
+
+local function changeZoom(delta)
+	local z = safeClamp((GUIRefs.zoom or 1) + delta, GUIRefs.zoomMin, GUIRefs.zoomMax)
+	GUIRefs.zoom = math.floor(z * 100 + 0.5) / 100
+	if GUIRefs.isExpanded then
+		GUIRefs.isExpanded = false
+		if GUIRefs.savedPreExpandSize then GUIRefs.Root.Size = GUIRefs.savedPreExpandSize end
+		if GUIRefs.savedPreExpandPos then GUIRefs.Root.Position = GUIRefs.savedPreExpandPos end
+		GUIRefs.savedPreExpandSize = nil
+		GUIRefs.savedPreExpandPos = nil
+	end
+	GUIRefs.applyResponsiveLayout()
+end
+
+GUIRefs.changeZoom = changeZoom
+trackConn(GUIRefs.ZoomMinus.MouseButton1Click:Connect(function() changeZoom(-0.1) end))
+trackConn(GUIRefs.ZoomPlus.MouseButton1Click:Connect(function() changeZoom(0.1) end))
+trackConn(GUIRefs.ZoomPct.MouseButton1Click:Connect(function()
+	GUIRefs.zoom = 1
+	GUIRefs.applyResponsiveLayout()
+end))
 
 local DynamicVipHooks = {}
 local PageSyncHooks = {}
@@ -2866,13 +3326,17 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	GUIRefs.RolePillStroke.Transparency = 0.38
 
 	local trTxt0 = SharedEnv.HanxLangTranslate or function(x) return x end
-	GUIRefs.RoleLabel.Text = expiringSoon
-		and string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
-		or trTxt0("ROLE: " .. State.RoleText)
+	if GUIRefs.formatRoleLabel then
+		GUIRefs.RoleLabel.Text = GUIRefs.formatRoleLabel(isVip, expiringSoon, remainingSec)
+	else
+		GUIRefs.RoleLabel.Text = expiringSoon
+			and string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
+			or trTxt0("ROLE: " .. State.RoleText)
+	end
 	GUIRefs.RoleLabel.TextColor3 = WHITE
 	GUIRefs.RolePill.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Control
 
-	GUIRefs.ProfileHandle.Text = "@" .. tostring(LocalPlayer.Name) .. " [" .. State.RoleText .. "]"
+	GUIRefs.ProfileHandle.Text = "@" .. (GUIRefs.MaskUsername and GUIRefs.MaskUsername(LocalPlayer.Name) or tostring(LocalPlayer.Name)) .. " [" .. State.RoleText .. "]"
 
 	local elapsedStr = formatDuration(os.clock() - (State.StartedAt or os.clock()))
 	local vipStr = "--:--"
@@ -2969,30 +3433,51 @@ local function sectionCard(parent, titleText, accent)
 	local cleanTitle = safeToString(titleText, "SECTION")
 	local outer = make("Frame", {
 		Name = "Section_" .. string.gsub(cleanTitle, "%W", ""),
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
+		BackgroundColor3 = Color3.fromRGB(24, 13, 52),
+		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parent),
 	}, parent)
-	corner(outer, 16)
-	local pageCol = accent or Color3.fromRGB(234, 236, 242)
-	stroke(outer, pageCol, 1.15, 0.35)
-	pad(outer, 12, 12, 10, 12)
-	listLayout(outer, Enum.FillDirection.Vertical, 8)
+	corner(outer, 14)
+	local pageCol = accent or Color3.fromRGB(190, 172, 255)
+	stroke(outer, Color3.fromRGB(132, 96, 240), 1.1, 0.45)
+	pad(outer, 8, 8, 8, 8)
+	listLayout(outer, Enum.FillDirection.Vertical, 6)
 
-	make("TextLabel", {
+	local header = make("Frame", {
+		Name = "SectionHeader",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 16),
-		Text = "-- " .. string.upper(cleanTitle) .. " --",
-		TextColor3 = pageCol,
-		TextSize = fsz(10.5),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 0,
 	}, outer)
+	local bar = make("Frame", {
+		Name = "AccentBar",
+		BackgroundColor3 = pageCol,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(3, 10),
+		Position = UDim2.fromOffset(1, 2),
+	}, header)
+	corner(bar, 2)
+
+	local secTitle = make("TextLabel", {
+		Name = "SectionTitle",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(9, 0),
+		Size = UDim2.new(1, -9, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = string.upper(cleanTitle),
+		TextColor3 = pageCol,
+		TextSize = fsz(11),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		TextScaled = false,
+	}, header)
+	make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 9 }, secTitle)
 
 	return outer
 end
@@ -3006,95 +3491,139 @@ local function addFeatureRow(parentSection, opts)
 	local defaultOn = (opts.Default == true)
 	local subControls = opts.Controls or {}
 
+	-- Fitur langsung masuk ke grupnya (tanpa kartu judul kosong tambahan).
+
 	local enabled = false
 
 	local card = make("Frame", {
 		Name = "Row_" .. string.gsub(titleText, "%W", ""),
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.3,
+		BackgroundTransparency = 0.22,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parentSection),
 	}, parentSection)
-	corner(card, 14)
-	local cStroke = stroke(card, Theme.Stroke, 1, 0.44)
+	corner(card, 12)
+	local cStroke = stroke(card, vipRequired and Color3.fromRGB(255, 198, 96) or Color3.fromRGB(140, 104, 245), 1.1, 0.42)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
 	local topRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 60),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 1,
 	}, card)
-	pad(topRow, 10, 10, 0, 0)
+	pad(topRow, 8, 8, 6, 6)
+	local topLayout = listLayout(topRow, Enum.FillDirection.Horizontal, 6)
+	topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 
-	addIcon(topRow, vipRequired and "crown" or iconName, 15, WHITE, UDim2.fromOffset(2, 15))
+	-- Baris info: badge ikon + deskripsi di kiri, tombol di kanan.
+	local infoRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -100, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 0,
+	}, topRow)
+	local infoLayout = listLayout(infoRow, Enum.FillDirection.Horizontal, 7)
+	infoLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local iconBadge = make("Frame", {
+		BackgroundColor3 = vipRequired and Color3.fromRGB(110, 74, 22) or Color3.fromRGB(62, 40, 136),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(26, 26),
+		LayoutOrder = 0,
+	}, infoRow)
+	corner(iconBadge, 8)
+	stroke(iconBadge, vipRequired and Color3.fromRGB(255, 205, 110) or Color3.fromRGB(170, 138, 255), 1.1, 0.35)
+	addIcon(iconBadge, vipRequired and "crown" or iconName, 13, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+	local textBlock = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -33, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 1,
+	}, infoRow)
+	listLayout(textBlock, Enum.FillDirection.Vertical, 1)
 
 	local rowTitle = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(24, 11),
-		Size = UDim2.new(1, -116, 0, 18),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = titleText,
 		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		TextSize = 13,
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextScaled = true,
-	}, topRow)
-	make("UITextSizeConstraint", { MaxTextSize = fsz(12), MinTextSize = 6 }, rowTitle)
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 0,
+	}, textBlock)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, rowTitle)
 
 	local rowSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(24, 31),
-		Size = UDim2.new(1, -116, 0, 16),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = subText,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = 12,
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextScaled = true,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
+	}, textBlock)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, rowSub)
+
+	-- Baris kontrol di kanan: tombol setelan + pill FREE/VIP/ON.
+	local controlsRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(100, 28),
+		LayoutOrder = 1,
 	}, topRow)
-	make("UITextSizeConstraint", { MaxTextSize = fsz(9.5), MinTextSize = 6 }, rowSub)
 
 	local expandBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.25,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -72, 0.5, 0),
-		Size = UDim2.fromOffset(30, 30),
+		BackgroundTransparency = 0.2,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
 		Text = "",
-	}, topRow)
-	corner(expandBtn, 9)
-	local expStroke = stroke(expandBtn, Theme.Stroke, 1, 0.42)
+	}, controlsRow)
+	corner(expandBtn, 8)
+	local expStroke = stroke(expandBtn, Color3.fromRGB(130, 100, 230), 1, 0.45)
 	addIcon(expandBtn, "sliders-horizontal", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	addHover(expandBtn, Theme.Section, Theme.Hover, expStroke, WHITE)
 
 	local pillBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = vipRequired and Theme.GoldSoft or Theme.FreePillBg,
-		BackgroundTransparency = 0.22,
+		BackgroundTransparency = 0.18,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(64, 28),
+		Size = UDim2.fromOffset(62, 28),
 		Text = "",
-	}, topRow)
+	}, controlsRow)
 	corner(pillBtn, 99)
-	local pillStroke = stroke(pillBtn, Theme.Stroke, 1, 0.35)
+			local pillStroke = stroke(pillBtn, vipRequired and Color3.fromRGB(255, 205, 110) or Color3.fromRGB(90, 230, 205), 1, 0.35)
 	local pillGlow = stroke(pillBtn, Theme.Accent, 2, 1)
 
-	-- Ukuran genap + posisi bulat: ikon 11px di tengah 28px berada di setengah piksel dan terlihat berkedut di HP.
-	local pillIcon = addIcon(pillBtn, vipRequired and "lock" or "sparkles", 12, WHITE, UDim2.fromOffset(6, 8))
+	local pillIcon = addIcon(pillBtn, vipRequired and "lock" or "sparkles", 11, WHITE, UDim2.fromOffset(6, 8.5))
 	local pillLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(19, 0),
 		Size = UDim2.new(1, -21, 1, 0),
 		Text = vipRequired and "VIP" or "FREE",
 		TextColor3 = WHITE,
-		TextSize = fsz(9.5),
+		TextSize = 12,
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		TextScaled = false,
 	}, pillBtn)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 9 }, pillLabel)
 
 	local drawer = make("Frame", {
 		Name = "SubDrawer",
@@ -3105,14 +3634,14 @@ local function addFeatureRow(parentSection, opts)
 		ClipsDescendants = true,
 		LayoutOrder = 2,
 	}, card)
-	pad(drawer, 10, 10, 2, 10)
-	listLayout(drawer, Enum.FillDirection.Vertical, 7)
+	pad(drawer, 6, 6, 2, 6)
+	listLayout(drawer, Enum.FillDirection.Vertical, 6)
 
 	local powerRow = make("Frame", {
 		Name = "PowerRow",
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 40),
 		LayoutOrder = 0,
 	}, drawer)
 	corner(powerRow, 11)
@@ -3124,9 +3653,11 @@ local function addFeatureRow(parentSection, opts)
 		Size = UDim2.new(1, -72, 1, 0),
 		Text = "Status Fitur",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		TextScaled = false,
 	}, powerRow)
 
 	local powerBtn = make("TextButton", {
@@ -3135,10 +3666,10 @@ local function addFeatureRow(parentSection, opts)
 		BackgroundColor3 = Theme.Off,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(48, 26),
+		Size = UDim2.fromOffset(56, 30),
 		Text = "",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(10),
+		TextSize = 14,
 		Font = Enum.Font.GothamBold,
 	}, powerRow)
 	corner(powerBtn, 99)
@@ -3164,8 +3695,8 @@ local function addFeatureRow(parentSection, opts)
 		if lastVisualKey == visKey then return end
 		lastVisualKey = visKey
 		if vipRequired then
-			cStroke.Color = Theme.Stroke
-			cStroke.Transparency = unlocked and 0.34 or 0.48
+			cStroke.Color = unlocked and Color3.fromRGB(255, 198, 96) or Theme.Stroke
+			cStroke.Transparency = unlocked and 0.3 or 0.5
 							if unlocked then
 					setIconGlyph(pillIcon, enabled and "check" or "crown", 12, WHITE)
 					pillLabel.Text = enabled and "ON" or "VIP"
@@ -3267,23 +3798,27 @@ local function addFeatureRow(parentSection, opts)
 			local subRow = make("Frame", {
 				BackgroundColor3 = Theme.Section,
 				BackgroundTransparency = 0.28,
-				Size = UDim2.new(1, 0, 0, 32),
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				LayoutOrder = idx,
 			}, drawer)
 			corner(subRow, 10)
-			pad(subRow, 10, 10, 0, 0)
+			pad(subRow, 10, 10, 8, 8)
 			stroke(subRow, Theme.Stroke, 1, 0.45)
 
-			make("TextLabel", {
+			local subLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -54, 1, 0),
+				Size = UDim2.new(1, -58, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				Text = safeToString(ctrl.Label, "Option"),
 				TextColor3 = WHITE,
-				TextSize = fsz(10.5),
+				TextSize = fsz(13),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextWrapped = true,
+				TextScaled = false,
 			}, subRow)
+			make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, subLbl)
 
 			local st = (ctrl.GetState and ctrl.GetState()) or (ctrl.Default == true)
 			local tBtn = make("TextButton", {
@@ -3291,7 +3826,7 @@ local function addFeatureRow(parentSection, opts)
 				BackgroundColor3 = st and Theme.Accent or Theme.Off,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(46, 22),
+				Size = UDim2.fromOffset(48, 24),
 				Text = "",
 			}, subRow)
 			corner(tBtn, 99)
@@ -3299,15 +3834,15 @@ local function addFeatureRow(parentSection, opts)
 
 			local knob = make("Frame", {
 				BackgroundColor3 = WHITE,
-				Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+				Position = st and UDim2.new(1, -22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
-				Size = UDim2.fromOffset(16, 16),
+				Size = UDim2.fromOffset(18, 18),
 			}, tBtn)
 			corner(knob, 99)
 
 			local function drawToggle()
 				tween(tBtn, { BackgroundColor3 = st and Theme.Accent or Theme.Off }, 0.14)
-				tween(knob, { Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, 0.14)
+				tween(knob, { Position = st and UDim2.new(1, -22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, 0.14)
 				tGlow.Transparency = st and 0.4 or 1
 			end
 
@@ -3343,58 +3878,110 @@ local function addFeatureRow(parentSection, opts)
 
 			local sRow = make("Frame", {
 				BackgroundColor3 = Theme.Section,
-				BackgroundTransparency = 0.28,
-				Size = UDim2.new(1, 0, 0, 44),
+				BackgroundTransparency = 0.4,
+				Size = UDim2.new(1, 0, 0, 52),
 				LayoutOrder = idx,
 			}, drawer)
-			corner(sRow, 10)
-			pad(sRow, 10, 10, 6, 6)
-			stroke(sRow, Theme.Stroke, 1, 0.45)
+			corner(sRow, 12)
+			pad(sRow, 9, 9, 6, 4)
+			stroke(sRow, Color3.fromRGB(120, 84, 220), 1, 0.55)
 
-			make("TextLabel", {
+			local sLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(0.65, 0, 0, 15),
+				Size = UDim2.new(0.62, -4, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				Text = safeToString(ctrl.Label, "Slider"),
 				TextColor3 = WHITE,
-				TextSize = fsz(10.5),
+				TextSize = fsz(13),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				TextScaled = false,
 			}, sRow)
+			make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, sLbl)
 
 			local vLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0),
-				Position = ctrl.StepButtons and UDim2.new(1, -62, 0, 0) or UDim2.new(1, 0, 0, 0),
-				Size = ctrl.StepButtons and UDim2.new(0.5, 0, 0, 15) or UDim2.new(0.35, 0, 0, 15),
+				Position = ctrl.StepButtons and UDim2.new(1, -68, 0, 0) or UDim2.new(1, 0, 0, 0),
+				Size = ctrl.StepButtons and UDim2.new(0.5, 0, 0, 0) or UDim2.new(0.38, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				Text = tostring(curV) .. safeToString(ctrl.Suffix, ""),
-				TextColor3 = WHITE,
-				TextSize = fsz(10),
+				TextColor3 = Color3.fromRGB(206, 190, 255),
+				TextSize = fsz(13),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Right,
+				TextWrapped = true,
+				TextScaled = false,
 			}, sRow)
 
 			local bar = make("TextButton", {
 				AutoButtonColor = false,
 				Text = "",
-				BackgroundColor3 = Theme.Off,
-				Position = UDim2.fromOffset(0, 22),
-				Size = UDim2.new(1, 0, 0, 6),
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(0, 28),
+				Size = UDim2.new(1, 0, 0, 18),
 			}, sRow)
-			corner(bar, 99)
+			local track = make("Frame", {
+				BackgroundColor3 = Color3.fromRGB(18, 9, 38),
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 0, 0.5, 0),
+				Size = UDim2.new(1, 0, 0, 6),
+				ZIndex = 2,
+			}, bar)
+			corner(track, 99)
 
 			local ratio = safeClamp((curV - minV) / (maxV - minV), 0, 1)
 			local fill = make("Frame", {
-				BackgroundColor3 = WHITE,
+				BackgroundColor3 = Color3.fromRGB(150, 110, 255),
 				Size = UDim2.new(ratio, 0, 1, 0),
 				BorderSizePixel = 0,
-			}, bar)
+				ZIndex = 3,
+			}, track)
 			corner(fill, 99)
+			local fillGrad = Instance.new("UIGradient")
+			fillGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
+			})
+			fillGrad.Parent = fill
+			local thumb = make("Frame", {
+				BackgroundColor3 = WHITE,
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(ratio, 0, 0.5, 0),
+				Size = UDim2.fromOffset(14, 14),
+				ZIndex = 4,
+			}, track)
+			corner(thumb, 99)
+			local thumbStroke = stroke(thumb, Color3.fromRGB(150, 110, 255), 2, 0.1)
+			local function styleSlider(r)
+				if r >= 0.995 then
+					fillGrad.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 38, 58)),
+						ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 118, 96)),
+					})
+					thumbStroke.Color = Color3.fromRGB(255, 96, 96)
+					vLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
+				else
+					fillGrad.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
+						ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
+					})
+					thumbStroke.Color = Color3.fromRGB(150, 110, 255)
+					vLbl.TextColor3 = Color3.fromRGB(206, 190, 255)
+				end
+			end
+			styleSlider(ratio)
 
 			local dragging = false
 			local function setCurVal(newVal)
 				curV = safeClamp(newVal, minV, maxV)
 				local r = safeClamp((curV - minV) / (maxV - minV), 0, 1)
+				styleSlider(r)
 				tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.08)
+				tween(thumb, { Position = UDim2.new(r, 0, 0.5, 0) }, 0.08)
 				vLbl.Text = tostring(curV) .. safeToString(ctrl.Suffix, "")
 				invokeCallback(ctrl.Key, curV)
 			end
@@ -3406,7 +3993,9 @@ local function addFeatureRow(parentSection, opts)
 				if nv ~= curV then
 					curV = nv
 					local r = safeClamp((curV - minV) / (maxV - minV), 0, 1)
+					styleSlider(r)
 					tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.08)
+				tween(thumb, { Position = UDim2.new(r, 0, 0.5, 0) }, 0.08)
 					vLbl.Text = tostring(curV) .. safeToString(ctrl.Suffix, "")
 				end
 			end)
@@ -3428,10 +4017,10 @@ local function addFeatureRow(parentSection, opts)
 						Font = Enum.Font.GothamBold,
 						BackgroundColor3 = Theme.Control,
 						BackgroundTransparency = 0.15,
-						Position = UDim2.new(1, dx, 0, -2),
-						Size = UDim2.fromOffset(27, 20),
+						Position = UDim2.new(1, dx, 0, 0),
+						Size = UDim2.fromOffset(30, 24),
 					}, sRow)
-					corner(b, 7)
+					corner(b, 8)
 					stroke(b, Theme.Stroke, 1, 0.35)
 					trackConn(b.Activated:Connect(function()
 						if not canUse() then pulseLockedCard(card, pillIcon); return end
@@ -3439,8 +4028,8 @@ local function addFeatureRow(parentSection, opts)
 					end))
 					return b
 				end
-				mkStepBtn("-", -58, -step)
-				mkStepBtn("+", -29, step)
+				mkStepBtn("-", -64, -step)
+				mkStepBtn("+", -32, step)
 			end
 
 			trackConn(bar.InputBegan:Connect(function(inp)
@@ -3480,47 +4069,66 @@ local function addLinkCard(parent, titleText, iconName, linkText, key)
 	local card = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 86),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parent),
 	}, parent)
 	corner(card, 16)
 	local cStroke = stroke(card, Theme.Stroke, 1.05, 0.4)
-	pad(card, 12, 12, 10, 10)
+	pad(card, 10, 10, 10, 10)
+	listLayout(card, Enum.FillDirection.Vertical, 5)
 
-	addIcon(card, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 1))
-
-	make("TextLabel", {
+	local titleRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -20, 0, 17),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 0,
+	}, card)
+	local titleIcon = addIcon(titleRow, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 1))
+	titleIcon.LayoutOrder = 0
+	local titleLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -20, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = safeToString(titleText, "LINK"),
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, card)
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
+	}, titleRow)
+	local titleLayout = listLayout(titleRow, Enum.FillDirection.Horizontal, 6)
+	titleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12 }, titleLbl)
 
-	make("TextLabel", {
+	local linkLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 18),
-		Size = UDim2.new(1, 0, 0, 14),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = cleanLink,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = fsz(12),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
 	}, card)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, linkLbl)
 
 	local copyBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
-		Position = UDim2.fromOffset(0, 38),
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, 32),
 		Text = "Copy Link",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 2,
 	}, card)
 	corner(copyBtn, 10)
 	addHover(copyBtn, Theme.Accent, Theme.Hover, cStroke, WHITE)
@@ -3545,11 +4153,59 @@ local function clearColumns()
 	lastVipHookState = nil
 	lastVipHooksKey = nil
 	lastVipExpRatio = nil
+	GUIRefs.LeftColumn.CanvasPosition = Vector2.new(0, 0)
+	GUIRefs.RightColumn.CanvasPosition = Vector2.new(0, 0)
 	for _, child in ipairs(GUIRefs.LeftColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
 	for _, child in ipairs(GUIRefs.RightColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
+	end
+end
+
+-- [GUI] buang kotak grup lama yang isinya sudah pindah ke kotak per fitur
+local function removeEmptySections()
+	for _, col in ipairs({ GUIRefs.LeftColumn, GUIRefs.RightColumn }) do
+		for _, sec in ipairs(col:GetChildren()) do
+			if sec:IsA("Frame") and string.sub(sec.Name, 1, 8) == "Section_" then
+				local hasContent = false
+				for _, ch in ipairs(sec:GetChildren()) do
+					if ch:IsA("GuiObject") and ch.Name ~= "SectionTitle" then
+						hasContent = true
+						break
+					end
+				end
+				if not hasContent then sec:Destroy() end
+			end
+		end
+	end
+end
+
+-- [GUI RESPONSIVE] Di HP kecil semua konten pindah ke 1 kolom; di layar lebar kembali 2 kolom.
+GUIRefs.reflowColumns = function(compact)
+	local left, right = GUIRefs.LeftColumn, GUIRefs.RightColumn
+	if not left or not right then return end
+	if compact then
+		local kids = {}
+		for _, ch in ipairs(right:GetChildren()) do
+			if ch:IsA("GuiObject") then table.insert(kids, ch) end
+		end
+		table.sort(kids, function(a, b) return (a.LayoutOrder or 0) < (b.LayoutOrder or 0) end)
+		for _, ch in ipairs(kids) do
+			ch:SetAttribute("HanxOrigCol", "R")
+			ch.Parent = left
+			ch.LayoutOrder = nextOrder(left)
+		end
+	else
+		local kids = {}
+		for _, ch in ipairs(left:GetChildren()) do
+			if ch:IsA("GuiObject") and ch:GetAttribute("HanxOrigCol") == "R" then table.insert(kids, ch) end
+		end
+		table.sort(kids, function(a, b) return (a.LayoutOrder or 0) < (b.LayoutOrder or 0) end)
+		for _, ch in ipairs(kids) do
+			ch:SetAttribute("HanxOrigCol", nil)
+			ch.Parent = right
+		end
 	end
 end
 
@@ -5053,7 +5709,7 @@ end)()
 		if dbgSeen[key] then return end
 		if #dbgSeen > 20 then return end
 		dbgSeen[key] = true
-		warn("[HANX VEIL]", ...)
+		warn("[HANX BUTCHER]", ...)
 	end
 	local function argSig(args)
 		local t = {}
@@ -5149,1256 +5805,6 @@ end)()
 	Callbacks["Killer / ButcherAimHead"] = function(v)
 		Cfg.AimHead = (v == true) and isVipUnlocked()
 		FeatureState.ButcherAimHead = Cfg.AimHead
-	end
-end)()
-
--- ===== SILENT VEIL v7 (HANX) — FREE TERBATAS + VIP FULL LOGIC =====
--- FREE : hanya jarak dekat, tanpa prediksi / trail / panel lock.
--- VIP  : logic penuh (prediksi gerak, balistik, charge asli, trail, panel lock).
--- Semua default OFF. Hook, loop, dan GUI hanya dibuat saat fitur dinyalakan.
-;(function()
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local CollectionService = game:GetService("CollectionService")
-	local LP = Players.LocalPlayer
-
-	local old = SharedEnv.HanxVeil
-	if old and old.Stop then pcall(old.Stop) end
-
-	local Cfg = {
-		Free = FeatureState.VeilFreeEnabled == true,
-		FreeFov = tonumber(FeatureState.VeilFreeFov) or 160,
-		FreePredict = FeatureState.VeilFreePredict == true,
-		Vip = FeatureState.VeilVipEnabled == true and isVipUnlocked(),
-		Predict = FeatureState.VeilVipPredict ~= false,
-		Range = tonumber(FeatureState.VeilVipRange) or 500,
-		Fov = tonumber(FeatureState.VeilVipFov) or 240,
-		Speed = tonumber(FeatureState.VeilVipSpeed) or 180,
-		Drop = tonumber(FeatureState.VeilVipDrop) or 5,
-		Marker = FeatureState.VeilVipMarker ~= false,
-		FovCircle = FeatureState.VeilVipFovCircle ~= false,
-		Panel = FeatureState.VeilVipPanel ~= false,
-		Trail = FeatureState.VeilVipTrail ~= false,
-		LockManual = FeatureState.VeilVipLockManual == true,
-		LockName = safeToString(FeatureState.VeilVipLockName, ""),
-	}
-	SharedEnv.HanxVeil = Cfg
-
-	local alive = true
-	local FREE_RANGE = 80
-	local BAL = {
-		SpawnOffset    = 3,
-		MinChargeTime  = 0.3,
-		FullChargeTime = 1,
-		YVelClamp      = 14,
-		VelMagCap      = 32,
-	}
-
-	local function vipOn()
-		return alive and Cfg.Vip and isVipUnlocked()
-	end
-	local function freeOn()
-		return alive and Cfg.Free and not vipOn()
-	end
-	local function active()
-		return vipOn() or freeOn()
-	end
-	local function curRange()
-		if vipOn() then return safeClamp(tonumber(Cfg.Range) or 500, 30, 2000) end
-		return FREE_RANGE
-	end
-	local function curFov()
-		if vipOn() then return safeClamp(tonumber(Cfg.Fov) or 240, 30, 900) end
-		return safeClamp(tonumber(Cfg.FreeFov) or 160, 40, 900)
-	end
-
-	local function getGravity()
-		local g = math.max(0, tonumber(workspace.Gravity) or 196.2)
-		local drop = vipOn() and (safeClamp(tonumber(Cfg.Drop) or 5, 0, 10) / 10) or 0.5
-		return Vector3.new(0, -g * safeClamp(drop, 0, 1), 0)
-	end
-
-	local function getPingHalf()
-		local ok, ping = pcall(function() return LP:GetNetworkPing() end)
-		if ok and type(ping) == "number" and ping > 0 then
-			return safeClamp(ping * 0.5, 0, 0.25)
-		end
-		return 0.035
-	end
-
-	local velCache = setmetatable({}, { __mode = "k" })
-	local function getSmoothedVelocity(char, hrp)
-		local now = tick()
-		local c = velCache[char]
-		local raw
-		if c and c.lastPos and now - c.time > 0.03 and now - c.time < 0.5 then
-			raw = (hrp.Position - c.lastPos) / (now - c.time)
-			local live = hrp.AssemblyLinearVelocity or Vector3.zero
-			if raw.Magnitude > 60 then raw = live end
-			local smoothed = c.velocity:Lerp(raw, 0.5)
-			if smoothed.Magnitude > BAL.VelMagCap then
-				smoothed = smoothed.Unit * BAL.VelMagCap
-			end
-			velCache[char] = { velocity = smoothed, time = now, lastPos = hrp.Position }
-			return smoothed
-		end
-		raw = hrp.AssemblyLinearVelocity or Vector3.zero
-		if raw.Magnitude > BAL.VelMagCap then raw = raw.Unit * BAL.VelMagCap end
-		velCache[char] = { velocity = raw, time = now, lastPos = hrp.Position }
-		return raw
-	end
-
-	local function clampVelY(v)
-		return Vector3.new(v.X, safeClamp(v.Y, -BAL.YVelClamp, BAL.YVelClamp), v.Z)
-	end
-
-	local function isKillerTeam(char)
-		if not char then return false end
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr and plr.Team and plr.Team.Name == "Killer" then return true end
-		if char:GetAttribute("Role") == "Killer" then return true end
-		if char:GetAttribute("IsKiller") == true then return true end
-		if CollectionService:HasTag(char, "Killer") then return true end
-		return false
-	end
-
-	local function isValidSurvivor(char)
-		if not char or not char:IsA("Model") or char == LP.Character then return false end
-		if isKillerTeam(char) then return false end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if not hum or not hrp or hum.Health <= 0 then return false end
-		if char:GetAttribute("Knocked") or char:GetAttribute("IsHooked") then return false end
-		return true
-	end
-
-	local function candidates()
-		local list = {}
-		local camera = workspace.CurrentCamera
-		if not camera then return list end
-		local center = camera.ViewportSize / 2
-		local myChar = LP.Character
-		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		if not myHRP then return list end
-		local maxRange, maxPx = curRange(), curFov()
-
-		local seen = {}
-		local function scan(char)
-			if seen[char] or not isValidSurvivor(char) then return end
-			seen[char] = true
-			if char:GetAttribute("Immobile") then return end
-			local hum = char:FindFirstChildOfClass("Humanoid")
-			local hrp = char:FindFirstChild("HumanoidRootPart")
-			if not (hum and hrp) then return end
-			local dist = (hrp.Position - myHRP.Position).Magnitude
-			if dist > maxRange then return end
-			local s, onScreen = camera:WorldToViewportPoint(hrp.Position)
-			if onScreen and s.Z > 0 then
-				local px = (Vector2.new(s.X, s.Y) - center).Magnitude
-				if px <= maxPx then
-					table.insert(list, { char = char, hrp = hrp, hum = hum, px = px, dist = dist, health = hum.Health })
-				end
-			end
-		end
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LP and plr.Character then scan(plr.Character) end
-		end
-		for _, tag in ipairs({ "Survivor", "SurvivorBot" }) do
-			for _, m in ipairs(CollectionService:GetTagged(tag)) do scan(m) end
-		end
-		return list
-	end
-
-	local targetChar = nil
-	local function pick(list)
-		if #list == 0 then return nil end
-		table.sort(list, function(a, b) return a.px < b.px end)
-		local cur = targetChar
-		if cur then
-			for _, c in ipairs(list) do
-				if c.char == cur then
-					if c.px <= list[1].px + 18 then return c end
-					break
-				end
-			end
-		end
-		return list[1]
-	end
-
-	local function resolveManualTarget()
-		if not (vipOn() and Cfg.LockManual) then return nil end
-		local want = string.lower(safeToString(Cfg.LockName, ""))
-		if want == "" then return nil end
-		local list, seen = {}, {}
-		local function add(char)
-			if char and not seen[char] then seen[char] = true; table.insert(list, char) end
-		end
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LP then add(plr.Character) end
-		end
-		for _, tag in ipairs({ "Survivor", "SurvivorBot" }) do
-			for _, m in ipairs(CollectionService:GetTagged(tag)) do add(m) end
-		end
-		for _, char in ipairs(list) do
-			if isValidSurvivor(char) then
-				local plr = Players:GetPlayerFromCharacter(char)
-				local names = { string.lower(safeToString(char.Name, "")) }
-				if plr then
-					table.insert(names, string.lower(plr.Name))
-					table.insert(names, string.lower(plr.DisplayName))
-				end
-				for _, n in ipairs(names) do
-					if n == want then return char end
-				end
-			end
-		end
-		return nil
-	end
-
-	local tracker = { char = nil, samples = {} }
-	local function trackTarget(char, hrp)
-		local now = os.clock()
-		if tracker.char ~= char then tracker.char, tracker.samples = char, {} end
-		local smp = tracker.samples
-		smp[#smp + 1] = { t = now, p = hrp.Position }
-		while #smp > 2 and now - smp[1].t > 0.9 do table.remove(smp, 1) end
-	end
-
-	local function windowVelocity(smp, window)
-		local last = smp[#smp]
-		local first = smp[1]
-		for i = #smp, 1, -1 do
-			if last.t - smp[i].t >= window then first = smp[i]; break end
-		end
-		local dt = last.t - first.t
-		if dt < 0.03 then return nil end
-		return (last.p - first.p) / dt
-	end
-
-	local INTERACT_ATTR = { "repair", "generator", "heal", "unhook", "rescu", "gate", "interact", "opening", "working", "search", "chest", "sabotage", "cleanse", "totem", "pickup" }
-	local INTERACT_ANIM = { "repair", "generator", "heal", "unhook", "rescue", "gate", "search", "chest", "sabotage", "cleanse", "totem", "pickup" }
-
-	local function isInteracting(char)
-		local okA, attrs = pcall(function() return char:GetAttributes() end)
-		if okA and type(attrs) == "table" then
-			for name, value in pairs(attrs) do
-				if value == true then
-					local n = string.lower(tostring(name))
-					if not (n:find("^can") or n:find("^has") or n:find("^allow")) then
-						for _, key in ipairs(INTERACT_ATTR) do
-							if n:find(key, 1, true) then return true end
-						end
-					end
-				end
-			end
-		end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local animator = hum and hum:FindFirstChildOfClass("Animator")
-		if animator then
-			local okT, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-			if okT and tracks then
-				for _, tr in ipairs(tracks) do
-					local label = ""
-					pcall(function()
-						label = string.lower(tostring(tr.Name) .. " " .. tostring(tr.Animation and tr.Animation.Name or ""))
-					end)
-					if label ~= "" then
-						for _, key in ipairs(INTERACT_ANIM) do
-							if label:find(key, 1, true) then return true end
-						end
-					end
-				end
-			end
-		end
-		return false
-	end
-
-	local function stationaryByHistory(char)
-		local smp = tracker.samples
-		if tracker.char ~= char or #smp < 6 then return false end
-		local last = smp[#smp]
-		local first
-		for i = #smp, 1, -1 do
-			if last.t - smp[i].t >= 0.5 then first = smp[i]; break end
-		end
-		if not first then return false end
-		local d = last.p - first.p
-		return Vector3.new(d.X, 0, d.Z).Magnitude < 0.9
-	end
-
-	-- Prediksi gerak: gabungan riwayat posisi pendek/panjang + kecepatan live.
-	local function estimateVelocity(char, hrp)
-		local live = hrp.AssemblyLinearVelocity or Vector3.zero
-		local liveFlat = Vector3.new(live.X, 0, live.Z)
-		local smp = tracker.samples
-
-		if tracker.char == char and #smp >= 4 then
-			local vLong = windowVelocity(smp, 0.30)
-			local vShort = windowVelocity(smp, 0.14)
-			local vNow = windowVelocity(smp, 0.10) or vShort
-
-			if vLong and vShort and vNow then
-				local flatLong = Vector3.new(vLong.X, 0, vLong.Z)
-				local flatShort = Vector3.new(vShort.X, 0, vShort.Z)
-				local flatNow = Vector3.new(vNow.X, 0, vNow.Z)
-
-				local noInput = false
-				local hum = char:FindFirstChildOfClass("Humanoid")
-				if hum then
-					pcall(function()
-						noInput = hum.MoveDirection.Magnitude < 0.05
-					end)
-				end
-
-				local vel
-				local zigZag = false
-				if flatNow.Magnitude < 1.2 and liveFlat.Magnitude < 2 then
-					vel = Vector3.zero
-				elseif noInput and flatShort.Magnitude < 4 and liveFlat.Magnitude < 4 then
-					vel = Vector3.zero
-				elseif flatShort.Magnitude < flatLong.Magnitude * 0.45
-					and liveFlat.Magnitude < flatLong.Magnitude * 0.6 then
-					vel = (vNow + live) * 0.5
-				else
-					local cosA = 1
-					if flatLong.Magnitude > 1 and flatShort.Magnitude > 1 then
-						cosA = flatLong.Unit:Dot(flatShort.Unit)
-					end
-
-					-- [HANX FIX] Zigzag agresif: arah target berubah tajam dalam 0.10-0.14 detik.
-					-- Pakai kecepatan paling baru (0.10 s) + live, lalu lead dikecilkan.
-					if flatNow.Magnitude > 1 and liveFlat.Magnitude > 1
-						and flatNow.Unit:Dot(liveFlat.Unit) < 0.35 then
-						zigZag = true
-					elseif flatShort.Magnitude > 1 and flatNow.Magnitude > 1
-						and flatShort.Unit:Dot(flatNow.Unit) < 0.25 then
-						zigZag = true
-					elseif flatLong.Magnitude > 1 and flatNow.Magnitude > 1
-						and flatLong.Unit:Dot(flatNow.Unit) < 0.35 then
-						zigZag = true
-					elseif flatShort.Magnitude > 1 and flatLong.Magnitude > 1
-						and flatShort.Unit:Dot(flatLong.Unit) < 0.35 then
-						zigZag = true
-					end
-
-					if zigZag then
-						local quick = vNow
-						if liveFlat.Magnitude > 1 and flatNow.Unit:Dot(liveFlat.Unit) > 0.3 then
-							quick = (vNow + live) * 0.5
-						end
-						vel = Vector3.new(quick.X, quick.Y * 0.5, quick.Z)
-					elseif cosA < 0.5 and liveFlat.Magnitude > 1
-						and flatShort.Unit:Dot(liveFlat.Unit) > 0.5 then
-						vel = (vNow + live) * 0.5
-					else
-						vel = vLong * 0.3 + vShort * 0.7
-						if liveFlat.Magnitude > 2 then
-							vel = vel * 0.6 + live * 0.4
-						end
-					end
-				end
-
-				if vel.Magnitude > BAL.VelMagCap then
-					vel = vel.Unit * BAL.VelMagCap
-				end
-				return vel, zigZag
-			end
-		end
-
-		local fallback = live
-		if fallback.Magnitude > BAL.VelMagCap then
-			fallback = fallback.Unit * BAL.VelMagCap
-		end
-		return fallback, false
-	end
-
-	-- Solver lemparan (logic penuh, dipakai VIP; FREE tanpa prediksi).
-	local function solveThrow(char, origin, chargeTime)
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if not hrp then return nil end
-
-		local dist = (hrp.Position - origin).Magnitude
-		local farFactor = safeClamp((dist - 45) / 35, 0, 1)
-		local baseSpeed = safeClamp(tonumber(vipOn() and Cfg.Speed or 180) or 180, 60, 180)
-		local speed = baseSpeed + (math.min(150, baseSpeed) - baseSpeed) * farFactor
-		local launchSpeed = safeClamp((chargeTime or BAL.FullChargeTime) * speed, 1, speed)
-		local gVec = getGravity()
-		local gMag = math.abs(gVec.Y)
-		local latency = getPingHalf() + 0.07 + 0.07 * farFactor
-		local aimPoint = hrp.Position + Vector3.new(0, 0.2, 0)
-
-		-- [HANX] FREE sekarang punya toggle prediksi sendiri; VIP tetap pakai Cfg.Predict.
-		local usePredict = (vipOn() and Cfg.Predict) or (freeOn() and Cfg.FreePredict == true)
-		local vel, zigZag = Vector3.zero, false
-		if usePredict and not (isInteracting(char) or stationaryByHistory(char)) then
-			local ev, ez = estimateVelocity(char, hrp)
-			vel = clampVelY(ev)
-			zigZag = (ez == true)
-			if vel.Magnitude > BAL.VelMagCap then
-				vel = vel.Unit * BAL.VelMagCap
-			end
-		end
-		local predScale = vipOn() and (1.1 + 0.3 * farFactor) or (1.0 + 0.15 * farFactor)
-		local predVel = vel * predScale
-		-- [HANX FIX] Saat target zigzag agresif, kecilkan prediksi supaya arah lempar
-		-- tetap dekat ke posisi target sekarang dan tidak menebak arah yang salah.
-		if zigZag then predVel = predVel * 0.55 end
-
-		local rel = aimPoint + predVel * latency - origin
-		local t = math.max(0.04, rel.Magnitude / launchSpeed)
-		local ballisticOK = true
-
-		for _ = 1, 5 do
-			local toTarget = aimPoint + predVel * (t + latency) - origin
-			local hMag = Vector3.new(toTarget.X, 0, toTarget.Z).Magnitude
-			local yOff = toTarget.Y
-			local a = 0.25 * gMag * gMag
-			local b = yOff * gMag - launchSpeed * launchSpeed
-			local c = hMag * hMag + yOff * yOff
-			local disc = b * b - 4 * a * c
-			if gMag < 0.001 then
-				t = math.max(0.04, toTarget.Magnitude / launchSpeed)
-			elseif disc >= 0 then
-				local r = (-b - math.sqrt(disc)) / (2 * a)
-				if r > 0 then t = math.sqrt(r) else t = math.max(0.04, toTarget.Magnitude / launchSpeed) end
-			else
-				ballisticOK = false
-				t = math.max(0.04, toTarget.Magnitude / launchSpeed)
-				break
-			end
-		end
-
-		local finalAim = aimPoint + predVel * (t + latency)
-		local finalRel = finalAim - origin
-
-		if not ballisticOK and gMag > 0.001 then
-			local flat = Vector3.new(finalRel.X, 0, finalRel.Z)
-			local flatDir = flat.Magnitude > 0.001 and flat.Unit or Vector3.new(0, 0, -1)
-			local num = launchSpeed * launchSpeed - 2 * gMag * finalRel.Y
-			local angle = num > 0 and math.atan(launchSpeed / math.sqrt(num)) or math.rad(45)
-			local dir = (flatDir * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)).Unit
-			return dir, dir * launchSpeed, launchSpeed, finalAim
-		end
-
-		local dirVec = (finalRel - 0.5 * gVec * t * t) / t
-		return dirVec.Unit, dirVec, launchSpeed, finalAim
-	end
-
-	local function isSpearActive(char)
-		if not char then return false end
-		local morph = char:GetAttribute("MorphedKiller")
-		if morph == "Veil" or char:GetAttribute("Veil") == true then return true end
-		if char:GetAttribute("spearmode") == true then return true end
-		if char:GetAttribute("VeilSpearEquipped") == true then return true end
-		local spear = char:FindFirstChild("Spear")
-		if spear then
-			local inner = spear:FindFirstChild("Spear")
-			if inner and inner:IsA("BasePart") then return inner.Transparency < 0.5 end
-			return true
-		end
-		return false
-	end
-
-	local endAttackCache, endAttackAnims, endAttackSearched = nil, nil, false
-	local function ensureChargeFn()
-		local char = LP.Character
-		local anims = char and char:FindFirstChild("Animations")
-		if not anims then return end
-		if type(getgc) ~= "function" or type(getupvalues) ~= "function" then return end
-		if endAttackAnims ~= anims then
-			endAttackAnims, endAttackCache, endAttackSearched = anims, nil, false
-		end
-		if endAttackCache or endAttackSearched then return end
-		endAttackSearched = true
-		pcall(function()
-			for _, fn in ipairs(getgc()) do
-				if type(fn) == "function" and (not islclosure or islclosure(fn)) then
-					if debug.info(fn, "n") == "endAttack" and getfenv(fn).script == anims then
-						endAttackCache = fn
-						break
-					end
-				end
-			end
-		end)
-	end
-
-	local function getChargeTime()
-		if not endAttackCache then return BAL.FullChargeTime end
-		local ok, ups = pcall(getupvalues, endAttackCache)
-		if ok and ups then
-			local isThrown = ups[2] == true
-			local startTime = tonumber(ups[9]) or 0
-			if isThrown and startTime > 0 then
-				return math.max(BAL.MinChargeTime, workspace:GetServerTimeNow() - startTime)
-			end
-		end
-		return BAL.FullChargeTime
-	end
-
-	local viewDelayFn = nil
-
-	-- ============ VISUAL: TRAIL (VIP) ============
-	local TRAIL_LIFETIME = 1.8
-	local function showTrail(origin, dir, speed)
-		if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" or dir.Magnitude < 0.01 then return end
-		speed = tonumber(speed) or 180
-		task.spawn(function()
-			if not alive or not vipOn() then return end
-			local gravity = getGravity()
-			local v0 = dir.Unit * speed
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.RespectCanCollide = true
-			local ignore = {}
-			if LP.Character then table.insert(ignore, LP.Character) end
-			params.FilterDescendantsInstances = ignore
-
-			local points = { origin }
-			local prev = origin
-			local steps, dt = 160, 0.0175
-			for i = 1, steps do
-				local tt = i * dt
-				local nxt = origin + v0 * tt + 0.5 * gravity * tt * tt
-				local delta = nxt - prev
-				local stop = false
-				if delta.Magnitude > 0.01 then
-					local hit = workspace:Raycast(prev, delta, params)
-					if hit then nxt = hit.Position; stop = true end
-				end
-				table.insert(points, nxt)
-				prev = nxt
-				if stop then break end
-			end
-			if #points < 2 then return end
-
-			local folder = Instance.new("Folder")
-			folder.Name = "Hanx_SpearTrail"
-			folder.Parent = workspace
-
-			local terrain = workspace.Terrain
-			local p0, p3 = points[1], points[#points]
-			local totalTime = (#points - 1) * dt
-			local quadraticControl = origin + v0 * (totalTime * 0.5)
-			local control0 = p0 + (quadraticControl - p0) * (2 / 3)
-			local control1 = p3 + (quadraticControl - p3) * (2 / 3)
-
-			local function makeFrame(position, direction)
-				local right = direction.Magnitude > 0.001 and direction.Unit or Vector3.xAxis
-				local referenceUp = math.abs(right:Dot(Vector3.yAxis)) > 0.98 and Vector3.xAxis or Vector3.yAxis
-				local back = right:Cross(referenceUp).Unit
-				local up = back:Cross(right).Unit
-				return CFrame.fromMatrix(position, right, up, back)
-			end
-
-			local startAttachment = Instance.new("Attachment")
-			startAttachment.Name = "TrailStart"
-			startAttachment.Parent = terrain
-			startAttachment.WorldCFrame = makeFrame(p0, control0 - p0)
-
-			local endAttachment = Instance.new("Attachment")
-			endAttachment.Name = "TrailEnd"
-			endAttachment.Parent = terrain
-			endAttachment.WorldCFrame = makeFrame(p3, control1 - p3)
-
-			local cam = workspace.CurrentCamera
-			local camPos = cam and cam.CFrame.Position or origin
-			local k0 = safeClamp((p0 - camPos).Magnitude / 40, 1, 5)
-			local k1 = safeClamp((p3 - camPos).Magnitude / 40, 1, 5)
-
-			local function makeBeam(name, color, width0, width1, transparency, emission)
-				local b = Instance.new("Beam")
-				b.Name = name
-				b.Attachment0, b.Attachment1 = startAttachment, endAttachment
-				b.CurveSize0 = (control0 - p0).Magnitude
-				b.CurveSize1 = (control1 - p3).Magnitude
-				b.Color = ColorSequence.new(color)
-				b.LightEmission = emission
-				b.LightInfluence = 0
-				b.FaceCamera = true
-				b.Segments = 64
-				b.Width0, b.Width1 = width0, width1
-				b.Transparency = NumberSequence.new(transparency)
-				b.Parent = folder
-				return b
-			end
-
-			local outerGlow = makeBeam("WidePurpleLightBloom", Color3.fromRGB(135, 55, 255), 3.15 * k0, 2.05 * k1, 0.62, 1)
-			local innerGlow = makeBeam("SoftPurpleInnerGlow", Color3.fromRGB(190, 105, 255), 2.25 * k0, 1.48 * k1, 0.38, 1)
-			local outline = makeBeam("DarkSmoothOutline", Color3.fromRGB(8, 6, 14), 1.65 * k0, 1.08 * k1, 0.08, 0.7)
-			local beam = makeBeam("ContinuousPurpleCore", Color3.fromRGB(205, 135, 255), 1.55 * k0, 1.04 * k1, 0.02, 1)
-
-			local start = os.clock()
-			while folder.Parent and alive do
-				local alpha = (os.clock() - start) / TRAIL_LIFETIME
-				if alpha >= 1 then break end
-				local function fadeFrom(base)
-					return NumberSequence.new(safeClamp(base + alpha * (1 - base), 0, 1))
-				end
-				outerGlow.Transparency = fadeFrom(0.62)
-				innerGlow.Transparency = fadeFrom(0.38)
-				outline.Transparency = fadeFrom(0.08)
-				beam.Transparency = fadeFrom(0.02)
-				RunService.Heartbeat:Wait()
-			end
-			if folder.Parent then folder:Destroy() end
-			startAttachment:Destroy()
-			endAttachment:Destroy()
-		end)
-	end
-
-	-- ============ REMOTE REWRITE ============
-	local function applyPayload(payload, origin, dir, speed)
-		payload.Origin = origin
-		payload.Direction = dir
-		if payload.Velocity ~= nil then payload.Velocity = dir * speed end
-		if viewDelayFn then
-			pcall(function() payload.ViewDelay = viewDelayFn(origin, dir) end)
-		end
-	end
-
-	local unpackFn = table.unpack or unpack
-
-	local function namecallHandler(oldFn, self, ...)
-		local method = getnamecallmethod()
-		if not active() or (method ~= "FireServer" and method ~= "fireServer") then
-			return oldFn(self, ...)
-		end
-		local isSpear = false
-		pcall(function()
-			isSpear = typeof(self) == "Instance" and string.lower(self.Name) == "spearthrow"
-		end)
-		if not isSpear or (checkcaller and checkcaller()) then
-			if setnamecallmethod then pcall(setnamecallmethod, method) end
-			return oldFn(self, ...)
-		end
-
-		local args = table.pack(...)
-		local trailOrigin, trailDir, trailSpeed
-
-		pcall(function()
-			local char = LP.Character
-			if not char or not isSpearActive(char) then return end
-			local camera = workspace.CurrentCamera
-			if not camera then return end
-			local payload = type(args[1]) == "table" and args[1] or nil
-
-			local origin
-			if payload and typeof(payload.Origin) == "Vector3" then
-				origin = payload.Origin
-			elseif typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-				origin = args[1]
-			elseif typeof(args[1]) == "Vector3" and type(args[2]) == "number" and typeof(args[3]) == "Vector3" then
-				origin = args[3]
-			else
-				origin = camera.CFrame.Position + camera.CFrame.LookVector * BAL.SpawnOffset
-			end
-
-			local speedForm = payload == nil and typeof(args[1]) == "Vector3" and type(args[2]) == "number"
-			local charge = speedForm and BAL.FullChargeTime or getChargeTime()
-			local target = targetChar
-			if not (target and target.Parent) then
-				local manual = resolveManualTarget()
-				if manual then target = manual end
-			end
-			local redirected = false
-
-			if target and target.Parent then
-				local dir, _, speed = solveThrow(target, origin, charge)
-				if dir then
-					trailOrigin, trailDir, trailSpeed = origin, dir, speed
-					if payload then
-						local ok = pcall(applyPayload, payload, origin, dir, speed)
-						if ok then redirected = true
-						else
-							local clone = table.clone and table.clone(payload) or nil
-							if clone and pcall(applyPayload, clone, origin, dir, speed) then
-								args[1] = clone
-								redirected = true
-							end
-						end
-					elseif typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-						args[1], args[2] = origin, dir
-						redirected = true
-					elseif speedForm then
-						args[1], args[2] = dir, speed
-						redirected = true
-					elseif typeof(args[1]) == "Vector3" then
-						args[1] = dir
-						redirected = true
-					end
-				end
-			end
-
-			if not redirected then
-				trailOrigin, trailDir, trailSpeed = nil, nil, nil
-				if payload and typeof(payload.Direction) == "Vector3" then
-					trailOrigin = origin
-					trailDir = payload.Direction
-					trailSpeed = typeof(payload.Velocity) == "Vector3" and payload.Velocity.Magnitude
-						or safeClamp(charge * (tonumber(Cfg.Speed) or 180), 1, 200)
-				elseif typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-					trailOrigin, trailDir = args[1], args[2]
-					trailSpeed = safeClamp(charge * (tonumber(Cfg.Speed) or 180), 1, 200)
-				end
-			end
-		end)
-
-		if setnamecallmethod then pcall(setnamecallmethod, method) end
-		local ret = oldFn(self, unpackFn(args, 1, args.n))
-		if trailOrigin and vipOn() and Cfg.Trail then task.defer(showTrail, trailOrigin, trailDir, trailSpeed) end
-		return ret
-	end
-
-	-- ============ VISUAL: FOV CIRCLE + HIGHLIGHT ============
-	local guiParent = LP:WaitForChild("PlayerGui")
-	do
-		pcall(function()
-			if type(gethui) == "function" then guiParent = gethui() or guiParent end
-		end)
-	end
-
-	local fovGui, fovCircle, fovInner
-	local targetHighlight = nil
-
-	local function clearTargetIndicator()
-		if targetHighlight then
-			pcall(function() targetHighlight:Destroy() end)
-			targetHighlight = nil
-		end
-	end
-
-	local function showTargetIndicator(char)
-		if not char or not char.Parent then clearTargetIndicator(); return end
-		if targetHighlight and targetHighlight.Parent == char then return end
-		clearTargetIndicator()
-		local hl = Instance.new("Highlight")
-		hl.Name = "HanxVeil_TargetHighlight"
-		hl.Adornee = char
-		hl.FillColor = Color3.fromRGB(190, 115, 255)
-		hl.OutlineColor = Color3.fromRGB(190, 115, 255)
-		hl.FillTransparency = 0.78
-		hl.OutlineTransparency = 0
-		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		hl.Parent = char
-		targetHighlight = hl
-	end
-
-	local function ensureFovCircle()
-		if fovGui then return end
-		pcall(function()
-			fovGui = Instance.new("ScreenGui")
-			fovGui.Name = "HanxVeilFov"
-			fovGui.ResetOnSpawn = false
-			fovGui.IgnoreGuiInset = true
-			fovGui.DisplayOrder = 20
-			fovGui.Parent = guiParent
-
-			fovCircle = Instance.new("Frame")
-			fovCircle.Name = "FOVCircle"
-			fovCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-			fovCircle.Position = UDim2.fromScale(0.5, 0.5)
-			fovCircle.BackgroundTransparency = 1
-			fovCircle.BorderSizePixel = 0
-			fovCircle.Visible = false
-			fovCircle.Parent = fovGui
-			local corner = Instance.new("UICorner")
-			corner.CornerRadius = UDim.new(1, 0)
-			corner.Parent = fovCircle
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = Color3.fromRGB(8, 6, 14)
-			stroke.Thickness = 1.15
-			stroke.Parent = fovCircle
-
-			fovInner = Instance.new("Frame")
-			fovInner.Name = "PurpleInnerRing"
-			fovInner.AnchorPoint = Vector2.new(0.5, 0.5)
-			fovInner.Position = UDim2.fromScale(0.5, 0.5)
-			fovInner.Size = UDim2.new(1, -4, 1, -4)
-			fovInner.BackgroundTransparency = 1
-			fovInner.BorderSizePixel = 0
-			fovInner.Parent = fovCircle
-			local c2 = Instance.new("UICorner")
-			c2.CornerRadius = UDim.new(1, 0)
-			c2.Parent = fovInner
-			local s2 = Instance.new("UIStroke")
-			s2.Color = Color3.fromRGB(190, 115, 255)
-			s2.Thickness = 2.5
-			s2.Parent = fovInner
-		end)
-	end
-
-	-- ============ FLOATING LOCK PANEL (VIP) ============
-	local lockPanel, rowsHolder, lockLabel
-	local lastRowSig = ""
-	local function setLockManual(name)
-		Cfg.LockManual = (name ~= nil and name ~= "")
-		Cfg.LockName = name or ""
-		FeatureState.VeilVipLockManual = Cfg.LockManual
-		FeatureState.VeilVipLockName = Cfg.LockName
-		if lockLabel then
-			lockLabel.Text = Cfg.LockManual and ("LOCK: " .. tostring(name)) or "LOCK: AUTO"
-		end
-		lastRowSig = ""
-	end
-
-	local function createLockPanel()
-		if lockPanel then return end
-		pcall(function()
-			local gui = Instance.new("ScreenGui")
-			gui.Name = "HanxVeilLockPanel"
-			gui.ResetOnSpawn = false
-			gui.IgnoreGuiInset = true
-			gui.DisplayOrder = 60
-			gui.Parent = guiParent
-			lockPanel = gui
-
-			local card = Instance.new("Frame")
-			card.Name = "Card"
-			card.Size = UDim2.fromOffset(230, 250)
-			card.Position = UDim2.new(0, 24, 0.5, -125)
-			card.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
-			card.BackgroundTransparency = 0.06
-			card.BorderSizePixel = 0
-			card.Active = true
-			card.Parent = gui
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0, 12)
-			c.Parent = card
-			local st = Instance.new("UIStroke")
-			st.Color = Color3.fromRGB(255, 196, 74)
-			st.Thickness = 1
-			st.Transparency = 0.45
-			st.Parent = card
-
-			local logo = Instance.new("ImageLabel")
-			logo.Size = UDim2.fromOffset(32, 32)
-			logo.Position = UDim2.fromOffset(10, 12)
-			logo.BackgroundTransparency = 1
-			logo.Image = "rbxassetid://122823093583910"
-			logo.Parent = card
-
-			local title = Instance.new("TextLabel")
-			title.Size = UDim2.new(1, -92, 0, 20)
-			title.Position = UDim2.fromOffset(48, 10)
-			title.BackgroundTransparency = 1
-			title.Font = Enum.Font.GothamBold
-			title.TextSize = 14
-			title.TextColor3 = Color3.fromRGB(255, 225, 160)
-			title.TextXAlignment = Enum.TextXAlignment.Left
-			title.Text = "VEIL LOCK"
-			title.Parent = card
-
-			local sub = Instance.new("TextLabel")
-			sub.Size = UDim2.new(1, -92, 0, 12)
-			sub.Position = UDim2.fromOffset(48, 28)
-			sub.BackgroundTransparency = 1
-			sub.Font = Enum.Font.GothamMedium
-			sub.TextSize = 9
-			sub.TextColor3 = Color3.fromRGB(150, 150, 160)
-			sub.TextXAlignment = Enum.TextXAlignment.Left
-			sub.Text = "HANX • SPEAR AIM"
-			sub.Parent = card
-
-			local minBtn = Instance.new("TextButton")
-			minBtn.Size = UDim2.fromOffset(26, 26)
-			minBtn.Position = UDim2.new(1, -36, 0, 15)
-			minBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 36)
-			minBtn.Text = "–"
-			minBtn.Font = Enum.Font.GothamBold
-			minBtn.TextSize = 16
-			minBtn.TextColor3 = Color3.fromRGB(255, 210, 130)
-			minBtn.AutoButtonColor = false
-			minBtn.Parent = card
-			local mc = Instance.new("UICorner")
-			mc.CornerRadius = UDim.new(0, 6)
-			mc.Parent = minBtn
-
-			lockLabel = Instance.new("TextLabel")
-			lockLabel.Size = UDim2.new(1, -20, 0, 18)
-			lockLabel.Position = UDim2.fromOffset(10, 44)
-			lockLabel.BackgroundTransparency = 1
-			lockLabel.Font = Enum.Font.GothamBold
-			lockLabel.TextSize = 11
-			lockLabel.TextColor3 = Color3.fromRGB(255, 210, 130)
-			lockLabel.TextXAlignment = Enum.TextXAlignment.Left
-			lockLabel.Text = Cfg.LockManual and ("LOCK: " .. tostring(Cfg.LockName)) or "LOCK: AUTO"
-			lockLabel.Parent = card
-
-			rowsHolder = Instance.new("Frame")
-			rowsHolder.Size = UDim2.new(1, -16, 1, -72)
-			rowsHolder.Position = UDim2.fromOffset(8, 64)
-			rowsHolder.BackgroundTransparency = 1
-			rowsHolder.Parent = card
-			local list = Instance.new("UIListLayout")
-			list.Padding = UDim.new(0, 4)
-			list.SortOrder = Enum.SortOrder.LayoutOrder
-			list.Parent = rowsHolder
-
-			-- [HANX] Minimize: kartu mengecil jadi bar judul kotak panjang (logo + VEIL LOCK),
-			-- bagian bawah (lock label + daftar target) disembunyikan. Klik lagi untuk buka.
-			local function setCollapsed(state)
-				card:SetAttribute("Collapsed", state)
-				if state then
-					card.Size = UDim2.fromOffset(230, 56)
-					lockLabel.Visible = false
-					rowsHolder.Visible = false
-				else
-					card.Size = UDim2.fromOffset(230, 250)
-					lockLabel.Visible = true
-					rowsHolder.Visible = true
-				end
-			end
-			minBtn.MouseButton1Click:Connect(function()
-				setCollapsed(card:GetAttribute("Collapsed") ~= true)
-			end)
-
-			-- Drag kartu pakai header (PC & sentuh).
-			local UIS = game:GetService("UserInputService")
-			local dragging, dragStart, startPos = false, nil, nil
-			local dragArea = Instance.new("TextButton")
-			dragArea.BackgroundTransparency = 1
-			dragArea.Size = UDim2.new(1, -40, 0, 40)
-			dragArea.Text = ""
-			dragArea.Parent = card
-			dragArea.ZIndex = 5
-			dragArea.MouseButton1Down:Connect(function()
-				dragging = true
-				dragStart = UIS:GetMouseLocation()
-				startPos = card.Position
-			end)
-			-- Klik bar judul saat minimize untuk membuka panel lagi.
-			dragArea.MouseButton1Click:Connect(function()
-				if card:GetAttribute("Collapsed") == true then setCollapsed(false) end
-			end)
-			UIS.InputEnded:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					dragging = false
-				end
-			end)
-			UIS.InputChanged:Connect(function(input)
-				if not dragging then return end
-				if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-					local delta = UIS:GetMouseLocation() - dragStart
-					card.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-				end
-			end)
-		end)
-	end
-
-	local function refreshPanel()
-		if not (vipOn() and Cfg.Panel) then
-			if lockPanel then lockPanel.Enabled = false end
-			return
-		end
-		if not lockPanel then createLockPanel() end
-		if not lockPanel then return end
-		lockPanel.Enabled = true
-		if not rowsHolder then return end
-
-		local list = {}
-		local cam = workspace.CurrentCamera
-		local camPos = cam and cam.CFrame.Position or Vector3.zero
-		local seen = {}
-		local function add(char)
-			if seen[char] or not isValidSurvivor(char) then return end
-			seen[char] = true
-			local hrp = char:FindFirstChild("HumanoidRootPart")
-			if not hrp then return end
-			table.insert(list, { char = char, dist = (hrp.Position - camPos).Magnitude })
-		end
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LP then add(plr.Character) end
-		end
-		for _, tag in ipairs({ "Survivor", "SurvivorBot" }) do
-			for _, m in ipairs(CollectionService:GetTagged(tag)) do add(m) end
-		end
-		table.sort(list, function(a, b) return a.dist < b.dist end)
-
-		local rows = { { label = "AUTO (FOV / TERDEKAT)", name = "" } }
-		for i = 1, math.min(#list, 7) do
-			local char = list[i].char
-			local plr = Players:GetPlayerFromCharacter(char)
-			local nm = plr and plr.DisplayName or char.Name
-			table.insert(rows, { label = string.format("%s  [%dm]", nm, math.floor(list[i].dist)), name = plr and plr.Name or char.Name })
-		end
-
-		local sig = ""
-		for _, it in ipairs(rows) do sig = sig .. it.name .. "|" end
-		if sig == lastRowSig then return end
-		lastRowSig = sig
-		for _, ch in ipairs(rowsHolder:GetChildren()) do
-			if ch:IsA("TextButton") then ch:Destroy() end
-		end
-		local selectedKey = Cfg.LockManual and string.lower(safeToString(Cfg.LockName, "")) or ""
-		for i, it in ipairs(rows) do
-			local btn = Instance.new("TextButton")
-			btn.Size = UDim2.new(1, 0, 0, 22)
-			btn.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
-			btn.BorderSizePixel = 0
-			btn.AutoButtonColor = false
-			btn.Font = Enum.Font.GothamMedium
-			btn.TextSize = 10
-			btn.TextXAlignment = Enum.TextXAlignment.Left
-			btn.TextColor3 = Color3.fromRGB(220, 220, 230)
-			btn.Text = "  " .. it.label
-			btn.LayoutOrder = i
-			local bc = Instance.new("UICorner")
-			bc.CornerRadius = UDim.new(0, 6)
-			bc.Parent = btn
-			local thisKey = string.lower(it.name)
-			if (selectedKey == "" and it.name == "") or (thisKey ~= "" and thisKey == selectedKey) then
-				btn.BackgroundColor3 = Color3.fromRGB(70, 52, 20)
-				btn.TextColor3 = Color3.fromRGB(255, 224, 150)
-			end
-			btn.MouseButton1Click:Connect(function()
-				if it.name == "" then setLockManual(nil) else setLockManual(it.name) end
-			end)
-			btn.Parent = rowsHolder
-		end
-	end
-
-	-- ============ LOOP ============
-	local lastT, lastSeen = nil, nil
-
-	local function onRender()
-		if not alive then return end
-		if not active() then
-			if targetHighlight then clearTargetIndicator() end
-			if fovCircle then fovCircle.Visible = false end
-			if targetChar then targetChar = nil end
-			if tracker.char then tracker.char, tracker.samples = nil, {} end
-			return
-		end
-
-		ensureFovCircle()
-		local camera = workspace.CurrentCamera
-		if fovCircle and camera then
-			local radius = curFov()
-			fovCircle.Position = UDim2.fromOffset(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
-			fovCircle.Size = UDim2.fromOffset(radius * 2, radius * 2)
-			fovCircle.Visible = (vipOn() and Cfg.FovCircle) or freeOn()
-		end
-
-		local t
-		local manual = resolveManualTarget()
-		if manual then
-			local hrp = manual:FindFirstChild("HumanoidRootPart")
-			local hum = manual:FindFirstChildOfClass("Humanoid")
-			if hrp and hum then
-				t = { char = manual, hrp = hrp, hum = hum, px = 0, dist = 0 }
-			end
-		else
-			-- [HANX FIX] Kunci lengket (Free & VIP): target yang sudah terkunci tetap
-			-- dikunci walau kamera diputar bebas. Lepas hanya jika target mati,
-			-- keluar dari jangkauan, atau hilang.
-			local locked = targetChar
-			if locked and locked.Parent and isValidSurvivor(locked) then
-				local lhrp = locked:FindFirstChild("HumanoidRootPart")
-				local lhum = locked:FindFirstChildOfClass("Humanoid")
-				local myChar = LP.Character
-				local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-				if lhrp and lhum and myHRP then
-					local ldist = (lhrp.Position - myHRP.Position).Magnitude
-					if ldist <= curRange() then
-						t = { char = locked, hrp = lhrp, hum = lhum, px = 0, dist = ldist }
-					end
-				end
-			end
-			if not t then
-				t = pick(candidates())
-				local nowC = os.clock()
-				if t then
-					lastT, lastSeen = t, nowC
-				elseif lastT and nowC - (lastSeen or 0) < 0.3 then
-					local lt = lastT
-					if lt.hrp and lt.hrp.Parent and lt.hum and lt.hum.Parent and lt.hum.Health > 0 then t = lt end
-				end
-			end
-		end
-
-		targetChar = t and t.char or nil
-		if targetChar and t then
-			trackTarget(targetChar, t.hrp)
-			if vipOn() and Cfg.Marker then
-				showTargetIndicator(targetChar)
-			else
-				clearTargetIndicator()
-			end
-		else
-			clearTargetIndicator()
-			tracker.char, tracker.samples = nil, {}
-		end
-	end
-
-	local conns = {}
-	local started = false
-	local hooked = false
-
-	local function ensureChargeLoop()
-		task.spawn(function()
-			while alive do
-				if active() then pcall(ensureChargeFn) end
-				task.wait(0.5)
-			end
-		end)
-		task.spawn(function()
-			for _ = 1, 40 do
-				if not alive or viewDelayFn then return end
-				pcall(function()
-					local RS = game:GetService("ReplicatedStorage")
-					local mods = RS:FindFirstChild("Modules")
-					local world = mods and mods:FindFirstChild("World")
-					local vis = world and world:FindFirstChild("ProjectileVisualsClient")
-					if vis and vis:IsA("ModuleScript") then
-						local m = require(vis)
-						if m and type(m.viewDelay) == "function" then viewDelayFn = m.viewDelay end
-					end
-				end)
-				task.wait(0.25)
-			end
-		end)
-	end
-
-	local function installHook()
-		if hooked then return end
-		hooked = true
-		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
-		local wrap = newcclosure or function(f) return f end
-		pcall(function()
-			local oldFn
-			oldFn = hookmetamethod(game, "__namecall", wrap(function(self, ...)
-				local okM, method = pcall(getnamecallmethod)
-				if okM and (method == "FireServer" or method == "fireServer") then
-					return namecallHandler(oldFn, self, ...)
-				end
-				if setnamecallmethod and okM then pcall(setnamecallmethod, method) end
-				return oldFn(self, ...)
-			end))
-		end)
-	end
-
-	local function start()
-		if started then return end
-		started = true
-		installHook()
-		ensureChargeLoop()
-		ensureFovCircle()
-		conns[#conns + 1] = RunService.RenderStepped:Connect(function()
-			pcall(onRender)
-		end)
-		conns[#conns + 1] = task.spawn(function()
-			while alive do
-				if vipOn() and Cfg.Panel then
-					pcall(refreshPanel)
-				elseif lockPanel and lockPanel.Enabled then
-					lockPanel.Enabled = false
-				end
-				task.wait(0.5)
-			end
-		end)
-	end
-
-	-- ============ CALLBACK MENU ============
-	local function ensureStarted()
-		if active() then start() end
-	end
-
-	Callbacks["Killer / VeilFree"] = function(v)
-		Cfg.Free = (v == true)
-		FeatureState.VeilFreeEnabled = Cfg.Free
-		if Cfg.Free then
-			if vipOn() then Cfg.Vip = false; FeatureState.VeilVipEnabled = false end
-			ensureStarted()
-		end
-	end
-	Callbacks["Killer / VeilFreeFov"] = function(v)
-		Cfg.FreeFov = safeClamp(tonumber(v) or 160, 40, 900)
-		FeatureState.VeilFreeFov = Cfg.FreeFov
-	end
-	Callbacks["Killer / VeilFreePredict"] = function(v)
-		Cfg.FreePredict = (v == true)
-		FeatureState.VeilFreePredict = Cfg.FreePredict
-	end
-	Callbacks["Killer / VeilVip"] = function(v)
-		local on = (v == true) and isVipUnlocked()
-		Cfg.Vip = on
-		FeatureState.VeilVipEnabled = on
-		if on then
-			Cfg.Free = false
-			FeatureState.VeilFreeEnabled = false
-			ensureStarted()
-			if Cfg.Panel then pcall(createLockPanel) end
-		else
-			if lockPanel then lockPanel.Enabled = false end
-			clearTargetIndicator()
-			if fovCircle then fovCircle.Visible = false end
-		end
-	end
-	Callbacks["Killer / VeilPredict"] = function(v)
-		Cfg.Predict = (v == true)
-		FeatureState.VeilVipPredict = Cfg.Predict
-	end
-	Callbacks["Killer / VeilRange"] = function(v)
-		Cfg.Range = safeClamp(tonumber(v) or 500, 30, 2000)
-		FeatureState.VeilVipRange = Cfg.Range
-	end
-	Callbacks["Killer / VeilFov"] = function(v)
-		Cfg.Fov = safeClamp(tonumber(v) or 240, 30, 900)
-		FeatureState.VeilVipFov = Cfg.Fov
-	end
-	Callbacks["Killer / VeilSpeed"] = function(v)
-		Cfg.Speed = safeClamp(tonumber(v) or 180, 60, 180)
-		FeatureState.VeilVipSpeed = Cfg.Speed
-	end
-	Callbacks["Killer / VeilDrop"] = function(v)
-		Cfg.Drop = safeClamp(tonumber(v) or 5, 0, 10)
-		FeatureState.VeilVipDrop = Cfg.Drop
-	end
-	Callbacks["Killer / VeilMarker"] = function(v)
-		Cfg.Marker = (v == true)
-		FeatureState.VeilVipMarker = Cfg.Marker
-		if not Cfg.Marker then clearTargetIndicator() end
-	end
-	Callbacks["Killer / VeilFovCircle"] = function(v)
-		Cfg.FovCircle = (v == true)
-		FeatureState.VeilVipFovCircle = Cfg.FovCircle
-	end
-	Callbacks["Killer / VeilTrail"] = function(v)
-		Cfg.Trail = (v == true)
-		FeatureState.VeilVipTrail = Cfg.Trail
-	end
-	Callbacks["Killer / VeilPanel"] = function(v)
-		Cfg.Panel = (v == true)
-		FeatureState.VeilVipPanel = Cfg.Panel
-		if Cfg.Panel and vipOn() then pcall(createLockPanel) end
-		if not Cfg.Panel and lockPanel then lockPanel.Enabled = false end
-	end
-	Callbacks["Killer / VeilLockManual"] = function(v)
-		Cfg.LockManual = (v == true)
-		FeatureState.VeilVipLockManual = Cfg.LockManual
-		if not Cfg.LockManual then
-			if lockLabel then lockLabel.Text = "LOCK: AUTO" end
-			lastRowSig = ""
-		end
-	end
-	Callbacks["Killer / VeilLockName"] = function(v)
-		Cfg.LockName = safeToString(v, "")
-		FeatureState.VeilVipLockName = Cfg.LockName
-		if lockLabel then
-			lockLabel.Text = (Cfg.LockManual and Cfg.LockName ~= "") and ("LOCK: " .. Cfg.LockName) or "LOCK: AUTO"
-		end
-		lastRowSig = ""
-	end
-
-	if active() then ensureStarted() end
-
-	Cfg.Stop = function()
-		alive = false
-		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-		clearTargetIndicator()
-		pcall(function() if fovGui then fovGui:Destroy() end end)
-		pcall(function() if lockPanel then lockPanel:Destroy() end end)
-		for k in pairs(Cfg) do Cfg[k] = nil end
 	end
 end)()
 
@@ -7289,8 +6695,12 @@ Callbacks["Misc / ServerLow"] = function(v)
 end
 
 Callbacks["Config / ResetPos"] = function()
-	GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
-	lockRootInsideScreen()
+	if type(GUIRefs.applyResponsiveLayout) == "function" then
+		GUIRefs.applyResponsiveLayout()
+	else
+		GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
+		lockRootInsideScreen()
+	end
 end
 Callbacks["Config / CopyUserId"] = function()
 	copyToClip(tostring(LocalPlayer.UserId))
@@ -7307,24 +6717,37 @@ local function buildHome()
 	local heroCard = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 98),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 	}, GUIRefs.LeftColumn)
 	corner(heroCard, 16)
 	stroke(heroCard, Theme.Stroke, 1.05, 0.4)
-	pad(heroCard, 12, 12, 10, 10)
+	pad(heroCard, 10, 10, 10, 10)
 
-	createRoundedImage(heroCard, UDim2.fromOffset(58, 58), UDim2.fromOffset(0, 8), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+	createRoundedImage(heroCard, UDim2.fromOffset(50, 50), UDim2.fromOffset(0, 4), 13, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+
+	local heroText = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(60, 0),
+		Size = UDim2.new(1, -60, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	}, heroCard)
+	listLayout(heroText, Enum.FillDirection.Vertical, 2)
 
 	GUIRefs.HeroTitleLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(68, 2),
-		Size = UDim2.new(1, -68, 0, 18),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "HANX HUB",
 		TextColor3 = WHITE,
-		TextSize = fsz(13.5),
+		TextSize = fsz(18),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, heroCard)
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 0,
+	}, heroText)
+	make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 16 }, GUIRefs.HeroTitleLabel)
 	GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
 	GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 178, 198)),
@@ -7336,73 +6759,100 @@ local function buildHome()
 	GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
 	GUIRefs.HeroTitleGradient.Parent = GUIRefs.HeroTitleLabel
 
-	make("TextLabel", {
+	local heroSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(68, 21),
-		Size = UDim2.new(1, -68, 0, 22),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS",
 		TextColor3 = WHITE,
-		TextSize = fsz(9),
+		TextSize = fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-	}, heroCard)
+		TextScaled = false,
+		LayoutOrder = 1,
+	}, heroText)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, heroSub)
 
-	make("TextLabel", {
+	local heroMeta = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(68, 46),
-		Size = UDim2.new(1, -68, 0, 26),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "Engine: Hanx Hub v7.0\nPlace ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = fsz(12),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, heroCard)
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 2,
+	}, heroText)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, heroMeta)
 
 	addLinkCard(GUIRefs.LeftColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube")
 
 	local quickCard = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 102),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 	}, GUIRefs.LeftColumn)
 	corner(quickCard, 16)
 	stroke(quickCard, Theme.Stroke, 1.05, 0.4)
-	pad(quickCard, 12, 12, 10, 10)
+	pad(quickCard, 10, 10, 10, 10)
+	listLayout(quickCard, Enum.FillDirection.Vertical, 5)
 
-	addIcon(quickCard, "sparkles", 14, WHITE, UDim2.fromOffset(0, 1))
-	make("TextLabel", {
+	local quickTitleRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -20, 0, 17),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 0,
+	}, quickCard)
+	local quickTitleIcon = addIcon(quickTitleRow, "sparkles", 14, WHITE, UDim2.fromOffset(0, 1))
+	quickTitleIcon.LayoutOrder = 0
+	local quickTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -20, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "SESSION & QUICK ACTIONS",
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, quickCard)
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
+	}, quickTitleRow)
+	local quickTitleLayout = listLayout(quickTitleRow, Enum.FillDirection.Horizontal, 6)
+	quickTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12 }, quickTitle)
 
 	local sessionInfo = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 20),
-		Size = UDim2.new(1, 0, 0, 32),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "Tier: FREE • Auto Load: OFF\nUser ID: " .. tostring(LocalPlayer.UserId),
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = fsz(12),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
 	}, quickCard)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, sessionInfo)
 
 	local copyIdBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
-		Position = UDim2.fromOffset(0, 56),
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, 34),
 		Text = "Copy User ID",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 2,
 	}, quickCard)
 	corner(copyIdBtn, 10)
 	local copyIdStroke = stroke(copyIdBtn, Theme.Stroke, 1, 0.4)
@@ -7433,37 +6883,54 @@ local function buildHome()
 	local redeemCard = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 138),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 	}, GUIRefs.RightColumn)
 	corner(redeemCard, 16)
 	local redeemStroke = stroke(redeemCard, Theme.Stroke, 1.05, 0.4)
-	pad(redeemCard, 12, 12, 10, 10)
+	pad(redeemCard, 10, 10, 10, 10)
+	listLayout(redeemCard, Enum.FillDirection.Vertical, 5)
 
-	addIcon(redeemCard, "key-round", 14, WHITE, UDim2.fromOffset(0, 1))
-	make("TextLabel", {
+	local redeemTitleRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -20, 0, 17),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 0,
+	}, redeemCard)
+	local redeemTitleIcon = addIcon(redeemTitleRow, "key-round", 14, WHITE, UDim2.fromOffset(0, 1))
+	redeemTitleIcon.LayoutOrder = 0
+	local redeemTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -20, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "REDEEM KEY",
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, redeemCard)
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
+	}, redeemTitleRow)
+	local redeemTitleLayout = listLayout(redeemTitleRow, Enum.FillDirection.Horizontal, 6)
+	redeemTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12 }, redeemTitle)
 
 	local keyInput = make("TextBox", {
 		ClearTextOnFocus = false,
 		BackgroundColor3 = Theme.Control,
 		BackgroundTransparency = 0.25,
-		Position = UDim2.fromOffset(0, 25),
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 32),
 		PlaceholderText = "HANX-XXXX-XXXX",
 		PlaceholderColor3 = Theme.Muted,
 		Text = State.Key,
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
 		TextEditable = not State.RedeemLocked,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
 	}, redeemCard)
 	corner(keyInput, 10)
 	local keyInputStroke = stroke(keyInput, Theme.Stroke, 1, 0.42)
@@ -7480,26 +6947,31 @@ local function buildHome()
 	local redeemBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = State.RedeemLocked and Theme.AccentDeep or Theme.Accent,
-		Position = UDim2.fromOffset(0, 61),
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 40),
 		Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key"),
 		TextColor3 = WHITE,
-		TextSize = fsz(11),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 2,
 	}, redeemCard)
 	corner(redeemBtn, 10)
 
 	local statusSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 96),
-		Size = UDim2.new(1, 0, 0, 17),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = State.StatusMsg,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9),
+		TextSize = fsz(12),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 3,
 	}, redeemCard)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, statusSub)
 
 	local isBusy = false
 	local function syncHomeVip(isVip, expiringSoon, remSec, pulse)
@@ -8483,6 +7955,10 @@ end
 
 local function addSpectrumBoxColorControl(parentContainer, opts)
 	if not parentContainer then return end
+	-- [GUI] kotak + judul sendiri
+	if parentContainer.Parent then
+		parentContainer = sectionCard(parentContainer.Parent, safeToString(opts and opts.Title, "Box Color"))
+	end
 	local initCol = opts.Default or Color3.fromRGB(255, 255, 255)
 	local hInit, sInit, vInit = Color3.toHSV(initCol)
 	local hue = hInit or 0
@@ -8490,8 +7966,8 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	local val = safeClamp(vInit or 1, 0.08, 1)
 
 	local expanded = false
-	local collapsedHeight = 34
-	local expandedHeight = 148
+	local collapsedHeight = 62
+	local expandedHeight = 172
 
 	local function buildColor()
 		return Color3.fromHSV(hue, sat, val)
@@ -8531,7 +8007,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 
 	local swatch = make("Frame", {
 		Size = UDim2.fromOffset(16, 16),
-		Position = UDim2.fromOffset(9, 9),
+		Position = UDim2.fromOffset(9, 10),
 		BackgroundColor3 = buildColor(),
 		BorderSizePixel = 0,
 		ZIndex = 13,
@@ -8539,40 +8015,46 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	corner(swatch, 5)
 	stroke(swatch, Color3.new(1, 1, 1), 1, 0.25)
 
-	make("TextLabel", {
-		Size = UDim2.new(1, -96, 0, 18),
-		Position = UDim2.fromOffset(31, 8),
+	local colTitle = make("TextLabel", {
+		Size = UDim2.new(1, -64, 0, 0),
+		Position = UDim2.fromOffset(31, 5),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Text = safeToString(opts.Title, "Box Color"),
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = true,
+		TextScaled = false,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(9.5),
+		TextSize = fsz(13),
 		ZIndex = 13,
 	}, headerBtn)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, colTitle)
 
 	local hexLbl = make("TextLabel", {
-		Size = UDim2.fromOffset(56, 18),
-		Position = UDim2.new(1, -78, 0, 8),
+		Size = UDim2.new(1, -64, 0, 0),
+		Position = UDim2.fromOffset(31, 38),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Text = formatHex(buildColor()),
 		TextColor3 = mutedCol,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		TextScaled = false,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(8.8),
+		TextSize = fsz(12),
 		ZIndex = 13,
 	}, headerBtn)
 
 	local arrowLbl = make("TextLabel", {
 		Size = UDim2.fromOffset(16, 18),
-		Position = UDim2.new(1, -21, 0, 8),
+		Position = UDim2.new(1, -20, 0, 22),
 		BackgroundTransparency = 1,
 		Text = "▾",
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(11),
+		TextSize = fsz(14),
 		ZIndex = 13,
 	}, headerBtn)
 
@@ -8764,6 +8246,7 @@ end
 
 local function addVisualSliderControl(parentContainer, opts)
 	if not parentContainer then return end
+
 	local minVal = tonumber(opts.Min) or 0
 	local maxVal = tonumber(opts.Max) or 100
 	if minVal > maxVal then minVal, maxVal = maxVal, minVal end
@@ -8787,61 +8270,111 @@ local function addVisualSliderControl(parentContainer, opts)
 	local ctrlBg = Theme.Control
 	local strokeCol = Theme.Stroke
 	local textCol = Theme.Text
-	local accentCol = Theme.Accent
+	local accentCol = Color3.fromRGB(206, 190, 255)
 
 	local card = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 44),
+		Size = UDim2.new(1, 0, 0, 54),
 		BackgroundColor3 = ctrlBg,
-		BackgroundTransparency = 0.56,
+		BackgroundTransparency = 0.42,
 		Visible = true,
 		ZIndex = 10,
 	}, parentContainer)
-	corner(card, 10)
-	stroke(card, strokeCol, 1, 0.42)
+	corner(card, 12)
+	stroke(card, Color3.fromRGB(120, 84, 220), 1, 0.55)
 
-	make("TextLabel", {
-		Size = UDim2.new(0.65, -8, 0, 16),
+	local slTitle = make("TextLabel", {
+		Size = UDim2.new(0.64, -10, 0, 0),
 		Position = UDim2.fromOffset(10, 5),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Text = safeToString(opts.Title, "Slider"),
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = true,
+		TextScaled = false,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(9.5),
+		TextSize = fsz(13),
 		ZIndex = 11,
 	}, card)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, slTitle)
 
 	local valLbl = make("TextLabel", {
-		Size = UDim2.new(0.35, -10, 0, 16),
-		Position = UDim2.new(0.65, 0, 0, 5),
+		Size = UDim2.new(0.36, -10, 0, 0),
+		Position = UDim2.new(0.64, 0, 0, 5),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Text = formatVal(curVal),
 		TextColor3 = accentCol,
 		TextXAlignment = Enum.TextXAlignment.Right,
+		TextWrapped = true,
+		TextScaled = false,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(9.5),
+		TextSize = fsz(13),
 		ZIndex = 11,
 	}, card)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, valLbl)
 
 	local track = make("TextButton", {
-		Size = UDim2.new(1, -20, 0, 8),
-		Position = UDim2.fromOffset(10, 27),
-		BackgroundColor3 = Color3.fromRGB(20, 18, 30),
+		Size = UDim2.new(1, -20, 0, 18),
+		Position = UDim2.fromOffset(10, 28),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Text = "",
 		AutoButtonColor = false,
 		ZIndex = 11,
 	}, card)
-	corner(track, 4)
+	local trackBg = make("Frame", {
+		Size = UDim2.new(1, 0, 0, 6),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromRGB(22, 12, 44),
+		BorderSizePixel = 0,
+		ZIndex = 11,
+	}, track)
+	corner(trackBg, 99)
 
+	local startRatio = safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1)
 	local fill = make("Frame", {
-		Size = UDim2.fromScale(safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1), 1),
-		BackgroundColor3 = accentCol,
+		Size = UDim2.new(startRatio, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(150, 110, 255),
 		BorderSizePixel = 0,
 		ZIndex = 12,
-	}, track)
-	corner(fill, 4)
+	}, trackBg)
+	corner(fill, 99)
+	local fillGrad = Instance.new("UIGradient")
+	fillGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
+	})
+	fillGrad.Parent = fill
+	local thumb = make("Frame", {
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(startRatio, 0, 0.5, 0),
+		Size = UDim2.fromOffset(14, 14),
+		ZIndex = 13,
+	}, trackBg)
+	corner(thumb, 99)
+	local thumbStroke = stroke(thumb, Color3.fromRGB(150, 110, 255), 2, 0.1)
+	local function styleSlider(r)
+		if r >= 0.995 then
+			fillGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 38, 58)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 118, 96)),
+			})
+			thumbStroke.Color = Color3.fromRGB(255, 96, 96)
+			valLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
+		else
+			fillGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
+			})
+			thumbStroke.Color = Color3.fromRGB(150, 110, 255)
+			valLbl.TextColor3 = Color3.fromRGB(206, 190, 255)
+		end
+	end
+	styleSlider(startRatio)
 
 	local dragging = false
 	local function setFromPos(px)
@@ -8849,7 +8382,9 @@ local function addVisualSliderControl(parentContainer, opts)
 		local ratio = safeClamp((px - track.AbsolutePosition.X) / w, 0, 1)
 		curVal = snapVal(minVal + ratio * (maxVal - minVal))
 		local fillRatio = safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1)
-		fill.Size = UDim2.fromScale(fillRatio, 1)
+		styleSlider(fillRatio)
+		fill.Size = UDim2.new(fillRatio, 0, 1, 0)
+		thumb.Position = UDim2.new(fillRatio, 0, 0.5, 0)
 		valLbl.Text = formatVal(curVal)
 		if type(opts.Callback) == "function" then
 			pcall(opts.Callback, curVal)
@@ -10193,22 +9728,6 @@ local function buildKiller()
 		GetState = function() return FeatureState.ButcherFreeEnabled == true end,
 	})
 
-	addFeatureRow(kLeft, {
-		Title = "Veil Aim",
-		Subtitle = "Spear auto aim • basic",
-		Icon = "target",
-		Key = "Killer / VeilFree",
-		Vip = false,
-		SyncKey = "VeilFreeEnabled",
-		GetState = function() return FeatureState.VeilFreeEnabled == true end,
-		Controls = {
-			{ Type = "slider", Label = "FOV", Key = "Killer / VeilFreeFov", Min = 40, Max = 900, Default = 160, Suffix = "px",
-			  GetState = function() return FeatureState.VeilFreeFov or 160 end },
-			{ Type = "toggle", Label = "Prediction", Key = "Killer / VeilFreePredict", Default = false,
-			  GetState = function() return FeatureState.VeilFreePredict == true end },
-		},
-	})
-
 	-- Counter Parry FREE
 	addFeatureRow(kLeft, {
 		Title = "Counter Parry",
@@ -10267,38 +9786,6 @@ local function buildKiller()
 			  GetState = function() return FeatureState.ButcherLowHp == true end },
 			{ Type = "toggle", Label = "Aim Head", Key = "Killer / ButcherAimHead", Default = false,
 			  GetState = function() return FeatureState.ButcherAimHead == true end },
-		},
-	})
-
-	addFeatureRow(kRight, {
-		Title = "Veil Aim",
-		Subtitle = "Full: pred • range • FOV • speed",
-		Icon = "crown",
-		Key = "Killer / VeilVip",
-		Vip = true,
-		SyncKey = "VeilVipEnabled",
-		GetState = function() return isVipUnlocked() and FeatureState.VeilVipEnabled == true end,
-		Controls = {
-			{ Type = "toggle", Label = "Prediction", Key = "Killer / VeilPredict", Default = true,
-			  GetState = function() return FeatureState.VeilVipPredict ~= false end },
-			{ Type = "slider", Label = "Range", Key = "Killer / VeilRange", Min = 30, Max = 2000, Default = 500, Suffix = "m",
-			  GetState = function() return FeatureState.VeilVipRange or 500 end },
-			{ Type = "slider", Label = "FOV", Key = "Killer / VeilFov", Min = 40, Max = 900, Default = 240, Suffix = "px",
-			  GetState = function() return FeatureState.VeilVipFov or 240 end },
-			{ Type = "slider", Label = "Speed", Key = "Killer / VeilSpeed", Min = 60, Max = 180, Default = 180, Suffix = "",
-			  GetState = function() return FeatureState.VeilVipSpeed or 180 end },
-			{ Type = "slider", Label = "Drop", Key = "Killer / VeilDrop", Min = 0, Max = 10, Default = 5, Suffix = "x",
-			  GetState = function() return FeatureState.VeilVipDrop or 5 end },
-			{ Type = "toggle", Label = "Target Highlight", Key = "Killer / VeilMarker", Default = true,
-			  GetState = function() return FeatureState.VeilVipMarker ~= false end },
-			{ Type = "toggle", Label = "FOV Circle", Key = "Killer / VeilFovCircle", Default = true,
-			  GetState = function() return FeatureState.VeilVipFovCircle ~= false end },
-			{ Type = "toggle", Label = "Hold Trail", Key = "Killer / VeilTrail", Default = true,
-			  GetState = function() return FeatureState.VeilVipTrail ~= false end },
-			{ Type = "toggle", Label = "Lock Panel (Floating)", Key = "Killer / VeilPanel", Default = true,
-			  GetState = function() return FeatureState.VeilVipPanel ~= false end },
-			{ Type = "toggle", Label = "Manual Lock (Pick Target)", Key = "Killer / VeilLockManual", Default = false,
-			  GetState = function() return FeatureState.VeilVipLockManual == true end },
 		},
 	})
 
@@ -10389,49 +9876,97 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 	local btn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.3,
+		BackgroundTransparency = 0.22,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 48),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "",
 		LayoutOrder = nextOrder(parentSection),
 	}, parentSection)
-	corner(btn, 14)
-	local bStroke = stroke(btn, Theme.Stroke, 1, 0.44)
+	corner(btn, 12)
+	local bStroke = stroke(btn, Theme.Stroke, 1.1, 0.42)
+	pad(btn, 8, 8, 6, 6)
+	listLayout(btn, Enum.FillDirection.Vertical, 0)
 
-	addIcon(btn, iconName, 14, WHITE, UDim2.fromOffset(12, 24), Vector2.new(0, 0.5))
-	make("TextLabel", {
+	local actionRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(34, 7),
-		Size = UDim2.new(1, -92, 0, 17),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	}, btn)
+	local actionLayout = listLayout(actionRow, Enum.FillDirection.Horizontal, 7)
+	actionLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+	local iconBadge = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(62, 40, 136),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(26, 26),
+		LayoutOrder = 0,
+	}, actionRow)
+	corner(iconBadge, 8)
+	stroke(iconBadge, Color3.fromRGB(170, 138, 255), 1.1, 0.35)
+	addIcon(iconBadge, iconName, 13, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+	local actionText = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -98, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 1,
+	}, actionRow)
+	listLayout(actionText, Enum.FillDirection.Vertical, 1)
+
+	local actionTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = titleText,
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = 13,
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, btn)
-	make("TextLabel", {
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 0,
+	}, actionText)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, actionTitle)
+
+	local actionSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(34, 26),
-		Size = UDim2.new(1, -92, 0, 15),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = subText,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = 12,
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, btn)
-	make("TextLabel", {
+		TextWrapped = true,
+		TextScaled = false,
+		LayoutOrder = 1,
+	}, actionText)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, actionSub)
+
+	local actionPill = make("Frame", {
+		BackgroundColor3 = Theme.AccentDeep,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(58, 26),
+		LayoutOrder = 2,
+	}, actionRow)
+	corner(actionPill, 99)
+	stroke(actionPill, Color3.fromRGB(170, 138, 255), 1, 0.4)
+
+	local clickLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.5, 0),
-		Size = UDim2.fromOffset(52, 16),
+		Size = UDim2.fromScale(1, 1),
 		Text = "CLICK",
 		TextColor3 = WHITE,
-		TextSize = fsz(9),
+		TextSize = 10,
 		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, btn)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextScaled = false,
+	}, actionPill)
+	make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, clickLbl)
 
 	addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
 	trackConn(btn.MouseButton1Click:Connect(function()
@@ -10441,17 +9976,29 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 end
 
 local function buildMisc()
-	local mLeft = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
-	addActionRow(mLeft, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
+	-- Kiri: server & VIP. Kanan: performa & kamera. Dibagi rata supaya rapi.
+	local mServer = sectionCard(GUIRefs.LeftColumn, "SERVER")
+	addActionRow(mServer, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
 		Callbacks["Misc / Rejoin"](true)
 	end)
-	addActionRow(mLeft, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
+	addActionRow(mServer, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
 		Callbacks["Misc / ServerHop"](true)
 	end)
-	addActionRow(mLeft, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
+	addActionRow(mServer, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
 		Callbacks["Misc / ServerLow"](true)
 	end)
-	addFeatureRow(mLeft, {
+	addFeatureRow(mServer, {
+		Title = "Anti AFK",
+		Subtitle = "Anti kick idle • FREE",
+		Icon = "clock",
+		Key = "Misc / AntiAFK",
+		Vip = false,
+		SyncKey = "AntiAFK",
+		GetState = function() return FeatureState.AntiAFK end,
+	})
+
+	local mPerf = sectionCard(GUIRefs.RightColumn, "PERFORMANCE")
+	addFeatureRow(mPerf, {
 		Title = "Anti Lag",
 		Subtitle = "Less lights, effects & trees",
 		Icon = "zap",
@@ -10460,7 +10007,7 @@ local function buildMisc()
 		SyncKey = "AntiLag",
 		GetState = function() return FeatureState.AntiLag == true end,
 	})
-	addFeatureRow(mLeft, {
+	addFeatureRow(mPerf, {
 		Title = "Boost FPS",
 		Subtitle = "Low graphics, FPS up",
 		Icon = "gauge",
@@ -10469,7 +10016,7 @@ local function buildMisc()
 		SyncKey = "BoostFPS",
 		GetState = function() return FeatureState.BoostFPS == true end,
 	})
-	addFeatureRow(mLeft, {
+	addFeatureRow(mPerf, {
 		Title = "Ping Booster",
 		Subtitle = "Stabilize ping, less lag",
 		Icon = "activity",
@@ -10478,7 +10025,7 @@ local function buildMisc()
 		SyncKey = "PingBooster",
 		GetState = function() return FeatureState.PingBooster == true end,
 	})
-	addFeatureRow(mLeft, {
+	addFeatureRow(mPerf, {
 		Title = "Fullbright",
 		Subtitle = "No fog & shadows",
 		Icon = "sun",
@@ -10487,7 +10034,9 @@ local function buildMisc()
 		SyncKey = "Fullbright",
 		GetState = function() return FeatureState.Fullbright == true end,
 	})
-	addFeatureRow(mLeft, {
+
+	local mCam = sectionCard(GUIRefs.RightColumn, "CAMERA & CONTROLS")
+	addFeatureRow(mCam, {
 		Title = "Free Cursor",
 		Subtitle = "Free mouse • K key",
 		Icon = "mouse-pointer",
@@ -10496,7 +10045,7 @@ local function buildMisc()
 		SyncKey = "CamDBDFreeCursor",
 		GetState = function() return FeatureState.CamDBDFreeCursor == true end,
 	})
-	addFeatureRow(mLeft, {
+	addFeatureRow(mCam, {
 		Title = "Camera DBD",
 		Subtitle = "Shoulder camera DBD",
 		Icon = "camera",
@@ -10512,18 +10061,9 @@ local function buildMisc()
 			{ Type = "slider", Label = "Lean", Min = 0, Max = 1, Default = FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return FeatureState.CamDBDLean end },
 		},
 	})
-	addFeatureRow(mLeft, {
-		Title = "Anti AFK",
-		Subtitle = "Anti kick idle • FREE",
-		Icon = "clock",
-		Key = "Misc / AntiAFK",
-		Vip = false,
-		SyncKey = "AntiAFK",
-		GetState = function() return FeatureState.AntiAFK end,
-	})
 
-	local mRight = sectionCard(GUIRefs.RightColumn, "SERVER SETTING VIP")
-	addFeatureRow(mRight, {
+	local mVip = sectionCard(GUIRefs.LeftColumn, "SERVER VIP")
+	addFeatureRow(mVip, {
 		Title = "Skip Animation",
 		Subtitle = "Skip map intro camera • VIP",
 		Icon = "fast-forward",
@@ -10532,7 +10072,7 @@ local function buildMisc()
 		SyncKey = "SkipLoading",
 		GetState = function() return FeatureState.SkipLoading == true end,
 	})
-	addFeatureRow(mRight, {
+	addFeatureRow(mVip, {
 		Title = "HD Mode",
 		Subtitle = "Max graphics & shadows",
 		Icon = "monitor",
@@ -10548,168 +10088,655 @@ end
 -- ============================================================================
 --=====CONFIG PRESETS & AUTO LOAD FREE======----
 local function buildConfig()
-	local cLeft = sectionCard(GUIRefs.LeftColumn, "CONFIG PRESETS (SAVE & MULTI LOAD)")
+	local tr = SharedEnv.HanxLangTranslate or function(x) return x end
+	local cLeft = sectionCard(GUIRefs.LeftColumn, "CONFIG PRESETS")
 
 	local presetCard = make("Frame", {
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.28,
+		BackgroundColor3 = Theme.Section,
+		BackgroundTransparency = 0.16,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 168),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 	}, cLeft)
 	corner(presetCard, 14)
-	stroke(presetCard, Theme.Stroke, 1, 0.42)
+	stroke(presetCard, Theme.Stroke, 1.1, 0.38)
 	pad(presetCard, 10, 10, 10, 10)
+	listLayout(presetCard, Enum.FillDirection.Vertical, 8)
 
-	make("TextLabel", {
+	local headRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(1, 0, 0, 34),
+		LayoutOrder = 0,
+	}, presetCard)
+	local headBadge = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(62, 40, 136),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.fromOffset(0, 2),
+	}, headRow)
+	corner(headBadge, 9)
+	stroke(headBadge, Color3.fromRGB(170, 138, 255), 1.1, 0.3)
+	addIcon(headBadge, "square-pen", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+	local headTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(38, 1),
+		Size = UDim2.new(1, -38, 0, 15),
 		Text = "Config Slot Name",
 		TextColor3 = WHITE,
-		TextSize = fsz(11),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+	}, headRow)
+	local headSub = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(38, 17),
+		Size = UDim2.new(1, -38, 0, 13),
+		Text = "Simpan & muat semua pengaturan fitur",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(10),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, headRow)
+
+	local slotLabel = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 12),
+		Text = "NAMA SLOT",
+		TextColor3 = Color3.fromRGB(198, 186, 236),
+		TextSize = fsz(9.5),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 1,
 	}, presetCard)
+
+	local inputWrap = make("Frame", {
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 36),
+		LayoutOrder = 2,
+	}, presetCard)
+	corner(inputWrap, 10)
+	local inputStroke = stroke(inputWrap, Theme.Stroke, 1, 0.38)
+	addIcon(inputWrap, "square-pen", 12, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(10, 12))
 
 	local slotInput = make("TextBox", {
 		ClearTextOnFocus = false,
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.22,
-		Position = UDim2.fromOffset(0, 20),
-		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(29, 0),
+		Size = UDim2.new(1, -38, 1, 0),
 		PlaceholderText = "default / survivor / killer...",
 		PlaceholderColor3 = Theme.Muted,
 		Text = FeatureState.ActiveSlotName or "default",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = false,
+	}, inputWrap)
+	trackConn(slotInput.Focused:Connect(function()
+		inputStroke.Color = WHITE
+		inputStroke.Transparency = 0.2
+	end))
+	trackConn(slotInput.FocusLost:Connect(function()
+		inputStroke.Color = Theme.Stroke
+		inputStroke.Transparency = 0.38
+	end))
+
+	local presetBtnRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 38),
+		LayoutOrder = 3,
 	}, presetCard)
-	corner(slotInput, 9)
-	stroke(slotInput, Theme.Stroke, 1, 0.4)
 
 	local saveBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
-		Position = UDim2.fromOffset(0, 56),
-		Size = UDim2.new(0.49, -2, 0, 28),
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(0.49, -3, 1, 0),
 		Text = "Save Config",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
-	}, presetCard)
-	corner(saveBtn, 9)
+		TextWrapped = true,
+		TextScaled = false,
+	}, presetBtnRow)
+	corner(saveBtn, 10)
+	stroke(saveBtn, Color3.fromRGB(198, 178, 255), 1, 0.4)
+	addHover(saveBtn, Theme.Accent, Theme.Hover, nil, nil)
 
 	local loadBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.AccentDeep,
-		Position = UDim2.new(0.51, 2, 0, 56),
-		Size = UDim2.new(0.49, -2, 0, 28),
+		Position = UDim2.new(0.51, 3, 0, 0),
+		Size = UDim2.new(0.49, -3, 1, 0),
 		Text = "Load Config",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
-	}, presetCard)
-	corner(loadBtn, 9)
+		TextWrapped = true,
+		TextScaled = false,
+	}, presetBtnRow)
+	corner(loadBtn, 10)
 	stroke(loadBtn, Theme.Stroke, 1, 0.35)
+	addHover(loadBtn, Theme.AccentDeep, Theme.Hover, nil, nil)
 
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 90),
-		Size = UDim2.new(1, 0, 0, 14),
-		Text = "Multi Load Slots (tap to load):",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, presetCard)
-
-	local slotChipsRow = make("ScrollingFrame", {
-		BackgroundTransparency = 1,
+	local statusBox = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(20, 11, 46),
+		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 106),
 		Size = UDim2.new(1, 0, 0, 26),
-		ScrollBarThickness = 2,
-		ScrollBarImageColor3 = Theme.Stroke,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		LayoutOrder = 4,
 	}, presetCard)
-	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
-
+	corner(statusBox, 8)
+	local statusStroke = stroke(statusBox, Theme.Stroke, 1, 0.6)
+	local statusIcon = addIcon(statusBox, "info", 11, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(8, 7.5))
 	local cfgStatusLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 134),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(24, 0),
+		Size = UDim2.new(1, -32, 1, 0),
 		Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default"),
 		TextColor3 = WHITE,
-		TextSize = fsz(9),
-		Font = Enum.Font.Gotham,
+		TextSize = fsz(10.5),
+		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, presetCard)
+	}, statusBox)
 
-	local function rebuildSlotChips()
-		for _, child in ipairs(slotChipsRow:GetChildren()) do
-			if child:IsA("GuiObject") then child:Destroy() end
+	local function setStatus(msg, ok)
+		cfgStatusLbl.Text = tr(safeToString(msg, ""))
+		if ok == false then
+			statusStroke.Color = Color3.fromRGB(255, 120, 120)
+			setIconGlyph(statusIcon, "alert-triangle", 11, Color3.fromRGB(255, 150, 150))
+		else
+			statusStroke.Color = Theme.Stroke
+			setIconGlyph(statusIcon, "check", 11, Color3.fromRGB(140, 240, 190))
 		end
-		for _, slotName in ipairs(ConfigManager.ListSlots()) do
-			local isSelected = (slotName == FeatureState.ActiveSlotName)
-			local chip = make("TextButton", {
-				AutoButtonColor = false,
-				BackgroundColor3 = isSelected and Theme.Accent or Theme.Section,
-				Size = UDim2.fromOffset(78, 22),
+	end
+
+	-- ===== DAFTAR SLOT TERSIMPAN: Load / Rename / Delete =====
+	local slotsSection = sectionCard(GUIRefs.LeftColumn, "SAVED SLOTS")
+	local slotRowRefreshers = {}
+	local rebuildSlotList
+	local openRenamePopup
+
+	openRenamePopup = function(slotName)
+		local oldPopup = GUIRefs.ConfigRenamePopup
+		if oldPopup and oldPopup.Parent then oldPopup:Destroy() end
+
+		local overlay = make("Frame", {
+			Name = "ConfigRenamePopup",
+			Size = UDim2.fromScale(1, 1),
+			Position = UDim2.fromScale(0, 0),
+			BackgroundColor3 = Color3.fromRGB(6, 3, 16),
+			BackgroundTransparency = 0.42,
+			BorderSizePixel = 0,
+			Active = true,
+			ZIndex = 60,
+		}, GUIRefs.Right)
+		GUIRefs.ConfigRenamePopup = overlay
+
+		local card = make("Frame", {
+			Name = "ConfigRenameCard",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(320, 168),
+			BackgroundColor3 = Color3.fromRGB(36, 21, 84),
+			BackgroundTransparency = 0.02,
+			BorderSizePixel = 0,
+			Active = true,
+			ZIndex = 61,
+		}, overlay)
+		corner(card, 16)
+		stroke(card, Color3.fromRGB(186, 158, 255), 1.2, 0.12)
+
+		local accentBar = make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(205, 180, 255),
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, -36, 0, 2),
+			Position = UDim2.fromOffset(18, 0),
+			ZIndex = 62,
+		}, card)
+		corner(accentBar, 99)
+
+		local popupTitle = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(18, 12),
+			Size = UDim2.new(1, -64, 0, 18),
+			Text = "Rename Slot",
+			TextColor3 = WHITE,
+			TextSize = fsz(15),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 62,
+		}, card)
+		make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 13 }, popupTitle)
+
+		local popupSub = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(18, 33),
+			Size = UDim2.new(1, -36, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = "Slot lama: " .. slotName,
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(10),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			ZIndex = 62,
+		}, card)
+		make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, popupSub)
+
+		local closeBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.2,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 12),
+			Size = UDim2.fromOffset(24, 24),
+			Text = "",
+			ZIndex = 63,
+		}, card)
+		corner(closeBtn, 8)
+		stroke(closeBtn, Theme.Stroke, 1, 0.35)
+		addIcon(closeBtn, "x", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+		local inputWrap = make("Frame", {
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(18, 58),
+			Size = UDim2.new(1, -36, 0, 36),
+			ZIndex = 62,
+		}, card)
+		corner(inputWrap, 10)
+		stroke(inputWrap, Theme.Stroke, 1, 0.35)
+		addIcon(inputWrap, "square-pen", 12, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(10, 12))
+
+		local box = make("TextBox", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(30, 0),
+			Size = UDim2.new(1, -40, 1, 0),
+			Text = slotName,
+			PlaceholderText = "Nama slot baru...",
+			PlaceholderColor3 = Theme.Muted,
+			TextColor3 = WHITE,
+			TextSize = fsz(13),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ClearTextOnFocus = false,
+			TextWrapped = false,
+			TextScaled = false,
+			ZIndex = 63,
+		}, inputWrap)
+
+		local function closeIt()
+			if overlay and overlay.Parent then overlay:Destroy() end
+			if GUIRefs.ConfigRenamePopup == overlay then GUIRefs.ConfigRenamePopup = nil end
+		end
+
+		local function doRename()
+			local newName = string.gsub(safeToString(box.Text, ""), "^%s*(.-)%s*$", "%1")
+			if newName == "" then newName = slotName end
+			local ok, msg = ConfigManager.RenameSlot(slotName, newName)
+			closeIt()
+			setStatus(msg, ok)
+			if ok then
+				slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotInput.Text)
+				rebuildSlotList()
+				if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+			end
+		end
+
+		local renameSaveBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Accent,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -18, 0, 116),
+			Size = UDim2.fromOffset(96, 34),
+			Text = "Rename",
+			TextColor3 = WHITE,
+			TextSize = fsz(13),
+			Font = Enum.Font.GothamBold,
+			TextWrapped = true,
+			ZIndex = 62,
+		}, card)
+		corner(renameSaveBtn, 10)
+		stroke(renameSaveBtn, Color3.fromRGB(198, 178, 255), 1, 0.4)
+
+		local renameCancelBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.05,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -122, 0, 116),
+			Size = UDim2.fromOffset(96, 34),
+			Text = "Cancel",
+			TextColor3 = WHITE,
+			TextSize = fsz(13),
+			Font = Enum.Font.GothamBold,
+			TextWrapped = true,
+			ZIndex = 62,
+		}, card)
+		corner(renameCancelBtn, 10)
+		stroke(renameCancelBtn, Theme.Stroke, 1, 0.35)
+
+		trackConn(renameSaveBtn.MouseButton1Click:Connect(doRename))
+		trackConn(renameCancelBtn.MouseButton1Click:Connect(closeIt))
+		trackConn(closeBtn.MouseButton1Click:Connect(closeIt))
+		trackConn(box.FocusLost:Connect(function(enterPressed)
+			if enterPressed then doRename() end
+		end))
+
+		if type(GUIRefs.applyTextPolicy) == "function" then pcall(GUIRefs.applyTextPolicy, card) end
+		task.defer(function()
+			if box and box.Parent then pcall(function() box:CaptureFocus() end) end
+		end)
+	end
+
+	rebuildSlotList = function()
+		table.clear(slotRowRefreshers)
+		for _, child in ipairs(slotsSection:GetChildren()) do
+			if child:IsA("GuiObject") and child.Name ~= "SectionHeader" then child:Destroy() end
+		end
+		local slots = ConfigManager.ListSavedSlots()
+		if #slots == 0 then
+			local emptyLbl = make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Text = "Belum ada slot tersimpan. Tulis nama slot lalu tekan Save Config.",
+				TextColor3 = Theme.Muted,
+				TextSize = fsz(10.5),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				LayoutOrder = nextOrder(slotsSection),
+			}, slotsSection)
+			make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 9 }, emptyLbl)
+			return
+		end
+		for _, slotName in ipairs(slots) do
+			local row = make("Frame", {
+				Name = "SlotRow_" .. slotName,
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.22,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				LayoutOrder = nextOrder(slotsSection),
+			}, slotsSection)
+			corner(row, 12)
+			local rowStroke = stroke(row, Theme.Stroke, 1.1, 0.45)
+			pad(row, 7, 7, 6, 6)
+
+			local content = make("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+			}, row)
+			local contentLayout = listLayout(content, Enum.FillDirection.Horizontal, 6)
+			contentLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+
+			local badge = make("Frame", {
+				BackgroundColor3 = Color3.fromRGB(62, 40, 136),
+				BackgroundTransparency = 0.05,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(26, 26),
+				LayoutOrder = 0,
+			}, content)
+			corner(badge, 8)
+			stroke(badge, Color3.fromRGB(170, 138, 255), 1.1, 0.35)
+			local badgeIcon = addIcon(badge, "check", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+			local textBlock = make("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -152, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				LayoutOrder = 1,
+			}, content)
+			listLayout(textBlock, Enum.FillDirection.Vertical, 1)
+
+			local nameLbl = make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				Text = slotName,
 				TextColor3 = WHITE,
-				TextSize = fsz(9.5),
+				TextSize = 12,
 				Font = Enum.Font.GothamBold,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}, slotChipsRow)
-			corner(chip, 7)
-			stroke(chip, Theme.Stroke, 1, isSelected and 0.15 or 0.45)
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				TextScaled = false,
+				LayoutOrder = 0,
+			}, textBlock)
+			make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, nameLbl)
 
-			trackConn(chip.MouseButton1Click:Connect(function()
-				slotInput.Text = slotName
-				local ok, msg = ConfigManager.LoadSlot(slotName)
-				cfgStatusLbl.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(safeToString(msg, ""))
-				if ok then rebuildSlotChips() end
+			local subLbl = make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Text = "Tersimpan",
+				TextColor3 = Theme.Muted,
+				TextSize = 10,
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				TextScaled = false,
+				LayoutOrder = 1,
+			}, textBlock)
+			make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, subLbl)
+
+			local controls = make("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(108, 26),
+				LayoutOrder = 2,
+			}, content)
+
+			local loadBtnRow = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = Theme.AccentDeep,
+				Position = UDim2.fromOffset(0, 0),
+				Size = UDim2.fromOffset(48, 26),
+				Text = "Load",
+				TextColor3 = WHITE,
+				TextSize = 10,
+				Font = Enum.Font.GothamBold,
+				TextWrapped = true,
+				TextScaled = false,
+			}, controls)
+			corner(loadBtnRow, 99)
+			stroke(loadBtnRow, Color3.fromRGB(170, 138, 255), 1, 0.4)
+
+			local renameBtn = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.1,
+				Position = UDim2.fromOffset(52, 0),
+				Size = UDim2.fromOffset(26, 26),
+				Text = "",
+			}, controls)
+			corner(renameBtn, 8)
+			stroke(renameBtn, Theme.Stroke, 1, 0.4)
+			addIcon(renameBtn, "square-pen", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+			local delBtn = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.1,
+				Position = UDim2.fromOffset(82, 0),
+				Size = UDim2.fromOffset(26, 26),
+				Text = "",
+			}, controls)
+			corner(delBtn, 8)
+			local delStroke = stroke(delBtn, Theme.Stroke, 1, 0.4)
+			local delIcon = addIcon(delBtn, "x", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+			local delArmed = false
+			local resetToken = 0
+
+			local function refreshRow()
+				local isActive = (FeatureState.ActiveSlotName == slotName)
+				local isAuto = (FeatureState.AutoLoadEnabled == true) and (FeatureState.AutoLoadSlotName == slotName)
+				local parts = {}
+				if isActive then table.insert(parts, "Aktif") end
+				if isAuto then table.insert(parts, "Auto Load") end
+				if #parts == 0 then table.insert(parts, "Tersimpan") end
+				subLbl.Text = table.concat(parts, " • ")
+				subLbl.TextColor3 = (isActive or isAuto) and Color3.fromRGB(160, 240, 200) or Theme.Muted
+				rowStroke.Color = isActive and Color3.fromRGB(214, 198, 255) or Theme.Stroke
+				rowStroke.Transparency = isActive and 0.2 or 0.45
+				setIconGlyph(badgeIcon, isAuto and "zap" or (isActive and "check" or "square-pen"), 12, WHITE)
+				badge.BackgroundColor3 = isActive and Theme.AccentDeep or Color3.fromRGB(62, 40, 136)
+			end
+			table.insert(slotRowRefreshers, refreshRow)
+			refreshRow()
+
+			trackConn(loadBtnRow.MouseButton1Click:Connect(function()
+				setStatus("Memuat slot '" .. slotName .. "'...", true)
+				task.defer(function()
+					local ok, msg = ConfigManager.LoadSlot(slotName)
+					slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotName)
+					setStatus(msg, ok)
+					if ok then
+						rebuildSlotList()
+						if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+					end
+				end)
+			end))
+
+			trackConn(renameBtn.MouseButton1Click:Connect(function()
+				openRenamePopup(slotName)
+			end))
+
+			trackConn(delBtn.MouseButton1Click:Connect(function()
+				if not delArmed then
+					delArmed = true
+					resetToken += 1
+					local token = resetToken
+					delBtn.BackgroundColor3 = Color3.fromRGB(150, 32, 46)
+					delStroke.Color = Color3.fromRGB(255, 130, 130)
+					setIconGlyph(delIcon, "alert-triangle", 11, WHITE)
+					setStatus("Tap hapus lagi untuk membuang slot '" .. slotName .. "'", true)
+					task.delay(2.5, function()
+						if resetToken == token and delBtn and delBtn.Parent then
+							delArmed = false
+							delBtn.BackgroundColor3 = Theme.Control
+							delStroke.Color = Theme.Stroke
+							setIconGlyph(delIcon, "x", 11, WHITE)
+						end
+					end)
+					return
+				end
+				local ok, msg = ConfigManager.DeleteSlot(slotName)
+				setStatus(msg, ok)
+				if ok then
+					rebuildSlotList()
+					if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+				end
 			end))
 		end
 	end
 
+	table.insert(PageSyncHooks, function()
+		for _, fn in ipairs(slotRowRefreshers) do pcall(fn) end
+	end)
+
 	trackConn(saveBtn.MouseButton1Click:Connect(function()
 		local ok, msg = ConfigManager.SaveSlot(slotInput.Text)
-		cfgStatusLbl.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(safeToString(msg, ""))
-		if ok then rebuildSlotChips() end
+		slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotInput.Text)
+		setStatus(msg, ok)
+		if ok then
+			rebuildSlotList()
+			if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+		end
 	end))
 
 	trackConn(loadBtn.MouseButton1Click:Connect(function()
-		local ok, msg = ConfigManager.LoadSlot(slotInput.Text)
-		cfgStatusLbl.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(safeToString(msg, ""))
-		if ok then rebuildSlotChips() end
+		local target = slotInput.Text
+		setStatus("Memuat slot '" .. safeToString(target, "") .. "'...", true)
+		task.defer(function()
+			local ok, msg = ConfigManager.LoadSlot(target)
+			slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotInput.Text)
+			setStatus(msg, ok)
+			if ok then
+				rebuildSlotList()
+				if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+			end
+		end)
 	end))
 
-	rebuildSlotChips()
+	rebuildSlotList()
 
-	local cRight = sectionCard(GUIRefs.RightColumn, "AUTO LOAD & WINDOW")
-
+	local cRight = sectionCard(GUIRefs.RightColumn, "AUTO LOAD")
 	addFeatureRow(cRight, {
 		Title = "Auto Load Config",
-		Subtitle = "Auto load slot",
+		Subtitle = "Otomatis muat slot saat game dibuka",
 		Icon = "zap",
 		Key = "Config / AutoLoadToggle",
 		Vip = false,
 		SyncKey = "AutoLoadEnabled",
 		GetState = function() return FeatureState.AutoLoadEnabled == true end,
+		OnToggle = function()
+			-- Tunggu callback AutoLoad selesai (callback dijalankan async).
+			task.delay(0.15, function()
+				if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+			end)
+		end,
 	})
 
-	addFeatureRow(cRight, {
+	local autoInfo = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(20, 11, 46),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 28),
+		LayoutOrder = nextOrder(cRight),
+	}, cRight)
+	corner(autoInfo, 9)
+	local autoStroke = stroke(autoInfo, Theme.Stroke, 1, 0.55)
+	local autoIcon = addIcon(autoInfo, "zap", 11, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(9, 8.5))
+	local autoLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(26, 0),
+		Size = UDim2.new(1, -34, 1, 0),
+		Text = "Auto Load: OFF",
+		TextColor3 = WHITE,
+		TextSize = fsz(10.5),
+		Font = Enum.Font.GothamSemibold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, autoInfo)
+
+	local function refreshAutoLabel()
+		local on = FeatureState.AutoLoadEnabled == true
+		local slot = safeToString(FeatureState.AutoLoadSlotName or FeatureState.ActiveSlotName, "default")
+		autoLbl.Text = "Auto Load: " .. (on and "ON" or "OFF") .. " • Slot: " .. slot
+		if on then
+			autoStroke.Color = Color3.fromRGB(120, 230, 180)
+			setIconGlyph(autoIcon, "check", 11, Color3.fromRGB(140, 240, 190))
+		else
+			autoStroke.Color = Theme.Stroke
+			setIconGlyph(autoIcon, "zap", 11, Color3.fromRGB(198, 186, 236))
+		end
+	end
+	refreshAutoLabel()
+	table.insert(PageSyncHooks, refreshAutoLabel)
+
+	local cWin = sectionCard(GUIRefs.RightColumn, "WINDOW & UTILITY")
+	addFeatureRow(cWin, {
 		Title = "Reset Position",
 		Subtitle = "GUI ke tengah layar",
 		Icon = "rotate-ccw",
 		Key = "Config / ResetPos",
 		Vip = false,
 	})
-
-	addFeatureRow(cRight, {
+	addFeatureRow(cWin, {
 		Title = "Copy User ID",
 		Subtitle = "Copy UserId • FREE",
 		Icon = "copy",
@@ -10720,7 +10747,7 @@ end
 
 Callbacks["Config / AutoLoadToggle"] = function(v)
 	local slotName = FeatureState.ActiveSlotName or FeatureState.AutoLoadSlotName or "default"
-	if v == true and not SharedEnv.HanxHubV4_ConfigSlots[slotName] then
+	if v == true and not (ConfigManager.HasSlot and ConfigManager.HasSlot(slotName)) then
 		ConfigManager.SaveSlot(slotName)
 	end
 	ConfigManager.SetAutoLoad(v == true, slotName)
@@ -10737,7 +10764,7 @@ local function buildSurvivor()
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local rawSpawn = task.spawn
 
-	-- MOONWALK (Hanx) - di tab Survivor, kaya auto parry
+	-- MOONWALK (Hanx) - di tab Survivor
 	local moveSec = sectionCard(GUIRefs.LeftColumn, "MOVEMENT")
 	addFeatureRow(moveSec, {
 		Title = "Moonwalk V2",
@@ -11731,6 +11758,32 @@ local function buildSurvivor()
 		return Vector3.new(v.X, v.Y * 0.35, v.Z)
 	end
 
+	-- [HANX FIX] ZIGZAG BRUTAL: hitung berapa kali arah gerak berbalik tajam
+	-- dalam waktu singkat. Dipakai untuk mematikan prediksi (lead) sementara.
+	local function zigzagFlips(kc, window)
+		local list = velHist[kc]
+		if not list or #list < 3 then return 0 end
+		local now = os.clock()
+		local last = list[#list]
+		if now - last.t > 0.25 then return 0 end
+		local win = window or 0.28
+		local flips, prev = 0, nil
+		for i = #list, 2, -1 do
+			local b = list[i]
+			if last.t - b.t > win then break end
+			local a = list[i - 1]
+			local dt = b.t - a.t
+			if dt > 0.004 then
+				local v = Vector3.new((b.p.X - a.p.X) / dt, 0, (b.p.Z - a.p.Z) / dt)
+				if v.Magnitude > 2.5 then
+					if prev and v.Unit:Dot(prev.Unit) < 0.7 then flips = flips + 1 end
+					prev = v
+				end
+			end
+		end
+		return flips
+	end
+
 	local lastTrackSample = 0
 	trackConn(RunService.Heartbeat:Connect(function()
 		if unloaded then return end
@@ -11778,7 +11831,7 @@ local function buildSurvivor()
 		end
 		local offset = pos - anchorPos
 		-- [HANX PATCH] ANTI MISS: batasi lead maksimal 18 stud supaya tidak menembak ke depan target
-		local maxLead = math.min(maxLeadCap or 18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
+		local maxLead = math.min(maxLeadCap or 14, math.max(2.5, (anchorPos - origin).Magnitude * 0.22))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -11840,17 +11893,32 @@ local function buildSurvivor()
 		-- [HANX FIX] Toggle Zig-Zag ON: pakai kecepatan reaktif 0.06 detik (reaksi belokan
 		-- killer lebih cepat), lead dikurangi 15%, dan lead dibatasi 12 stud.
 		local zigFree = isOn(FeatureState.TofFreeZigZag)
+		local freeLeadCap = zigFree and 6 or nil
 		if zigFree then
-			leadF = leadF * 0.85
+			leadF = leadF * 0.6
 			local zzVel = getReactiveVel(kc, 0.06)
 			if zzVel.Magnitude >= 1.5 then vel = zzVel end
+		end
+		-- [HANX FIX] ZIGZAG BRUTAL: arah bolak-balik dalam 0,28 detik.
+		-- 1x balik: lead dikecilkan. 2x atau lebih: lead hampir nol (maks 1,5 stud).
+		local fFlips = zigzagFlips(kc)
+		if fFlips >= 1 then
+			local bVel = getReactiveVel(kc, 0.05)
+			if bVel.Magnitude >= 1.5 then vel = bVel end
+			if fFlips >= 2 then
+				leadF = 0.08
+				freeLeadCap = 1.5
+			else
+				leadF = leadF * 0.4
+				freeLeadCap = math.min(freeLeadCap or 6, 4)
+			end
 		end
 		-- [HANX] Sama seperti VIP: jarak dekat bidik langsung, tanpa lead.
 		local aimPos
 		if dist and dist < 35 then
 			aimPos = anchorPos
 		else
-			aimPos = predictPoint(origin, anchorPos, vel, leadF, zigFree and 12 or nil)
+			aimPos = predictPoint(origin, anchorPos, vel, leadF, freeLeadCap)
 		end
 	
 		if false then -- [FREE FIX] offset zigzag lama dimatikan (penyebab miss)
@@ -11948,10 +12016,25 @@ local function buildSurvivor()
 		-- [HANX FIX] Toggle Zig-Zag ON: kecepatan reaktif 0.06 detik, lead dikurangi 15%,
 		-- dan lead dibatasi 12 stud supaya tidak menembak jauh di depan killer yang belok.
 		local zigVip = isOn(FeatureState.TofVipZigZag)
+		local vipLeadCap = zigVip and 6 or nil
 		if zigVip then
-			leadScale = leadScale * 0.85
+			leadScale = leadScale * 0.6
 			local zzVel = getReactiveVel(kc, 0.06)
 			if zzVel.Magnitude >= 1.5 then vel = zzVel end
+		end
+		-- [HANX FIX] ZIGZAG BRUTAL: arah bolak-balik dalam 0,28 detik.
+		-- 1x balik: lead dikecilkan. 2x atau lebih: lead hampir nol (maks 1,5 stud).
+		local vFlips = zigzagFlips(kc)
+		if vFlips >= 1 then
+			local bVel = getReactiveVel(kc, 0.05)
+			if bVel.Magnitude >= 1.5 then vel = bVel end
+			if vFlips >= 2 then
+				leadScale = leadScale * 0.08
+				vipLeadCap = 1.5
+			else
+				leadScale = leadScale * 0.4
+				vipLeadCap = math.min(vipLeadCap or 6, 4)
+			end
 		end
 
 		-- [HANX] Jarak dekat: bidik langsung ke target. Lead bikin peluru lewat di jarak dekat.
@@ -11959,7 +12042,7 @@ local function buildSurvivor()
 		if dist and dist < 35 then
 			lockedPos = anchorPos
 		else
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale, zigVip and 12 or nil)
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale, vipLeadCap)
 		end
 
 		-- Bidik pusat tubuh (bukan pure head-only), biarkan Y mengikuti target + lead (boleh beda jauh saat target loncat)
@@ -12921,10 +13004,15 @@ local function selectPage(page)
 	if not ok then
 		warn("Page build failed [" .. safeToString(page.Name, "?") .. "]:", safeToString(err, "unknown"))
 	end
+	if type(GUIRefs.reflowColumns) == "function" then GUIRefs.reflowColumns(GUIRefs.compactMode) end
+	removeEmptySections()
+	if type(GUIRefs.applyTextPolicy) == "function" then GUIRefs.applyTextPolicy(GUIRefs.Root) end
+	if type(GUIRefs.applyResponsiveLayout) == "function" then GUIRefs.applyResponsiveLayout() end
 	for _, fn in ipairs(PageSyncHooks) do
 		pcall(fn)
 	end
 	if SharedEnv.HanxLangApplyAll then pcall(SharedEnv.HanxLangApplyAll) end
+	if type(GUIRefs.applyResponsiveLayout) == "function" then GUIRefs.applyResponsiveLayout() end
 	tickVipState()
 
 	for name, entry in pairs(GUIRefs.navButtons) do
@@ -12941,8 +13029,8 @@ local function selectPage(page)
 	GUIRefs.PageSubTitle.TextColor3 = NAV_TEXT
 end
 
-local navGap = 10
-local navRowHeight = UDim2.new(1, 0, 1 / #GUIRefs.Pages, -((#GUIRefs.Pages - 1) * navGap + navGap) / #GUIRefs.Pages)
+local navGap = 8
+local navRowHeight = UDim2.new(1, 0, 0, 38)
 
 for idx, page in ipairs(GUIRefs.Pages) do
 	local navBtn = make("TextButton", {
@@ -13093,12 +13181,10 @@ local function toggleExpand()
 	local cam = workspace.CurrentCamera
 	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 	local sc = math.max(GUIRefs.UIScale.Scale or 1, 0.05)
-
 	if not GUIRefs.isExpanded then
 		GUIRefs.savedPreExpandSize = GUIRefs.Root.Size
 		GUIRefs.savedPreExpandPos = GUIRefs.Root.Position
 		GUIRefs.isExpanded = true
-
 		local targetW = math.floor(((vp.X - GUIRefs.screenMargin * 2) / sc))
 		local targetH = math.floor(((vp.Y - GUIRefs.screenMargin * 2) / sc))
 		GUIRefs.Root.Size = UDim2.fromOffset(math.max(420, targetW), math.max(300, targetH))
@@ -13108,6 +13194,8 @@ local function toggleExpand()
 		GUIRefs.isExpanded = false
 		GUIRefs.Root.Size = GUIRefs.savedPreExpandSize
 		GUIRefs.Root.Position = GUIRefs.savedPreExpandPos
+		GUIRefs.savedPreExpandSize = nil
+		GUIRefs.savedPreExpandPos = nil
 		lockRootInsideScreen()
 	end
 end
@@ -13221,7 +13309,7 @@ GUIRefs.ConfirmBox = make("Frame", {
 	Name = "CloseConfirmBox",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(310, 148),
+	Size = UDim2.fromOffset(310, 150),
 	BackgroundColor3 = Theme.Sidebar,
 	BackgroundTransparency = 0.14,
 	BorderSizePixel = 0,
@@ -13233,40 +13321,48 @@ attachStaticRoundedBg(GUIRefs.ConfirmBox, 0.58, 18)
 
 addIcon(GUIRefs.ConfirmBox, "alert-triangle", 18, WHITE, UDim2.fromOffset(16, 16))
 
-make("TextLabel", {
+local confirmTitle = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(42, 14),
-	Size = UDim2.new(1, -56, 0, 22),
+	Position = UDim2.fromOffset(42, 12),
+	Size = UDim2.new(1, -56, 0, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
 	Text = "Close HANX HUB?",
 	TextColor3 = WHITE,
-	TextSize = fsz(13.5),
+	TextSize = fsz(18),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
+	TextWrapped = true,
+	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
+make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 16 }, confirmTitle)
 
-make("TextLabel", {
+local confirmDesc = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(16, 42),
-	Size = UDim2.new(1, -32, 0, 38),
+	Size = UDim2.new(1, -32, 0, 40),
 	Text = "All active features and GUI will be unloaded.",
 	TextColor3 = Theme.Muted,
-	TextSize = fsz(10.5),
+	TextSize = fsz(12),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
+	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
+make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, confirmDesc)
 
 GUIRefs.YesCloseBtn = make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundColor3 = Theme.Accent,
-	Position = UDim2.fromOffset(16, 94),
-	Size = UDim2.new(0.5, -22, 0, 34),
+	Position = UDim2.fromOffset(16, 96),
+	Size = UDim2.new(0.5, -22, 0, 36),
 	Text = "Yes, Close",
 	TextColor3 = WHITE,
-	TextSize = fsz(11),
+	TextSize = fsz(14),
 	Font = Enum.Font.GothamBold,
+	TextWrapped = true,
+	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
 corner(GUIRefs.YesCloseBtn, 10)
@@ -13275,12 +13371,14 @@ stroke(GUIRefs.YesCloseBtn, WHITE, 1, 0.3)
 GUIRefs.NoKeepBtn = make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundColor3 = Theme.Control,
-	Position = UDim2.new(0.5, 6, 0, 94),
-	Size = UDim2.new(0.5, -22, 0, 34),
+	Position = UDim2.new(0.5, 6, 0, 96),
+	Size = UDim2.new(0.5, -22, 0, 36),
 	Text = "No, Keep",
 	TextColor3 = WHITE,
-	TextSize = fsz(11),
+	TextSize = fsz(14),
 	Font = Enum.Font.GothamBold,
+	TextWrapped = true,
+	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
 corner(GUIRefs.NoKeepBtn, 10)
@@ -13329,7 +13427,11 @@ end)
 -- ============================================================================
 -- -- INISIALISASI & LOOP REALTIME --
 -- ============================================================================
-lockRootInsideScreen()
+if type(GUIRefs.applyResponsiveLayout) == "function" then
+	GUIRefs.applyResponsiveLayout()
+else
+	lockRootInsideScreen()
+end
 lockFloatInsideScreen()
 selectPage(GUIRefs.Pages[1])
 -- GUI baru ditampilkan setelah halaman pertama siap, baru splash loading ditutup.
@@ -13339,11 +13441,12 @@ if HanxSplashGui then pcall(function() HanxSplashGui:Destroy() end); HanxSplashG
 local autoLoadSlot
 GUIRefs.autoLoadOn, autoLoadSlot = ConfigManager.ReadAutoLoadState()
 if GUIRefs.autoLoadOn then
-	-- Ditunda 2 detik supaya semua fitur tersimpan tidak dinyalakan bersamaan dengan load game.
-	task.delay(2, function()
+	-- Ditunda 1.5 detik supaya fitur tersimpan tidak menyala bersamaan dengan load game.
+	task.delay(1.5, function()
 		if unloaded then return end
-		local ok, msg = ConfigManager.LoadSlot(autoLoadSlot)
-		if ok then
+		local callOk, ok, msg = pcall(ConfigManager.LoadSlot, autoLoadSlot)
+		if callOk and ok then
+			if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
 			State.StatusMsg = safeToString(msg, State.StatusMsg)
 			task.defer(function()
 				local t = SharedEnv.HanxLangTranslate
@@ -13402,7 +13505,6 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	if not (GUIRefs.Root and GUIRefs.Root.Visible) then statsEvery = 1.5 end
 	if now - GUIRefs.lastStatsUpdate >= statsEvery then
 		GUIRefs.lastStatsUpdate = now
-		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
 
 		local pingMs = 0
 		pcall(function()
@@ -13411,7 +13513,13 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 				pingMs = math.max(0, math.floor(netItem:GetValue() + 0.5))
 			end
 		end)
-		GUIRefs.PingLabel.Text = "PING: " .. tostring(pingMs) .. "ms"
+		GUIRefs.currentPingMs = pingMs
+		if GUIRefs.syncFooterLabels then
+			GUIRefs.syncFooterLabels()
+		else
+			GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
+			GUIRefs.PingLabel.Text = "PING: " .. tostring(pingMs) .. "ms"
+		end
 
 		tickVipState()
 	end
