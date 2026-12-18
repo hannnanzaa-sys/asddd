@@ -1,4 +1,4 @@
--- HANX HUB v4.5 - SKILLCHECK RESTORED + VEIL AUTO TORSO AIM + TAP/HOLD SPEED FIX
+-- HANX HUB v4.6 - SKILLCHECK RESTORED + VEIL AUTO TORSO AIM + HOLD REMOTE FIX
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -5375,33 +5375,16 @@ end)()
 		else
 			origin = camera.CFrame.Position + camera.CFrame.LookVector * SPAWN_OFFSET
 		end
-		-- [TAP vs HOLD] Ambil speed/charge asli dari argumen game sebelum ditimpa.
-		-- Kalau game kirim power/charge sendiri, itu yang dipakai solver supaya tidak overshoot.
-		local gameSpeed, usesOwnSpeed = nil, false
-		if payload then
-			for _, k in ipairs({ "Speed", "Power", "Force", "VelocityMagnitude", "Charge", "ChargeTime", "ThrowPower", "LaunchSpeed" }) do
-				local val = payload[k]
-				if typeof(val) == "number" and val >= 25 and val <= 1500 then
-					gameSpeed, usesOwnSpeed = val, true
-					break
-				end
-			end
-			if not gameSpeed and typeof(payload.Velocity) == "Vector3" and payload.Velocity.Magnitude >= 25 then
-				gameSpeed, usesOwnSpeed = payload.Velocity.Magnitude, true
-			end
-		end
-		if not gameSpeed then
-			for i = 1, 4 do
-				local val = args[i]
-				if type(val) == "number" and val >= 40 and val <= 1500 then
-					gameSpeed, usesOwnSpeed = val, true
-					break
-				end
-			end
+		-- [TAP vs HOLD] Server pakai speed sendiri kecuali payload memang punya field Velocity.
+		-- Bump speed cuma boleh kalau field itu ada; kalau tidak, cukup arahkan sudut.
+		local hasVelField = false
+		if payload and payload.Velocity ~= nil then hasVelField = true end
+		if typeof(args[1]) == "Vector3" and type(args[2]) == "number" and typeof(args[3]) == "Vector3" then
+			hasVelField = true
 		end
 		local dir, speed
 		if isVip then
-			dir, speed = solveThrow(targetChar, origin, gameSpeed, usesOwnSpeed)
+			dir, speed = solveThrow(targetChar, origin, nil, hasVelField)
 		else
 			local v = (hrp.Position + Vector3.new(0, 0.2, 0)) - origin
 			if v.Magnitude > 0.001 then
@@ -5410,18 +5393,13 @@ end)()
 			end
 		end
 		if not dir then return false end
-		lastThrow = { origin = origin, v = dir * speed, gameSpeed = gameSpeed, allowBump = usesOwnSpeed }
+		lastThrow = { origin = origin, v = dir * speed }
 		if payload then
 			payload.Origin = origin
 			payload.Direction = dir
-			-- [JARAK JAUH] speed hasil solver (termasuk bump untuk jarak jauh) wajib ikut dikirim.
-			-- Kalau server cuma baca field tertentu, isi semua nama yang umum dipakai.
-			local vel = dir * speed
-			payload.Velocity = vel
-			if payload.Speed ~= nil then payload.Speed = speed end
-			if payload.Power ~= nil then payload.Power = speed end
-			if payload.Force ~= nil then payload.Force = speed end
-			if payload.VelocityMagnitude ~= nil then payload.VelocityMagnitude = speed end
+			-- Kalau game memang kirim Velocity, arahkan velocity ke target.
+			-- Kalau tidak, biarkan server pakai speed & charge aslinya (tap/hold).
+			if payload.Velocity ~= nil then payload.Velocity = dir * speed end
 			return true
 		end
 		if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
@@ -5571,7 +5549,20 @@ end)()
 				local vipOn = Cfg.Enabled and isVipUnlocked()
 				if alive and not unloaded and (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, nm = pcall(function() return self.Name end)
-					if okC and type(nm) == "string" and string.lower(nm) == "spearthrow" then
+					local isSpearRemote = false
+					if okC and type(nm) == "string" then
+						local ln = string.lower(nm)
+						if ln == "spearthrow" then
+							isSpearRemote = true
+						elseif (string.find(ln, "spear", 1, true) or string.find(ln, "veil", 1, true) or string.find(ln, "tombak", 1, true)) then
+							if string.find(ln, "throw", 1, true) or string.find(ln, "launch", 1, true)
+								or string.find(ln, "release", 1, true) or string.find(ln, "shoot", 1, true)
+								or string.find(ln, "fire", 1, true) or string.find(ln, "charge", 1, true) then
+								isSpearRemote = true
+							end
+						end
+					end
+					if isSpearRemote then
 						local notCaller = true
 						pcall(function() notCaller = not (checkcaller and checkcaller()) end)
 						if notCaller then
@@ -6114,7 +6105,7 @@ local function buildHome()
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(68, 46),
 		Size = UDim2.new(1, -68, 0, 26),
-		Text = "Engine: Hanx Hub v4.5\nPlace ID: " .. tostring(game.PlaceId),
+		Text = "Engine: Hanx Hub v4.6\nPlace ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
