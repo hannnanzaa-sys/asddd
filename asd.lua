@@ -2501,6 +2501,8 @@ local function refreshToggleVisuals()
 end
 local animTick = 0
 local lastVipHookState = nil
+local lastVipHooksKey = nil
+local lastVipExpRatio = nil
 
 --=====BASE ESP & KILLER PARRY/TRACKER VIP======----
 local EspHighlights = {}
@@ -2682,7 +2684,11 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	GUIRefs.VipBadgeStroke.Transparency = expiringSoon and 0.18 or 0.32
 	GUIRefs.VipBadge.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Control
 	GUIRefs.VipExpBar.BackgroundColor3 = Theme.Accent
-	tween(GUIRefs.VipExpBar, { Size = isVip and UDim2.new(ratio, 0, 1, 0) or UDim2.new(0, 0, 1, 0) }, 0.16)
+	local expQ = isVip and (math.floor(ratio * 100 + 0.5) / 100) or 0
+	if lastVipExpRatio ~= expQ then
+		lastVipExpRatio = expQ
+		tween(GUIRefs.VipExpBar, { Size = UDim2.new(expQ, 0, 1, 0) }, 0.16)
+	end
 
 	GUIRefs.SidebarOutline.Color = Theme.Stroke
 	GUIRefs.SidebarOutline.Transparency = 0.32
@@ -2709,8 +2715,17 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	GUIRefs.ProfileMeta.Text = "Time: " .. elapsedStr .. " | VIP: " .. vipStr
 	GUIRefs.ProfileMeta.TextColor3 = WHITE
 
-	for _, fn in ipairs(DynamicVipHooks) do
-		pcall(fn, isVip, expiringSoon, remainingSec, pulse)
+	-- [HEMAT] refresh visual semua row cuma saat status VIP / expiring berubah,
+	-- atau saat hub kebuka dan timer expiring masih jalan. Dulu dipanggil tiap 0.45s
+	-- untuk semua row (ratusan tween per detik) walau hub ketutup.
+	local hubOpen = GUIRefs.Root ~= nil and GUIRefs.Root.Visible == true
+	local hooksKey = tostring(isVip) .. "|" .. tostring(expiringSoon)
+	local runHooks = (lastVipHooksKey ~= hooksKey) or (expiringSoon and hubOpen)
+	lastVipHooksKey = hooksKey
+	if runHooks then
+		for _, fn in ipairs(DynamicVipHooks) do
+			pcall(fn, isVip, expiringSoon, remainingSec, pulse)
+		end
 	end
 end
 
@@ -3360,6 +3375,8 @@ local function clearColumns()
 	table.clear(DynamicVipHooks)
 	table.clear(PageSyncHooks)
 	lastVipHookState = nil
+	lastVipHooksKey = nil
+	lastVipExpRatio = nil
 	for _, child in ipairs(GUIRefs.LeftColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
@@ -4801,13 +4818,13 @@ end)()
 		calib = { speed = 1, gravity = 1 }
 		SharedEnv.HanxVeilCalib = calib
 	end
-	calib.speed = math.clamp(tonumber(calib.speed) or 1, 0.4, 2.5)
-	calib.gravity = math.clamp(tonumber(calib.gravity) or 1, 0.25, 4)
+	calib.speed = math.clamp(tonumber(calib.speed) or 1, 0.2, 4)
+	calib.gravity = math.clamp(tonumber(calib.gravity) or 1, 0.1, 6)
 
 	local function getGravity()
 		local g = math.max(0, tonumber(workspace.Gravity) or 196.2)
 		local drop = math.clamp(tonumber(Cfg.Drop) or 0.5, 0, 1)
-		local gScale = math.clamp(tonumber(calib.gravity) or 1, 0.25, 4)
+		local gScale = math.clamp(tonumber(calib.gravity) or 1, 0.1, 6)
 		return Vector3.new(0, -g * drop * gScale, 0)
 	end
 
@@ -5035,7 +5052,7 @@ end)()
 		local hrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
 		if not hrp then return nil end
 		local aimPart = getAimPart(targetChar) or hrp
-		local launchSpeed = math.clamp(tonumber(Cfg.Speed) or 180, 60, 300) * math.clamp(tonumber(calib.speed) or 1, 0.4, 2.5)
+		local launchSpeed = math.clamp(tonumber(Cfg.Speed) or 180, 60, 300) * math.clamp(tonumber(calib.speed) or 1, 0.2, 4)
 		local gVec = getGravity()
 		local gMag = math.abs(gVec.Y)
 		local latency = getPingHalf() + MIN_LATENCY
@@ -5061,7 +5078,7 @@ end)()
 		local aimBase = aimPart.Position + Vector3.new(0, AIM_Y_OFFSET * 0.5, 0)
 
 		local function aimAt(tFlight)
-			local dt = math.min(tFlight + latency, 2.5)
+			local dt = math.min(tFlight + latency, 6)
 			local shift = 0.5 * predAcc * dt * dt
 			local cap = (dt > 0.8) and 5 or 9
 			if shift.Magnitude > cap then shift = shift.Unit * cap end
@@ -5146,8 +5163,8 @@ end)()
 			local vhReal = Vector3.new(p2.X - p1.X, 0, p2.Z - p1.Z) / (t2 - t1)
 			if vhReq.Magnitude > 5 and vhReal.Magnitude > 5 then
 				if vhReq.Unit:Dot(vhReal.Unit) > 0.5 then
-					local sScale = math.clamp(vhReal.Magnitude / vhReq.Magnitude, 0.4, 2.5)
-					calib.speed = math.clamp((tonumber(calib.speed) or 1) * 0.5 + sScale * 0.5, 0.4, 2.5)
+					local sScale = math.clamp(vhReal.Magnitude / vhReq.Magnitude, 0.2, 4)
+					calib.speed = math.clamp((tonumber(calib.speed) or 1) * 0.5 + sScale * 0.5, 0.2, 4)
 				end
 			end
 			-- gravity vertikal
@@ -5157,8 +5174,8 @@ end)()
 			local worldG = math.max(1, tonumber(workspace.Gravity) or 196.2)
 			local assumed = worldG * math.clamp(tonumber(Cfg.Drop) or 0.5, 0.05, 1)
 			if gReal > 5 and gReal < 800 then
-				local gScale = math.clamp(gReal / assumed, 0.25, 4)
-				calib.gravity = math.clamp((tonumber(calib.gravity) or 1) * 0.5 + gScale * 0.5, 0.25, 4)
+				local gScale = math.clamp(gReal / assumed, 0.1, 6)
+				calib.gravity = math.clamp((tonumber(calib.gravity) or 1) * 0.5 + gScale * 0.5, 0.1, 6)
 			end
 			calibBusy = false
 		end)
@@ -5198,7 +5215,14 @@ end)()
 		if payload then
 			payload.Origin = origin
 			payload.Direction = dir
-			if payload.Velocity ~= nil then payload.Velocity = dir * speed end
+			-- [JARAK JAUH] speed hasil solver (termasuk bump untuk jarak jauh) wajib ikut dikirim.
+			-- Kalau server cuma baca field tertentu, isi semua nama yang umum dipakai.
+			local vel = dir * speed
+			payload.Velocity = vel
+			if payload.Speed ~= nil then payload.Speed = speed end
+			if payload.Power ~= nil then payload.Power = speed end
+			if payload.Force ~= nil then payload.Force = speed end
+			if payload.VelocityMagnitude ~= nil then payload.VelocityMagnitude = speed end
 			return true
 		end
 		if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
@@ -13655,20 +13679,22 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	end
 
 	local now = os.clock()
-	if GUIRefs.ProfileGlowGrads and (not GUIRefs.ScreenGui or GUIRefs.ScreenGui.Enabled) then
+	if GUIRefs.ProfileGlowGrads and GUIRefs.Root and GUIRefs.Root.Visible then
 		-- warna cincin ganti real time, cahayanya muter mengelilingi kartu profil
 		local hue = (now * 0.16) % 1
 		local ringCol = Color3.fromHSV(hue, 0.55, 1)
 		if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
 		if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
 	end
-	if GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled then
+	if GUIRefs.Root == nil or GUIRefs.Root.Visible then
 		-- kilau teks HANX HUB jalan maju mundur
 		local shine = math.sin(now * 1.9) * 0.55
 		if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
 		if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
 	end
-	if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 0.9 or 0.45) then
+	local statsEvery = FeatureState.SlowMode and 0.9 or 0.45
+	if not (GUIRefs.Root and GUIRefs.Root.Visible) then statsEvery = 1.5 end
+	if now - GUIRefs.lastStatsUpdate >= statsEvery then
 		GUIRefs.lastStatsUpdate = now
 		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
 
