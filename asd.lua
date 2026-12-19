@@ -10594,7 +10594,13 @@ HanxAutoParryV2 = (function()
 			if not isGenuineAttackState(self, killerChar, track) then
 				return false
 			end
-			if self.AntiFakeHit and (approachSpeed < 0.25 or facingDot < -0.1) then
+			if self.StrictBody then
+				-- VIP: anti fake hit tetap jalan (killer harus mengarah ke kita, bukan ayunan ke arah lain),
+				-- tapi tidak perlu nunggu killer mendekat dulu supaya timing tetap cepat.
+				if facingDot < 0.05 or approachSpeed < -0.5 then
+					return false
+				end
+			elseif self.AntiFakeHit and (approachSpeed < 0.25 or facingDot < -0.1) then
 				return false
 			end
 		end
@@ -10605,8 +10611,13 @@ HanxAutoParryV2 = (function()
 		end
 
 		if self.AntiFakeHit then
-			-- Killer harus benar-benar mengarah/mendekat ke kita (bukan fake swing / lunge ke arah lain).
-			if approachSpeed < -1.0 or facingDot < -0.20 then
+			if self.StrictBody then
+				-- VIP: tolak fake hit / lunge yang tidak mengarah ke kita atau menjauh.
+				if facingDot < 0.05 or approachSpeed < -0.5 then
+					return false
+				end
+			elseif approachSpeed < -1.0 or facingDot < -0.20 then
+				-- Free: killer harus benar-benar mengarah/mendekat ke kita.
 				return false
 			end
 			if flatVel.Magnitude < 0.15 and not hasAttackTrack then
@@ -10918,22 +10929,45 @@ HanxAutoParryV2 = (function()
 		if not self.Enabled or not hasParryTool() then return false end
 		local rawSec = math.clamp(tonumber(self.DelayMs) or 0, 0, 350) / 1000
 		local pingComp = self.PingComp and (self:GetPingSec() * 0.85) or 0
-		local delaySec = math.max(0, rawSec - pingComp)
+
+		-- Timing pas frame kena: jangan parry di awal animasi. Tunggu sampai animasi mendekati
+		-- momen pukulan (TimePosition), baru tambah Delay + kompensasi ping milik user.
+		local tp = 0
+		if track then pcall(function() tp = track.TimePosition or 0 end) end
+		-- VIP: begitu animasi serangan killer terdeteksi, langsung dagger/parry (tanpa tunggu frame pukulan).
+		-- Free: tetap tunggu mendekati frame pukulan.
+		local strikeSec = self.StrictBody and 0 or 0.22
+		local untilStrike = math.max(0, strikeSec - tp)
+		local delaySec = math.max(0, untilStrike + rawSec - pingComp)
 		if delaySec <= 0.012 then return self:ExecuteNow(killerChar, track) end
+
+		local waitStart = tick()
 		task.spawn(function()
 			task.wait(delaySec)
-			-- Anti-miss: coba ulang beberapa kali selama animasi serangan masih jalan.
-			for _ = 1, 6 do
+			-- Anti-miss: coba ulang selama animasi masih jalan; saat dikejar killer, ulangi
+			-- sampai mendekati akhir waktu serangan supaya tidak lewat begitu saja.
+			for _ = 1, 8 do
 				if not self.Enabled or not hasParryTool() then return end
 				if track and not track.IsPlaying then return end
 				if not killerChar or not killerChar.Parent then return end
+				if track then
+					local tpNow = 0
+					pcall(function() tpNow = track.TimePosition or 0 end)
+					if tpNow > 0.95 then return end
+				end
 				local myChar = LocalPlayer and LocalPlayer.Character
 				local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
 				local kHRP = killerChar:FindFirstChild("HumanoidRootPart")
 				if not hasAliveHealth(myChar) or not myHRP or not kHRP then return end
-				if not self:IsThreatInRange(kHRP, myHRP, kHRP.AssemblyLinearVelocity, killerChar, track) then return end
+				if not self:IsThreatInRange(kHRP, myHRP, kHRP.AssemblyLinearVelocity, killerChar, track) then
+					if track and track.IsPlaying and (tick() - waitStart) < 0.9 then
+						task.wait(0.025)
+						continue
+					end
+					return
+				end
 				if self:ExecuteNow(killerChar, track) then return end
-				task.wait(0.035)
+				task.wait(0.03)
 			end
 		end)
 		return true
@@ -11438,7 +11472,7 @@ HanxAutoParryV2 = (function()
 					end
 				end
 				if not lobbyNow then
-					if (now - (self.State.LastKillerScan or 0)) >= 0.25 then
+					if (now - (self.State.LastKillerScan or 0)) >= 0.07 then
 						self.State.LastKillerScan = now
 						cachedKillers = self:ScanKillers()
 						if #cachedKillers > 0 then
