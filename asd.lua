@@ -1,4 +1,4 @@
--- HANX HUB v7.0
+-- HANX HUB v4 - FLOATING ICON DRAGGABLE + SAVE VIP + TOF VIP FULL SLIDERS & INSTANT RELOAD INSIDE OMNI-AIM
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -185,7 +185,7 @@ pcall(function()
 		local dots = 0
 		while sg.Parent do
 			dots = (dots % 3) + 1
-			sub.Text = "Loading / Memuat" .. string.rep(".", dots)
+			sub.Text = "Loading" .. string.rep(".", dots)
 			TweenService:Create(fill, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
 			task.wait(1.2)
 			if not sg.Parent then break end
@@ -231,7 +231,7 @@ local function trackConn(conn)
 end
 
 local WHITE = Color3.fromRGB(255, 255, 255)
-local MUTED_PURPLE = Color3.fromRGB(198, 186, 236)
+local MUTED_PURPLE = Color3.fromRGB(168, 152, 208)
 
 local Theme = {
 	Background    = Color3.fromRGB(6, 3, 14),
@@ -240,17 +240,17 @@ local Theme = {
 	Section       = Color3.fromRGB(20, 10, 42),
 	Control       = Color3.fromRGB(29, 15, 60),
 	Hover         = Color3.fromRGB(41, 22, 82),
-	Stroke        = Color3.fromRGB(140, 92, 255),
+	Stroke        = Color3.fromRGB(104, 48, 204),
 	StrokeSoft    = Color3.fromRGB(64, 28, 130),
 	Text          = WHITE,
 	Muted         = MUTED_PURPLE,
-	Accent        = Color3.fromRGB(118, 62, 235),
-	AccentDeep    = Color3.fromRGB(78, 34, 172),
+	Accent        = Color3.fromRGB(92, 36, 194),
+	AccentDeep    = Color3.fromRGB(56, 20, 124),
 	AccentBright  = WHITE,
 	Gold          = WHITE,
-	GoldSoft      = Color3.fromRGB(96, 64, 16),
+	GoldSoft      = Color3.fromRGB(44, 22, 88),
 	FreeTag       = WHITE,
-	FreePillBg    = Color3.fromRGB(14, 100, 88),
+	FreePillBg    = Color3.fromRGB(26, 44, 56),
 	ExpireAlert   = WHITE,
 	ExpireAmber   = WHITE,
 	Danger        = WHITE,
@@ -272,12 +272,14 @@ local State = {
 local FeatureState = {
 	PlayerESP          = false,
 	KillerOutline      = false,
+	AutoParry          = false,
 	Tracker            = false,
 	AntiAFK            = false,
 	AntiLag            = false,
 	BoostFPS           = false,
 	PingBooster        = false,
 	Fullbright         = false,
+	ParryLowFps        = false,
 	CamDBD             = false,
 	CamDBDSide         = 1,
 	CamDBDSideOffset   = 2.6,
@@ -302,10 +304,19 @@ local FeatureState = {
 	ButcherAimHeight   = 0.5,
 	ButcherLowHp       = false,
 	ButcherAimHead     = false,
+	VeilFreeEnabled    = false,
+	VeilVipEnabled     = false,
+	VeilVipPredict     = true,
+	VeilVipZig         = true,
+	VeilVipRange       = 500,
+	VeilVipFov         = 230,
+	VeilVipSpeed       = 280,
+	VeilVipDrop        = 0.5,
+	VeilVipMarker      = true,
+	VeilVipLine        = true,
 	GenSkill           = false,
 	GenSkillMode       = "Normal",
 	GenSkillSpeed      = 1,
-	FarmEnabled        = false,
 	TofFreeFov         = 90,
 	TofFreeZigZag      = false,
 	TofFreeShowCircle  = false,
@@ -328,6 +339,27 @@ local FeatureState = {
 	TofVipPingComp      = 60,
 	TofVipDropComp      = 100,
 	SkipLoading        = false,
+	ParryFreeEnable    = false,
+	ParryFreeRange     = 14,
+	ParryFreeFace      = 8,
+	ParryFreeFaceOn    = false,
+	ParryFreeAggr      = 0,
+	ParryFreeRing      = false,
+	ParryVipEnable     = false,
+	ParryVipRange      = 16,
+	ParryVipDelayMs    = 0,
+	ParryVipExtend     = 6,
+	ParryVipFace       = 9,
+	ParryVipPingComp   = 75,
+	ParryVipOffset     = 0,
+	ParryVipRing       = false,
+	ParryVipWarn       = true,
+	ParryVipAntiFake   = true,
+	ParryVipAntiMiss   = true,
+	ParryVipPing       = true,
+	ParryVipHighPing   = false,
+	ParryVipNewAnim    = false,
+	ParryVipAggr       = false,
 	ActiveSlotName     = "default",
 	AutoLoadEnabled    = false,
 	AutoLoadSlotName   = "default",
@@ -771,22 +803,11 @@ do
 		return ok
 	end
 
-	local function encColor(c)
-		if typeof(c) ~= "Color3" then return nil end
-		return { math.floor(c.R * 1000 + 0.5), math.floor(c.G * 1000 + 0.5), math.floor(c.B * 1000 + 0.5) }
-	end
-	local function decColor(t, fallback)
-		if type(t) ~= "table" then return fallback end
-		local r, g, b = tonumber(t[1]), tonumber(t[2]), tonumber(t[3])
-		if not (r and g and b) then return fallback end
-		return Color3.new(safeClamp(r, 0, 1000) / 1000, safeClamp(g, 0, 1000) / 1000, safeClamp(b, 0, 1000) / 1000)
-	end
-
 	local function collectSnapshot()
-		local HV = SharedEnv.HanxFullVisuals
 		return {
 			PlayerESP          = FeatureState.PlayerESP == true,
 			KillerOutline      = FeatureState.KillerOutline == true,
+			AutoParry          = FeatureState.AutoParry == true,
 			Tracker            = FeatureState.Tracker == true,
 			AntiAFK            = FeatureState.AntiAFK == true,
 			AntiLag            = FeatureState.AntiLag == true,
@@ -816,6 +837,7 @@ do
 			TofVipBulletSpeed = safeClamp(FeatureState.TofVipBulletSpeed, 200, 3000),
 			TofVipPingComp = safeClamp(FeatureState.TofVipPingComp, 0, 200),
 			TofVipDropComp = safeClamp(FeatureState.TofVipDropComp, 0, 200),
+			ParryVipOffset = safeClamp(tonumber(FeatureState.ParryVipOffset) or 0, -80, 80),
 			VaultEnabled = FeatureState.VaultEnabled == true,
 			VaultMode = (FeatureState.VaultMode == "Always") and "Always" or "Fast",
 			VaultUnlimited = FeatureState.VaultUnlimited == true,
@@ -828,6 +850,16 @@ do
 			ButcherAimHeight = safeClamp(tonumber(FeatureState.ButcherAimHeight) or 0.5, -2, 3),
 			ButcherLowHp = FeatureState.ButcherLowHp == true,
 			ButcherAimHead = FeatureState.ButcherAimHead == true,
+			VeilFreeEnabled = FeatureState.VeilFreeEnabled == true,
+			VeilVipEnabled = FeatureState.VeilVipEnabled == true,
+			VeilVipPredict = FeatureState.VeilVipPredict ~= false,
+			VeilVipZig = FeatureState.VeilVipZig ~= false,
+			VeilVipRange = safeClamp(tonumber(FeatureState.VeilVipRange) or 500, 30, 800),
+			VeilVipFov = safeClamp(tonumber(FeatureState.VeilVipFov) or 230, 100, 420),
+			VeilVipSpeed = safeClamp(tonumber(FeatureState.VeilVipSpeed) or 280, 60, 400),
+			VeilVipDrop = safeClamp(tonumber(FeatureState.VeilVipDrop) or 0.5, 0, 1),
+			VeilVipMarker = FeatureState.VeilVipMarker ~= false,
+			VeilVipLine = FeatureState.VeilVipLine ~= false,
 			CamDBD = FeatureState.CamDBD == true,
 			CamDBDSide = FeatureState.CamDBDSide or 1,
 			CamDBDSideOffset = FeatureState.CamDBDSideOffset or 2.6,
@@ -842,7 +874,26 @@ do
 			GenSkill = FeatureState.GenSkill == true,
 			GenSkillMode = FeatureState.GenSkillMode or "Normal",
 			GenSkillSpeed = safeClamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3),
-			FarmEnabled = FeatureState.FarmEnabled == true,
+			ParryFreeEnable = FeatureState.ParryFreeEnable == true,
+			ParryFreeRange = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35),
+			ParryFreeFace = safeClamp(tonumber(FeatureState.ParryFreeFace) or 8, 0, 10),
+			ParryFreeFaceOn = FeatureState.ParryFreeFaceOn == true,
+			ParryFreeAggr = safeClamp(tonumber(FeatureState.ParryFreeAggr) or 0, 0, 100),
+			ParryFreeRing = FeatureState.ParryFreeRing == true,
+			ParryVipEnable = FeatureState.ParryVipEnable == true,
+			ParryVipRange = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45),
+			ParryVipDelayMs = safeClamp(tonumber(FeatureState.ParryVipDelayMs) or 0, 0, 350),
+			ParryVipExtend = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25),
+			ParryVipFace = safeClamp(tonumber(FeatureState.ParryVipFace) or 9, 0, 10),
+			ParryVipPingComp = safeClamp(tonumber(FeatureState.ParryVipPingComp) or 75, 0, 200),
+			ParryVipRing = FeatureState.ParryVipRing == true,
+			ParryVipWarn = FeatureState.ParryVipWarn ~= false,
+			ParryVipAntiFake = FeatureState.ParryVipAntiFake ~= false,
+			ParryVipAntiMiss = FeatureState.ParryVipAntiMiss ~= false,
+			ParryVipPing = FeatureState.ParryVipPing ~= false,
+			ParryVipHighPing = FeatureState.ParryVipHighPing == true,
+			ParryVipNewAnim = FeatureState.ParryVipNewAnim == true,
+			ParryVipAggr = FeatureState.ParryVipAggr == true,
 			CP_Free_Enabled = (CounterParryFree and CounterParryFree.Enabled == true),
 			CP_Free_ShowInd = (CounterParryFree and CounterParryFree.ShowIndicator ~= false),
 			CP_Free_AutoFace = (CounterParryFree and CounterParryFree.AutoFace == true),
@@ -863,30 +914,6 @@ do
 			MW_V1_Float = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Float ~= nil),
 			MW_V1_Spam = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Spam) or 35,
 			MW_V1_Intensity = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Intensity) or 30,
-			-- Visuals (HanxFullVisuals) supaya save/load mencakup semua fitur visual.
-			VisSurvivorEsp = (HV and HV.SurvivorEsp == true),
-			VisKillerEsp = (HV and HV.KillerEsp == true),
-			NameDist = (HV and HV.ShowNameDist == true),
-			StatusHooks = (HV and HV.ShowStatusHooks == true),
-			OutlineOnly = (HV and HV.OutlineOnly == true),
-			PlayerMaxDist = (HV and tonumber(HV.PlayerMaxDist)) or 500,
-			SurvivorColor = encColor(HV and HV.SurvivorColor),
-			KillerColor = encColor(HV and HV.KillerColor),
-			GenEsp = (HV and HV.GeneratorEsp == true),
-			ShowGenProgress = (HV and HV.ShowGenProgress == true),
-			GenColor = encColor(HV and HV.GenColor),
-			PalletEsp = (HV and HV.Pallet == true),
-			VaultEsp = (HV and HV.Vault == true),
-			ScpEsp = (HV and HV.SCP == true),
-			BearTrapEsp = (HV and HV.BearTrap == true),
-			ObjDistance = (HV and tonumber(HV.Distance)) or 500,
-			ObjTransparency = (HV and tonumber(HV.Transparency)) or 0.7,
-			ColorPallet = encColor(HV and HV.Colors and HV.Colors.Pallet),
-			ColorWindow = encColor(HV and HV.Colors and HV.Colors.Window),
-			ColorScp = encColor(HV and HV.Colors and HV.Colors.SCP),
-			ColorBearTrap = encColor(HV and HV.Colors and HV.Colors.BearTrap),
-			AutoLoadEnabled = FeatureState.AutoLoadEnabled == true,
-			AutoLoadSlotName = safeToString(FeatureState.AutoLoadSlotName, "default"),
 		}
 	end
 
@@ -940,42 +967,6 @@ do
 		return list
 	end
 
-	function ConfigManager.ListSavedSlots()
-		local seen, list = {}, {}
-		for k, v in pairs(SharedEnv.HanxHubV4_ConfigSlots) do
-			if v ~= nil then
-				local clean = sanitizeSlotName(k)
-				if not seen[clean] then
-					seen[clean] = true
-					table.insert(list, clean)
-				end
-			end
-		end
-		if hasFileIO() and type(listfiles) == "function" then
-			pcall(function()
-				if isfolder(FOLDER_NAME) then
-					local prefix = "slot_" .. tostring(LocalPlayer.UserId) .. "_"
-					for _, filePath in ipairs(listfiles(FOLDER_NAME)) do
-						local baseName = string.match(safeToString(filePath, ""), "([^/\\]+)%.json$")
-						if baseName and string.sub(baseName, 1, #prefix) == prefix then
-							local slot = sanitizeSlotName(string.sub(baseName, #prefix + 1))
-							if not seen[slot] then
-								seen[slot] = true
-								table.insert(list, slot)
-							end
-						end
-					end
-				end
-			end)
-		end
-		table.sort(list)
-		return list
-	end
-
-	function ConfigManager.HasSlot(slotName)
-		return readSlotData(slotName) ~= nil
-	end
-
 	function ConfigManager.SaveSlot(slotName)
 		local name = sanitizeSlotName(slotName)
 		local snap = collectSnapshot()
@@ -1013,6 +1004,7 @@ do
 		FeatureState.Fullbright         = (data.Fullbright == true)
 		FeatureState.HDMode             = vip and (data.HDMode == true) or false
 		FeatureState.KillerOutline      = vip and (data.KillerOutline == true) or false
+		FeatureState.AutoParry          = vip and (data.AutoParry == true) or false
 		FeatureState.Tracker            = vip and (data.Tracker == true) or false
 		FeatureState.TofFreeEnable      = (data.TofFreeEnable == true)
 		FeatureState.TofFreeFov         = safeClamp(data.TofFreeFov, 15, 180)
@@ -1036,6 +1028,7 @@ do
 		FeatureState.TofVipBulletSpeed = safeClamp(data.TofVipBulletSpeed or 800, 200, 3000)
 		FeatureState.TofVipPingComp = safeClamp(data.TofVipPingComp or 60, 0, 200)
 		FeatureState.TofVipDropComp = safeClamp(data.TofVipDropComp or 100, 0, 200)
+		FeatureState.ParryVipOffset = safeClamp(tonumber(data.ParryVipOffset) or 0, -80, 80)
 		FeatureState.VaultEnabled = (data.VaultEnabled == true)
 		FeatureState.VaultMode = (data.VaultMode == "Always") and "Always" or "Fast"
 		FeatureState.VaultUnlimited = (data.VaultUnlimited == true)
@@ -1048,6 +1041,16 @@ do
 		FeatureState.ButcherAimHeight = safeClamp(tonumber(data.ButcherAimHeight) or 0.5, -2, 3)
 		FeatureState.ButcherLowHp = (data.ButcherLowHp == true)
 		FeatureState.ButcherAimHead = vip and (data.ButcherAimHead == true) or false
+		FeatureState.VeilFreeEnabled = (data.VeilFreeEnabled == true)
+		FeatureState.VeilVipEnabled = vip and (data.VeilVipEnabled == true) or false
+		FeatureState.VeilVipPredict = (data.VeilVipPredict ~= false)
+		FeatureState.VeilVipZig = (data.VeilVipZig ~= false)
+		FeatureState.VeilVipRange = safeClamp(tonumber(data.VeilVipRange) or 500, 30, 800)
+		FeatureState.VeilVipFov = safeClamp(tonumber(data.VeilVipFov) or 230, 100, 420)
+		FeatureState.VeilVipSpeed = safeClamp(tonumber(data.VeilVipSpeed) or 280, 60, 400)
+		FeatureState.VeilVipDrop = safeClamp(tonumber(data.VeilVipDrop) or 0.5, 0, 1)
+		FeatureState.VeilVipMarker = (data.VeilVipMarker ~= false)
+		FeatureState.VeilVipLine = (data.VeilVipLine ~= false)
 		FeatureState.CamDBD = (data.CamDBD == true)
 		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
 		FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
@@ -1062,38 +1065,30 @@ do
 		FeatureState.GenSkill = (data.GenSkill == true)
 		FeatureState.GenSkillMode = data.GenSkillMode or "Normal"
 		FeatureState.GenSkillSpeed = safeClamp(tonumber(data.GenSkillSpeed) or 1, 1, 3)
-		FeatureState.FarmEnabled = vip and (data.FarmEnabled == true) or false
-
-		-- Restore semua state HanxFullVisuals (ESP lanjutan, warna, jarak, transparansi).
-		local HV = SharedEnv.HanxFullVisuals
-		if type(HV) == "table" then
-			HV.SurvivorEsp = (data.VisSurvivorEsp == true)
-			HV.KillerEsp = vip and (data.VisKillerEsp == true) or false
-			if data.NameDist ~= nil then HV.ShowNameDist = (data.NameDist == true) end
-			if data.StatusHooks ~= nil then HV.ShowStatusHooks = (data.StatusHooks == true) end
-			if data.OutlineOnly ~= nil then HV.OutlineOnly = (data.OutlineOnly == true) end
-			HV.PlayerMaxDist = safeClamp(tonumber(data.PlayerMaxDist) or HV.PlayerMaxDist or 500, 50, 1000)
-			HV.SurvivorColor = decColor(data.SurvivorColor, HV.SurvivorColor)
-			HV.KillerColor = decColor(data.KillerColor, HV.KillerColor)
-			HV.GeneratorEsp = (data.GenEsp == true)
-			if data.ShowGenProgress ~= nil then HV.ShowGenProgress = (data.ShowGenProgress == true) end
-			HV.GenColor = decColor(data.GenColor, HV.GenColor)
-			HV.Pallet = (data.PalletEsp == true)
-			HV.Vault = (data.VaultEsp == true)
-			HV.SCP = (data.ScpEsp == true)
-			HV.BearTrap = (data.BearTrapEsp == true)
-			HV.Distance = safeClamp(tonumber(data.ObjDistance) or HV.Distance or 500, 50, 1000)
-			HV.Transparency = safeClamp(tonumber(data.ObjTransparency) or HV.Transparency or 0.7, 0.1, 0.95)
-			if type(HV.Colors) == "table" then
-				HV.Colors.Pallet = decColor(data.ColorPallet, HV.Colors.Pallet)
-				HV.Colors.Window = decColor(data.ColorWindow, HV.Colors.Window)
-				HV.Colors.SCP = decColor(data.ColorScp, HV.Colors.SCP)
-				HV.Colors.BearTrap = decColor(data.ColorBearTrap, HV.Colors.BearTrap)
-			end
-		end
+		FeatureState.ParryFreeEnable = (data.ParryFreeEnable == true)
+		FeatureState.ParryFreeRange = safeClamp(tonumber(data.ParryFreeRange) or 14, 5, 35)
+		FeatureState.ParryFreeFace = safeClamp(tonumber(data.ParryFreeFace) or 8, 0, 10)
+		FeatureState.ParryFreeFaceOn = (data.ParryFreeFaceOn == true)
+		FeatureState.ParryFreeAggr = safeClamp(tonumber(data.ParryFreeAggr) or 0, 0, 100)
+		FeatureState.ParryFreeRing = (data.ParryFreeRing == true)
+		FeatureState.ParryVipEnable = vip and (data.ParryVipEnable == true) or false
+		FeatureState.ParryVipRange = safeClamp(tonumber(data.ParryVipRange) or 16, 8, 45)
+		FeatureState.ParryVipDelayMs = safeClamp(tonumber(data.ParryVipDelayMs) or 0, 0, 350)
+		FeatureState.ParryVipExtend = safeClamp(tonumber(data.ParryVipExtend) or 6, 0, 25)
+		FeatureState.ParryVipFace = safeClamp(tonumber(data.ParryVipFace) or 9, 0, 10)
+		FeatureState.ParryVipPingComp = safeClamp(tonumber(data.ParryVipPingComp) or 75, 0, 200)
+		FeatureState.ParryVipRing = (data.ParryVipRing == true)
+		FeatureState.ParryVipWarn = (data.ParryVipWarn ~= false)
+		FeatureState.ParryVipAntiFake = (data.ParryVipAntiFake ~= false)
+		FeatureState.ParryVipAntiMiss = (data.ParryVipAntiMiss ~= false)
+		FeatureState.ParryVipPing = (data.ParryVipPing ~= false)
+		FeatureState.ParryVipHighPing = (data.ParryVipHighPing == true)
+		FeatureState.ParryVipNewAnim = (data.ParryVipNewAnim == true)
+		FeatureState.ParryVipAggr = (data.ParryVipAggr == true)
 
 		invokeCallback("Visuals / ESP", FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", FeatureState.KillerOutline)
+		invokeCallback("Killer / AutoParry", FeatureState.AutoParry)
 		invokeCallback("Killer / Tracker", FeatureState.Tracker)
 		invokeCallback("Misc / AntiAFK", FeatureState.AntiAFK)
 		invokeCallback("Misc / AntiLag", FeatureState.AntiLag)
@@ -1123,6 +1118,27 @@ do
 		invokeCallback("TOF / VipPingComp", FeatureState.TofVipPingComp)
 		invokeCallback("TOF / VipDropComp", FeatureState.TofVipDropComp)
 		invokeCallback("TOF / VipEnable", FeatureState.TofVipEnable)
+		invokeCallback("Parry / VipOffset", FeatureState.ParryVipOffset)
+		invokeCallback("Parry / FreeEnable", FeatureState.ParryFreeEnable)
+		invokeCallback("Parry / FreeRange", FeatureState.ParryFreeRange)
+		invokeCallback("Parry / FreeFace", FeatureState.ParryFreeFace)
+		invokeCallback("Parry / FreeFaceOn", FeatureState.ParryFreeFaceOn)
+		invokeCallback("Parry / FreeAggr", FeatureState.ParryFreeAggr)
+		invokeCallback("Parry / FreeRing", FeatureState.ParryFreeRing)
+		invokeCallback("Parry / VipRange", FeatureState.ParryVipRange)
+		invokeCallback("Parry / VipDelayMs", FeatureState.ParryVipDelayMs)
+		invokeCallback("Parry / VipExtend", FeatureState.ParryVipExtend)
+		invokeCallback("Parry / VipFace", FeatureState.ParryVipFace)
+		invokeCallback("Parry / VipPingComp", FeatureState.ParryVipPingComp)
+		invokeCallback("Parry / VipRing", FeatureState.ParryVipRing)
+		invokeCallback("Parry / VipWarn", FeatureState.ParryVipWarn)
+		invokeCallback("Parry / VipAntiFake", FeatureState.ParryVipAntiFake)
+		invokeCallback("Parry / VipAntiMiss", FeatureState.ParryVipAntiMiss)
+		invokeCallback("Parry / VipPing", FeatureState.ParryVipPing)
+		invokeCallback("Parry / VipPingHigh", FeatureState.ParryVipHighPing)
+		invokeCallback("Parry / VipNewAnim", FeatureState.ParryVipNewAnim)
+		invokeCallback("Parry / VipAggr", FeatureState.ParryVipAggr)
+		invokeCallback("Parry / VipEnable", FeatureState.ParryVipEnable)
 		invokeCallback("Misc / CamDBD", FeatureState.CamDBD)
 		invokeCallback("Misc / CamDBDSide", FeatureState.CamDBDSide)
 		invokeCallback("Misc / CamDBDSideOffset", FeatureState.CamDBDSideOffset)
@@ -1141,12 +1157,10 @@ do
 			invokeCallback("Survivor / GenNormal", true)
 		end
 		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
-		invokeCallback("Survivor / FarmEnable", FeatureState.FarmEnabled)
 		if FeatureState.TrapSkillMode == "Instant" then
 			invokeCallback("Survivor / TrapInstant", true)
 		else
 			invokeCallback("Survivor / TrapInstant", false)
-			invokeCallback("Survivor / TrapLegit", true)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
 		invokeCallback("Killer / CP_Free_ShowInd", data.CP_Free_ShowInd ~= false)
@@ -1170,7 +1184,6 @@ do
 		invokeCallback("Survivor / MW1_Intensity", tonumber(data.MW_V1_Intensity) or 30)
 		invokeCallback("Survivor / MoonwalkV1", data.MW_V1 == true)
 		invokeCallback("Survivor / VaultModeAlways", FeatureState.VaultMode == "Always")
-		invokeCallback("Survivor / VaultModeFast", FeatureState.VaultMode == "Fast")
 		invokeCallback("Survivor / VaultFast", FeatureState.VaultEnabled)
 		invokeCallback("Survivor / VaultUnlimited", FeatureState.VaultUnlimited)
 		invokeCallback("Killer / ButcherFree", FeatureState.ButcherFreeEnabled)
@@ -1182,10 +1195,16 @@ do
 		invokeCallback("Killer / ButcherAimH", FeatureState.ButcherAimHeight)
 		invokeCallback("Killer / ButcherLowHp", FeatureState.ButcherLowHp)
 		invokeCallback("Killer / ButcherAimHead", FeatureState.ButcherAimHead)
-		if data.AutoLoadEnabled ~= nil then
-			pcall(ConfigManager.SetAutoLoad, data.AutoLoadEnabled == true, safeToString(data.AutoLoadSlotName, FeatureState.ActiveSlotName or "default"))
-		end
-		if SharedEnv.HanxVisualEnsure then pcall(SharedEnv.HanxVisualEnsure) end
+		invokeCallback("Killer / VeilFree", FeatureState.VeilFreeEnabled)
+		invokeCallback("Killer / VeilVip", FeatureState.VeilVipEnabled)
+		invokeCallback("Killer / VeilPredict", FeatureState.VeilVipPredict)
+		invokeCallback("Killer / VeilZig", FeatureState.VeilVipZig)
+		invokeCallback("Killer / VeilRange", FeatureState.VeilVipRange)
+		invokeCallback("Killer / VeilFov", FeatureState.VeilVipFov)
+		invokeCallback("Killer / VeilSpeed", FeatureState.VeilVipSpeed)
+		invokeCallback("Killer / VeilDrop", math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5))
+		invokeCallback("Killer / VeilMarker", FeatureState.VeilVipMarker)
+		invokeCallback("Killer / VeilLine", FeatureState.VeilVipLine)
 		
 		return true
 	end
@@ -1241,65 +1260,6 @@ do
 			FeatureState.AutoLoadSlotName = sanitizeSlotName(mem.slot or "default")
 		end
 		return FeatureState.AutoLoadEnabled, FeatureState.AutoLoadSlotName
-	end
-
-	function ConfigManager.RenameSlot(oldName, newName)
-		local old = sanitizeSlotName(oldName)
-		local new = sanitizeSlotName(newName)
-		local data = readSlotData(old)
-		if not data then
-			return false, "Slot '" .. old .. "' not found"
-		end
-		if new == old then
-			return true, "Slot name unchanged"
-		end
-		if readSlotData(new) then
-			return false, "Slot '" .. new .. "' already exists"
-		end
-		SharedEnv.HanxHubV4_ConfigSlots[new] = data
-		if hasFileIO() and ensureFolder() then
-			pcall(function()
-				writefile(slotFilePath(new), HttpService:JSONEncode(data))
-			end)
-			if type(delfile) == "function" then
-				pcall(function()
-					local p = slotFilePath(old)
-					if isfile(p) then delfile(p) end
-				end)
-			end
-		end
-		SharedEnv.HanxHubV4_ConfigSlots[old] = nil
-		if FeatureState.ActiveSlotName == old then
-			FeatureState.ActiveSlotName = new
-		end
-		if FeatureState.AutoLoadSlotName == old then
-			pcall(ConfigManager.SetAutoLoad, FeatureState.AutoLoadEnabled == true, new)
-		end
-		return true, "Renamed '" .. old .. "' to '" .. new .. "'"
-	end
-
-	function ConfigManager.DeleteSlot(slotName)
-		local name = sanitizeSlotName(slotName)
-		local data = readSlotData(name)
-		if not data then
-			return false, "Slot '" .. name .. "' not found"
-		end
-		SharedEnv.HanxHubV4_ConfigSlots[name] = nil
-		if hasFileIO() and ensureFolder() and type(delfile) == "function" then
-			pcall(function()
-				local p = slotFilePath(name)
-				if isfile(p) then delfile(p) end
-			end)
-		end
-		if FeatureState.ActiveSlotName == name then
-			FeatureState.ActiveSlotName = "default"
-		end
-		if FeatureState.AutoLoadSlotName == name then
-			local fallback = "default"
-			local hasDefault = (ConfigManager.HasSlot and ConfigManager.HasSlot(fallback)) == true
-			pcall(ConfigManager.SetAutoLoad, hasDefault and (FeatureState.AutoLoadEnabled == true) or false, fallback)
-		end
-		return true, "Deleted slot '" .. name .. "'"
 	end
 end
 
@@ -1411,16 +1371,9 @@ GUIRefs.ScreenGui = make("ScreenGui", {
 
 GUIRefs.camera = workspace.CurrentCamera
 GUIRefs.viewport = (GUIRefs.camera and GUIRefs.camera.ViewportSize) or Vector2.new(1280, 720)
--- [GUI SIZE] Ukuran dasar lebar 900x520 (landscape, tidak terlalu lebar). Zoom hanya mengubah UIScale.
-GUIRefs.baseWidth, GUIRefs.baseHeight = 900, 520
+GUIRefs.baseWidth, GUIRefs.baseHeight = 1040, 500
 GUIRefs.screenMargin = 10
 GUIRefs.floatTopSafeMargin = 62
-GUIRefs.zoom = 1
-GUIRefs.zoomMin, GUIRefs.zoomMax = 0.5, 1.35
-GUIRefs.compactMode = false
-GUIRefs.headerCompact = false
-GUIRefs.currentFps = 60
-GUIRefs.currentPingMs = 0
 
 local function computeSafeScale(vp)
 	local isCompact = math.min(vp.X, vp.Y) <= 560
@@ -1428,10 +1381,11 @@ local function computeSafeScale(vp)
 	local minFloor = 0.28
 	local availW = math.max(240, vp.X - GUIRefs.screenMargin * 2)
 	local availH = math.max(180, vp.Y - GUIRefs.screenMargin * 2)
-	local mobileFactor = 1.0
+	local mobileFactor = isCompact and 0.85 or 1.0
 	return safeClamp(math.min((availW / GUIRefs.baseWidth) * mobileFactor, (availH / GUIRefs.baseHeight) * mobileFactor, maxCap), minFloor, maxCap)
 end
 
+-- Hanya teks yang diperbesar di layar HP. Panel diperlebar ke 1040x500 agar judul fitur tidak terpotong.
 local FONT_BOOST = (math.min(GUIRefs.viewport.X, GUIRefs.viewport.Y) <= 560) and 1.25 or 1
 local function fsz(px)
 	return math.floor((px * FONT_BOOST) + 0.5)
@@ -1523,20 +1477,15 @@ end
 
 if GUIRefs.camera then
 	trackConn(GUIRefs.camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		GUIRefs.viewport = GUIRefs.camera.ViewportSize
-		if type(GUIRefs.applyResponsiveLayout) == "function" then
-			GUIRefs.applyResponsiveLayout()
-		else
-			GUIRefs.UIScale.Scale = computeSafeScale(GUIRefs.viewport)
-			lockRootInsideScreen()
-		end
+		GUIRefs.UIScale.Scale = computeSafeScale(GUIRefs.camera.ViewportSize)
+		lockRootInsideScreen()
 		lockFloatInsideScreen()
 	end))
 end
 
-GUIRefs.sidebarWidth = 150
-GUIRefs.panelGap = 10
-GUIRefs.panelRadius = 20
+GUIRefs.sidebarWidth = 220
+GUIRefs.panelGap = 14
+GUIRefs.panelRadius = 22
 
 local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
 	local r = radius or GUIRefs.panelRadius
@@ -1612,7 +1561,6 @@ local Sidebar = make("Frame", {
 corner(Sidebar, GUIRefs.panelRadius)
 GUIRefs.SidebarOutline = stroke(Sidebar, Theme.Stroke, 1.25, 0.32)
 attachStaticRoundedBg(Sidebar, 0.62, GUIRefs.panelRadius)
-GUIRefs.Sidebar = Sidebar
 
 GUIRefs.SidebarTop = make("Frame", {
 	BackgroundTransparency = 1,
@@ -1621,7 +1569,7 @@ GUIRefs.SidebarTop = make("Frame", {
 	ZIndex = 3,
 }, Sidebar)
 
-GUIRefs.SidebarLogo = createRoundedImage(GUIRefs.SidebarTop, UDim2.fromOffset(42, 42), UDim2.fromOffset(0, 2), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+createRoundedImage(GUIRefs.SidebarTop, UDim2.fromOffset(42, 42), UDim2.fromOffset(0, 2), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
 
 GUIRefs.TitleLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
@@ -1629,10 +1577,9 @@ GUIRefs.TitleLabel = make("TextLabel", {
 	Size = UDim2.new(1, -50, 0, 18),
 	Text = "HANX HUB",
 	TextColor3 = WHITE,
-	TextSize = fsz(18),
+	TextSize = fsz(14),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextWrapped = true,
 }, GUIRefs.SidebarTop)
 GUIRefs.TitleGradient = Instance.new("UIGradient")
 GUIRefs.TitleGradient.Color = ColorSequence.new({
@@ -1645,13 +1592,13 @@ GUIRefs.TitleGradient.Color = ColorSequence.new({
 GUIRefs.TitleGradient.Offset = Vector2.new(-0.6, 0)
 GUIRefs.TitleGradient.Parent = GUIRefs.TitleLabel
 
-GUIRefs.SidebarSubTitle = make("TextLabel", {
+make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(50, 21),
-	Size = UDim2.new(1, -50, 0, 22),
+	Size = UDim2.new(1, -50, 0, 20),
 	Text = "THANK YOU FOR USING HANX HUB",
 	TextColor3 = Theme.Muted,
-	TextSize = fsz(12),
+	TextSize = fsz(7.8),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
@@ -1667,7 +1614,7 @@ GUIRefs.SearchBox = make("Frame", {
 }, Sidebar)
 corner(GUIRefs.SearchBox, 11)
 GUIRefs.SearchStroke = stroke(GUIRefs.SearchBox, Theme.Stroke, 1, 0.42)
-GUIRefs.SearchIcon = addIcon(GUIRefs.SearchBox, "search", 12, WHITE, UDim2.fromOffset(8, 8.5))
+addIcon(GUIRefs.SearchBox, "search", 13, WHITE, UDim2.fromOffset(10, 9.5))
 
 GUIRefs.SearchInput = make("TextBox", {
 	BackgroundTransparency = 1,
@@ -1710,106 +1657,112 @@ listLayout(GUIRefs.NavScroll, Enum.FillDirection.Vertical, 10)
 GUIRefs.ProfileCard = make("Frame", {
 	Name = "ProfileCard",
 	Position = UDim2.new(0, 12, 1, -80),
-	Size = UDim2.new(1, -24, 0, 78),
-	BackgroundColor3 = Color3.fromRGB(40, 24, 92),
-	BackgroundTransparency = 0.02,
+	Size = UDim2.new(1, -24, 0, 68),
+	BackgroundColor3 = Theme.Section,
+	BackgroundTransparency = 0.28,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 3,
 }, Sidebar)
-corner(GUIRefs.ProfileCard, 16)
-GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Color3.fromRGB(196, 166, 255), 1.4, 0.04)
-do
-	local grad = Instance.new("UIGradient")
-	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(106, 68, 214)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(52, 32, 126)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 16, 62)),
-	})
-	grad.Rotation = 135
-	grad.Parent = GUIRefs.ProfileCard
-	GUIRefs.ProfileGradient = grad
-end
--- Animasi cincin putar dihapus supaya kartu profil ringan di HP.
-GUIRefs.ProfileGlowGrads = nil
-GUIRefs.ProfileGlowBars = nil
-GUIRefs.ProfileGlowUpdate = nil
--- Garis aksen statis di bagian atas kartu profil
-do
-	local topSheen = make("Frame", {
-		Name = "TopSheen",
-		BackgroundColor3 = Color3.fromRGB(205, 180, 255),
-		BackgroundTransparency = 0.1,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, -28, 0, 2),
-		Position = UDim2.fromOffset(14, 0),
-		ZIndex = 6,
-	}, GUIRefs.ProfileCard)
-	corner(topSheen, 99)
-end
-
-local ProfileAvatarHolder, AvatarImg = createRoundedImage(GUIRefs.ProfileCard, UDim2.fromOffset(44, 44), UDim2.fromOffset(10, 12), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 0)
-GUIRefs.ProfileAvatarHolder = ProfileAvatarHolder
-GUIRefs.ProfileAvatar = AvatarImg
-do
-	local hs = ProfileAvatarHolder:FindFirstChildOfClass("UIStroke")
-	if hs then
-		hs.Color = Color3.fromRGB(190, 160, 255)
-		hs.Thickness = 1.8
-		hs.Transparency = 0.02
+corner(GUIRefs.ProfileCard, 15)
+GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Color3.fromRGB(110, 170, 230), 1.2, 0.25)
+GUIRefs.ProfileGlowGrads = {}
+GUIRefs.ProfileGlowBars = {}
+;(function()
+	-- Garis cahaya yang muter mengelilingi kartu profil
+	local glowColor = Color3.fromRGB(135, 210, 255)
+	local function addGlowBar(name, size, position, vertical, index)
+		local bar = make("Frame", {
+			Name = name,
+			Size = size,
+			Position = position,
+			BackgroundColor3 = glowColor,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}, GUIRefs.ProfileCard)
+		local g = Instance.new("UIGradient")
+		g.Color = ColorSequence.new(glowColor)
+		if vertical then g.Rotation = 90 end
+		g.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(0.7, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		g.Parent = bar
+		GUIRefs.ProfileGlowGrads[index] = g
+		GUIRefs.ProfileGlowBars[index] = bar
 	end
-end
-local ProfileOnlineDot = make("Frame", {
-	Name = "OnlineDot",
-	Size = UDim2.fromOffset(11, 11),
-	Position = UDim2.fromOffset(45, 45),
-	BackgroundColor3 = Color3.fromRGB(90, 240, 140),
-	BorderSizePixel = 0,
-	ZIndex = 5,
-}, GUIRefs.ProfileCard)
-corner(ProfileOnlineDot, 5)
-stroke(ProfileOnlineDot, Color3.fromRGB(26, 18, 52), 1.6, 0)
-GUIRefs.ProfileOnlineDot = ProfileOnlineDot
+	-- ujung tiap sisi masuk sedikit supaya tidak nembus sudut bulat kartu
+	addGlowBar("GlowTop", UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 0, 0), false, 1)
+	addGlowBar("GlowRight", UDim2.new(0, 2, 1, -16), UDim2.new(1, -2, 0, 8), true, 2)
+	addGlowBar("GlowBottom", UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 1, -2), false, 3)
+	addGlowBar("GlowLeft", UDim2.new(0, 2, 1, -16), UDim2.new(0, 0, 0, 8), true, 4)
+	-- Ekor cahaya yang jalan terus mengelilingi kartu, nyambung dari sisi ke sisi
+	GUIRefs.ProfileGlowUpdate = function(now, ringCol)
+		local card = GUIRefs.ProfileCard
+		if not card then return end
+		local grads = GUIRefs.ProfileGlowGrads
+		local bars = GUIRefs.ProfileGlowBars
+		local bw = math.max(card.AbsoluteSize.X - 16, 1)
+		local bh = math.max(card.AbsoluteSize.Y - 16, 1)
+		local perim = 2 * (bw + bh)
+		local trail = math.min(80, perim * 0.45)
+		local head = (now * 90) % perim
+		local starts = {0, bw, bw + bh, bw * 2 + bh}
+		local lens = {bw, bh, bw, bh}
+		for i = 1, 4 do
+			local g = grads[i]
+			local bar = bars[i]
+			if g and bar then
+				local b0, len = starts[i], lens[i]
+				local b1 = b0 + len
+				local pts = {{0, 1}, {1, 1}}
+				for copy = 0, 1 do
+					local hp = head + copy * perim
+					local lo = math.max(b0, hp - trail)
+					local hi = math.min(b1, hp)
+					if hi > lo + 0.001 then
+						local function toG(p)
+							local q = (p - b0) / len
+							if i > 2 then q = 1 - q end
+							return math.clamp(q, 0, 1)
+						end
+						table.insert(pts, {toG(lo), math.clamp((hp - lo) / trail, 0, 1)})
+						table.insert(pts, {toG(hi), math.clamp((hp - hi) / trail, 0, 1)})
+					end
+				end
+				table.sort(pts, function(a, b) return a[1] < b[1] end)
+				local keys = {}
+				for k = 1, #pts do
+					local t, v = pts[k][1], pts[k][2]
+					if #keys > 0 and math.abs(t - keys[#keys][1]) < 0.001 then
+						if v < keys[#keys][2] then keys[#keys][2] = v end
+					else
+						table.insert(keys, {t, v})
+					end
+				end
+				local kp = {}
+				for k = 1, #keys do
+					table.insert(kp, NumberSequenceKeypoint.new(keys[k][1], keys[k][2]))
+				end
+				g.Transparency = NumberSequence.new(kp)
+				g.Color = ColorSequence.new(ringCol)
+				bar.BackgroundColor3 = ringCol
+			end
+		end
+	end
+end)()
+
+local _, AvatarImg = createRoundedImage(GUIRefs.ProfileCard, UDim2.fromOffset(34, 34), UDim2.fromOffset(9, 7), 11, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 0)
 pcall(function()
 	local image = Players:GetUserThumbnailAsync(
 		LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100
 	)
 	if image then AvatarImg.Image = image end
 end)
-
--- Samarkan username di kartu profil. Contoh: FTW_Npz -> ft***pz
-GUIRefs.MaskUsername = function(raw)
-	local name = safeToString(raw, "")
-	if name == "" then return "user" end
-	local n = #name
-	local low = string.lower(name)
-	if n <= 2 then
-		return string.sub(low, 1, 1) .. "***"
-	elseif n <= 4 then
-		return string.sub(low, 1, 1) .. "***" .. string.sub(low, n, n)
-	elseif n <= 7 then
-		return string.sub(low, 1, 2) .. "***" .. string.sub(low, n - 1, n)
-	end
-	return string.sub(low, 1, 3) .. "***" .. string.sub(low, n - 2, n)
-end
-
-do
-	-- Nama display disimpan ke file supaya tetap ada setelah rejoin.
-	if type(isfile) == "function" and type(readfile) == "function" and type(isfolder) == "function" then
-		pcall(function()
-			if isfolder(VIP_FOLDER_NAME) then
-				local path = VIP_FOLDER_NAME .. "/profile_" .. tostring(LocalPlayer.UserId) .. ".txt"
-				if isfile(path) then
-					local raw = readfile(path)
-					if type(raw) == "string" then
-						local clean = string.gsub(raw, "^%s*(.-)%s*$", "%1")
-						if clean ~= "" then SharedEnv.HanxHubV4_ProfileName = string.sub(clean, 1, 24) end
-					end
-				end
-			end
-		end)
-	end
-end
 
 GUIRefs.GetProfileName = function()
 	local saved = SharedEnv.HanxHubV4_ProfileName
@@ -1819,68 +1772,50 @@ end
 
 GUIRefs.ProfileName = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(58, 8),
-	Size = UDim2.new(1, -90, 0, 15),
+	Position = UDim2.fromOffset(49, 6),
+	Size = UDim2.new(1, -72, 0, 15),
 	Text = GUIRefs.GetProfileName(),
 	TextColor3 = WHITE,
-	TextSize = fsz(12),
+	TextSize = fsz(11),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextWrapped = true,
+	TextTruncate = Enum.TextTruncate.AtEnd,
 }, GUIRefs.ProfileCard)
 
 GUIRefs.ProfileHandle = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(58, 24),
-	Size = UDim2.new(1, -90, 0, 14),
-	Text = "@" .. GUIRefs.MaskUsername(LocalPlayer.Name) .. " [FREE]",
-	TextColor3 = Color3.fromRGB(206, 196, 246),
+	Position = UDim2.fromOffset(49, 21),
+	Size = UDim2.new(1, -74, 0, 14),
+	Text = "@" .. tostring(LocalPlayer.Name) .. " [FREE]",
+	TextColor3 = Theme.Muted,
 	TextSize = fsz(9),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 }, GUIRefs.ProfileCard)
 
-GUIRefs.ProfileMetaBox = make("Frame", {
-	Name = "ProfileMetaBox",
-	Position = UDim2.fromOffset(10, 56),
-	Size = UDim2.new(1, -20, 0, 22),
-	BackgroundColor3 = Color3.fromRGB(22, 12, 52),
-	BackgroundTransparency = 0.05,
-	BorderSizePixel = 0,
-	ZIndex = 4,
-}, GUIRefs.ProfileCard)
-corner(GUIRefs.ProfileMetaBox, 8)
-stroke(GUIRefs.ProfileMetaBox, Color3.fromRGB(186, 160, 255), 1, 0.55)
-
 GUIRefs.ProfileMeta = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(8, 0),
-	Size = UDim2.new(1, -16, 1, 0),
+	Position = UDim2.fromOffset(10, 46),
+	Size = UDim2.new(1, -20, 0, 14),
 	Text = "Time: 00:00 | VIP: --:--",
 	TextColor3 = WHITE,
 	TextSize = fsz(9),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextYAlignment = Enum.TextYAlignment.Center,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-	ZIndex = 5,
-}, GUIRefs.ProfileMetaBox)
+}, GUIRefs.ProfileCard)
 
 GUIRefs.ProfileActionBtn = make("TextButton", {
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.AccentDeep,
-	BackgroundTransparency = 0.02,
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -10, 0, 12),
-	Size = UDim2.fromOffset(24, 24),
+	Position = UDim2.new(1, -9, 0, 10),
+	Size = UDim2.fromOffset(20, 20),
 	Text = "",
-	ZIndex = 5,
 }, GUIRefs.ProfileCard)
-corner(GUIRefs.ProfileActionBtn, 8)
-GUIRefs.ProfileBtnStroke = stroke(GUIRefs.ProfileActionBtn, Color3.fromRGB(198, 178, 255), 1.1, 0.3)
-addIcon(GUIRefs.ProfileActionBtn, "square-pen", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-addHover(GUIRefs.ProfileActionBtn, Theme.AccentDeep, Theme.Accent, GUIRefs.ProfileBtnStroke, WHITE)
+addIcon(GUIRefs.ProfileActionBtn, "square-pen", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
 	if GUIRefs.ProfileNamePopup and GUIRefs.ProfileNamePopup.Parent then
@@ -1888,205 +1823,99 @@ trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
 		GUIRefs.ProfileNamePopup = nil
 		return
 	end
-
-	local overlay = make("Frame", {
+	local popup = make("Frame", {
 		Name = "ProfileNamePopup",
-		Size = UDim2.fromScale(1, 1),
-		Position = UDim2.fromScale(0, 0),
-		BackgroundColor3 = Color3.fromRGB(6, 3, 16),
-		BackgroundTransparency = 0.42,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(320, 150),
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.04,
 		BorderSizePixel = 0,
 		Active = true,
 		ZIndex = 60,
 	}, GUIRefs.Root)
-	GUIRefs.ProfileNamePopup = overlay
+	corner(popup, 14)
+	stroke(popup, Theme.Stroke, 1.2, 0.2)
+	GUIRefs.ProfileNamePopup = popup
 
-	local popup = make("Frame", {
-		Name = "ProfileNameCard",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(340, 182),
-		BackgroundColor3 = Color3.fromRGB(36, 21, 84),
-		BackgroundTransparency = 0.02,
-		BorderSizePixel = 0,
-		Active = true,
-		ZIndex = 61,
-	}, overlay)
-	corner(popup, 16)
-	stroke(popup, Color3.fromRGB(186, 158, 255), 1.2, 0.12)
-
-	local accentBar = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(205, 180, 255),
-		BackgroundTransparency = 0.1,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, -40, 0, 2),
-		Position = UDim2.fromOffset(20, 0),
-		ZIndex = 62,
-	}, popup)
-	corner(accentBar, 99)
-
-	local popupTitle = make("TextLabel", {
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 12),
-		Size = UDim2.new(1, -64, 0, 18),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = "Display Name",
+		Position = UDim2.fromOffset(16, 12),
+		Size = UDim2.new(1, -32, 0, 20),
+		Text = "Change Name",
 		TextColor3 = WHITE,
-		TextSize = fsz(15),
+		TextSize = fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		ZIndex = 62,
+		ZIndex = 61,
 	}, popup)
-	make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 13 }, popupTitle)
-
-	local popupSub = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 34),
-		Size = UDim2.new(1, -36, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = "Tampil di kartu profil. Username tetap disamarkan.",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(10),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		ZIndex = 62,
-	}, popup)
-	make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, popupSub)
-
-	local closeBtn = make("TextButton", {
-		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.2,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 12),
-		Size = UDim2.fromOffset(24, 24),
-		Text = "",
-		ZIndex = 63,
-	}, popup)
-	corner(closeBtn, 8)
-	stroke(closeBtn, Theme.Stroke, 1, 0.35)
-	addIcon(closeBtn, "x", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-	local inputWrap = make("Frame", {
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(18, 62),
-		Size = UDim2.new(1, -36, 0, 38),
-		ZIndex = 62,
-	}, popup)
-	corner(inputWrap, 10)
-	local inputStroke = stroke(inputWrap, Theme.Stroke, 1, 0.35)
-	addIcon(inputWrap, "square-pen", 12, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(11, 13))
 
 	local box = make("TextBox", {
-		Position = UDim2.fromOffset(31, 0),
-		Size = UDim2.new(1, -42, 1, 0),
-		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(16, 40),
+		Size = UDim2.new(1, -32, 0, 34),
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.1,
 		Text = GUIRefs.GetProfileName(),
-		PlaceholderText = "Masukkan nama display...",
+		PlaceholderText = "Enter your name...",
 		PlaceholderColor3 = Theme.Muted,
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ClearTextOnFocus = false,
-		TextWrapped = false,
-		TextScaled = false,
-		ZIndex = 63,
-	}, inputWrap)
-	trackConn(box.Focused:Connect(function()
-		inputStroke.Color = WHITE
-		inputStroke.Transparency = 0.2
-	end))
-	trackConn(box.FocusLost:Connect(function()
-		inputStroke.Color = Theme.Stroke
-		inputStroke.Transparency = 0.35
-	end))
-
-	local hintLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 106),
-		Size = UDim2.new(0.45, 0, 0, 12),
-		Text = "Maks. 24 karakter",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(9),
+		TextSize = fsz(11),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 62,
+		ClearTextOnFocus = false,
+		ZIndex = 61,
 	}, popup)
+	corner(box, 9)
+	stroke(box, Theme.Stroke, 1, 0.35)
 
 	local function closePopup()
-		if overlay and overlay.Parent then overlay:Destroy() end
-		if GUIRefs.ProfileNamePopup == overlay then GUIRefs.ProfileNamePopup = nil end
+		if popup and popup.Parent then popup:Destroy() end
+		if GUIRefs.ProfileNamePopup == popup then GUIRefs.ProfileNamePopup = nil end
 	end
 
 	local function saveName()
 		local clean = string.gsub(safeToString(box.Text, ""), "^%s*(.-)%s*$", "%1")
-		if clean == "" then clean = tostring(LocalPlayer.DisplayName or LocalPlayer.Name) end
 		clean = string.sub(clean, 1, 24)
-		SharedEnv.HanxHubV4_ProfileName = clean
-		if GUIRefs.ProfileName then GUIRefs.ProfileName.Text = clean end
-		pcall(function()
-			if type(isfolder) == "function" and type(makefolder) == "function" and type(writefile) == "function" then
-				if not isfolder(VIP_FOLDER_NAME) then makefolder(VIP_FOLDER_NAME) end
-				writefile(VIP_FOLDER_NAME .. "/profile_" .. tostring(LocalPlayer.UserId) .. ".txt", clean)
-			end
-		end)
+		if clean ~= "" then
+			SharedEnv.HanxHubV4_ProfileName = clean
+			if GUIRefs.ProfileName then GUIRefs.ProfileName.Text = clean end
+		end
 		closePopup()
-		if type(GUIRefs.applyResponsiveLayout) == "function" then pcall(GUIRefs.applyResponsiveLayout) end
 	end
 
 	local saveBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -18, 0, 126),
-		Size = UDim2.fromOffset(96, 34),
+		Position = UDim2.new(1, -16, 0, 88),
+		Size = UDim2.fromOffset(88, 28),
 		Text = "Save",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-		ZIndex = 62,
+		ZIndex = 61,
 	}, popup)
-	corner(saveBtn, 10)
-	stroke(saveBtn, Color3.fromRGB(198, 178, 255), 1, 0.4)
-	addHover(saveBtn, Theme.Accent, Theme.Hover, nil, nil)
+	corner(saveBtn, 9)
 
 	local cancelBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.05,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -122, 0, 126),
-		Size = UDim2.fromOffset(96, 34),
+		Position = UDim2.new(1, -112, 0, 88),
+		Size = UDim2.fromOffset(88, 28),
 		Text = "Cancel",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-		ZIndex = 62,
+		ZIndex = 61,
 	}, popup)
-	corner(cancelBtn, 10)
-	stroke(cancelBtn, Theme.Stroke, 1, 0.35)
-	addHover(cancelBtn, Theme.Control, Theme.Hover, nil, nil)
+	corner(cancelBtn, 9)
 
 	trackConn(saveBtn.MouseButton1Click:Connect(saveName))
 	trackConn(cancelBtn.MouseButton1Click:Connect(closePopup))
-	trackConn(closeBtn.MouseButton1Click:Connect(closePopup))
 	trackConn(box.FocusLost:Connect(function(enterPressed)
 		if enterPressed then saveName() end
 	end))
-	if type(GUIRefs.applyTextPolicy) == "function" then pcall(GUIRefs.applyTextPolicy, popup) end
-	if type(GUIRefs.applyResponsiveLayout) == "function" then pcall(GUIRefs.applyResponsiveLayout) end
 	task.defer(function()
 		if box and box.Parent then pcall(function() box:CaptureFocus() end) end
 	end)
@@ -2109,8 +1938,8 @@ attachStaticRoundedBg(GUIRefs.Right, 0.64, GUIRefs.panelRadius)
 
 GUIRefs.PageHeader = make("Frame", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(14, 10),
-	Size = UDim2.new(1, -28, 0, 46),
+	Position = UDim2.fromOffset(18, 10),
+	Size = UDim2.new(1, -36, 0, 46),
 	ZIndex = 3,
 }, GUIRefs.Right)
 
@@ -2119,7 +1948,7 @@ GUIRefs.DragHeaderStrip = make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 0),
-	Size = UDim2.new(1, -264, 1, 0),
+	Size = UDim2.new(1, -240, 1, 0),
 	Text = "",
 	ZIndex = 2,
 }, GUIRefs.PageHeader)
@@ -2127,10 +1956,10 @@ GUIRefs.DragHeaderStrip = make("TextButton", {
 GUIRefs.PageTitle = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 1),
-	Size = UDim2.new(1, -270, 0, 20),
+	Size = UDim2.new(1, -245, 0, 20),
 	Text = "Home",
 	TextColor3 = WHITE,
-	TextSize = fsz(20),
+	TextSize = fsz(15),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 3,
@@ -2139,7 +1968,7 @@ GUIRefs.PageTitle = make("TextLabel", {
 GUIRefs.PageSubTitle = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 22),
-	Size = UDim2.new(1, -270, 0, 16),
+	Size = UDim2.new(1, -245, 0, 16),
 	Text = "Script information, links & redeem key",
 	TextColor3 = Theme.Muted,
 	TextSize = fsz(10),
@@ -2247,7 +2076,7 @@ GUIRefs.LangBtn = make("TextButton", {
 	Size = UDim2.fromOffset(42, 30),
 	Text = "EN",
 	TextColor3 = WHITE,
-	TextSize = fsz(14),
+	TextSize = fsz(10.5),
 	Font = Enum.Font.GothamBold,
 	ZIndex = 4,
 }, GUIRefs.PageHeader)
@@ -2257,18 +2086,6 @@ addHover(GUIRefs.LangBtn, Theme.Control, Theme.Hover, GUIRefs.LangStroke, WHITE)
 
 -- ===== TERJEMAHAN ID / EN =====
 local LangState = { Code = "EN" }
-do
-	local saved = SharedEnv.HanxLangCode
-	if type(saved) ~= "string" then
-		pcall(function()
-			if type(isfolder) == "function" and type(isfile) == "function" and type(readfile) == "function" and isfolder(VIP_FOLDER_NAME) then
-				local path = VIP_FOLDER_NAME .. "/lang_" .. tostring(LocalPlayer.UserId) .. ".txt"
-				if isfile(path) then saved = readfile(path) end
-			end
-		end)
-	end
-	LangState.Code = (string.upper(safeToString(saved, "EN")) == "ID") and "ID" or "EN"
-end
 local ID_DICT = {
 	["Home"] = "Beranda", ["Visuals"] = "Visual", ["Misc"] = "Lainnya", ["Config"] = "Konfigurasi",
 	["Script information, links & redeem key"] = "Info script, link & redeem key",
@@ -2277,9 +2094,6 @@ local ID_DICT = {
 	["Save presets, multi load & auto load"] = "Simpan preset, multi load & auto load",
 	["OBJECTS"] = "OBJEK", ["KILLER COMBAT"] = "TEMPUR KILLER", ["KILLER TRACKING"] = "PELACAK KILLER",
 	["SKILL CHECK GENERATOR"] = "GENERATOR SKILL CHECK", ["SKILL CHECK TRAPS"] = "TRAP SKILL CHECK",
-	["AUTO FARM (VIP)"] = "AUTO FARM (VIP)",
-	["Auto Farm Gen"] = "Auto Farm Gen",
-	["Auto repair generator • VIP"] = "Auto repair generator • VIP",
 	["CONFIG PRESETS (SAVE & MULTI LOAD)"] = "PRESET CONFIG (SIMPAN & MULTI LOAD)",
 	["AUTO LOAD & WINDOW"] = "AUTO LOAD & JENDELA",
 	["SESSION & QUICK ACTIONS"] = "SESI & AKSI CEPAT", ["Status Fitur"] = "Status Fitur",
@@ -2287,7 +2101,7 @@ local ID_DICT = {
 	["Status + hook count"] = "Status + jumlah hook", ["Isi transparan, outline"] = "Isi transparan, outline",
 	["Highlight generator"] = "Tandai generator", ["Highlight pallet"] = "Tandai pallet",
 	["Highlight vault"] = "Tandai vault", ["Highlight SCP objects"] = "Tandai objek SCP",
-	["Highlight bear trap"] = "Tandai bear trap",
+	["Highlight bear trap"] = "Tandai bear trap", ["Auto parry survivor"] = "Auto parry survivor",
 	["Anti kick idle • FREE"] = "Anti idle • FREE",
 	["Lewati animasi kamera saat masuk map • VIP"] = "Lewati animasi kamera waktu masuk map • VIP",
 	["Copy UserId • FREE"] = "Salin UserId • FREE", ["Cincin parry • FREE"] = "Ring parry • FREE",
@@ -2319,9 +2133,14 @@ local ID_DICT = {
 	["Fill Transparency"] = "Transparansi Isi",
 	["Silent Aim Butcher (Free)"] = "Silent Aim Butcher (Gratis)",
 	["Chain Throw auto aim • aim dasar"] = "Chain Throw auto aim • bidik dasar",
-	["Spear throw auto aim • bidik dasar"] = "Lempar tombak auto aim • bidik dasar",
-	["Full: prediction • range • FOV • speed • drop"] = "Full: prediksi • jarak • FOV • kecepatan • drop",
-	["Drop"] = "Drop", ["Target Marker"] = "Penanda Target", ["Target Line"] = "Garis Target", ["Lock Panel (Floating)"] = "Panel Lock (Floating)",
+	["Silent Veil (Free)"] = "Silent Veil (Gratis)",
+	["Lempar tombak auto aim • hanya dalam lingkaran FOV • anti zigzag"] = "Lempar tombak auto aim • hanya dalam lingkaran FOV • anti zigzag",
+	["Lock target melayang • jarak jauh bebas arah • anti zigzag"] = "Lock target melayang • jarak jauh bebas arah • anti zigzag",
+	["Terkunci"] = "Terkunci", ["Mode: terdekat"] = "Mode: terdekat", ["Mode: otomatis"] = "Mode: otomatis",
+	["Belum ada survivor"] = "Belum ada survivor", ["Lepas Kunci"] = "Lepas Kunci",
+	["SURVIVOR DI SERVER"] = "SURVIVOR DI SERVER", ["Daftar target gagal dimuat"] = "Daftar target gagal dimuat",
+	["Drop"] = "Drop", ["Target Marker"] = "Penanda Target", ["Target Line"] = "Garis Target",
+	["Target Box"] = "Kotak Target", ["Zigzag Brutal"] = "Zigzag Brutal", ["FOV Circle"] = "Lingkaran FOV",
 	["Counter Parry (Free)"] = "Counter Parry (Gratis)",
 	["Deteksi survivor parry + indicator + auto face"] = "Deteksi parry survivor + indikator + auto hadap",
 	["Show Indicator"] = "Tampilkan Indikator", ["Auto Face"] = "Auto Hadap",
@@ -2342,6 +2161,7 @@ local ID_DICT = {
 	["Show Floating Button V1"] = "Tampilkan Tombol Melayang V1",
 	["V1 Spam Speed"] = "Kecepatan Spam V1", ["V1 Intensity"] = "Intensitas V1",
 	["Show FOV Circle"] = "Tampilkan Lingkaran FOV", ["Show Aim Laser"] = "Tampilkan Laser Bidik",
+	["Auto Parry Ring"] = "Ring Auto Parry", ["Ring Size"] = "Ukuran Ring",
 	["Face Killer"] = "Hadap Killer", ["Face Sensitivity"] = "Sensitivitas Hadap",
 	["Aggressive Slider"] = "Slider Agresif", ["Show Ring"] = "Tampilkan Ring",
 	["Mode Fast (No Anim)"] = "Mode Fast (Tanpa Animasi)",
@@ -2352,7 +2172,7 @@ local ID_DICT = {
 	["Laser Only When Aim"] = "Laser Hanya Saat Bidik", ["Laser Length"] = "Panjang Laser",
 	["Laser Thickness"] = "Ketebalan Laser", ["Target Box ESP"] = "Kotak Target ESP",
 	["HIT! Floating Tag"] = "Tag Melayang HIT!",
-	["Delay Timing"] = "Waktu Delay",
+	["Parry Range"] = "Jarak Parry", ["Delay Timing"] = "Waktu Delay",
 	["Reach Extend"] = "Tambah Jangkauan", ["Ping Compensation"] = "Kompensasi Ping",
 	["Show VIP Dual Ring"] = "Tampilkan Dual Ring VIP",
 	["Killer Warning Icon"] = "Ikon Peringatan Killer",
@@ -2365,164 +2185,7 @@ local ID_DICT = {
 	["VIP SAVED • EXP: "] = "VIP TERSIMPAN • EXP: ",
 	["Change Name"] = "Ganti Nama", ["Save"] = "Simpan", ["Cancel"] = "Batal",
 	["Enter your name..."] = "Masukkan nama...",
-	["Butcher Aim (Free)"] = "Butcher Aim (Gratis)",
-	["Butcher Aim (VIP)"] = "Butcher Aim (VIP)",
-	["Chain auto aim • basic"] = "Chain auto aim • dasar",
-	["Spear auto aim • basic"] = "Spear auto aim • dasar",
-	["Full: pred • range • speed • height"] = "Full: prediksi • jarak • speed • tinggi",
-	["Full: pred • range • FOV • speed"] = "Full: prediksi • jarak • FOV • speed",
-	["Detect parry • indicator • autoface"] = "Deteksi parry • indikator • autoface",
-	["Max detect • glow • ring • smooth"] = "Deteksi max • glow • ring • smooth",
-	["Track survivors on map"] = "Lacak survivor di map",
-	["Parry detect • FREE"] = "Deteksi parry • FREE",
-	["Max detect + glow • VIP"] = "Deteksi max + glow • VIP",
-	["Pred • range • speed • aim"] = "Pred • jarak • speed • bidik",
-	["Pred • range • FOV • speed"] = "Pred • jarak • FOV • speed",
-	["Less lights, effects & trees"] = "Lampu, efek & pohon dikurangi",
-	["Low graphics, FPS up"] = "Grafis low, FPS naik",
-	["Stabilize ping, less lag"] = "Stabilkan ping, kurangi lag",
-	["No fog & shadows"] = "Tanpa kabut & bayangan",
-	["Free mouse • K key"] = "Mouse bebas • tombol K",
-	["Shoulder camera DBD"] = "Kamera bahu DBD",
-	["Skip map intro camera • VIP"] = "Lewati kamera awal map • VIP",
-	["Max graphics & shadows"] = "Grafis & bayangan maksimal",
-	["Glitch + floating button"] = "Glitch + tombol melayang",
-	["Classic moonwalk • B key"] = "Moonwalk klasik • tombol B",
-	["Double ring • anti fake"] = "Ring ganda • anti fake",
-	["HIT!"] = "HIT!",
-	["PARRYING!"] = "MENANGKIS!", ["PARRYING"] = "MENANGKIS",
-	["Silent Aim Butcher (VIP)"] = "Silent Aim Butcher (VIP)",
-	["Counter Parry (VIP)"] = "Counter Parry (VIP)",
-	["ESP Generator"] = "ESP Generator", ["ESP Pallet"] = "ESP Pallet",
-	["ESP Vault"] = "ESP Vault", ["ESP SCP"] = "ESP SCP", ["ESP Bear Trap"] = "ESP Bear Trap",
-	["FOV"] = "FOV", ["Glow"] = "Glow", ["Boost FPS"] = "Boost FPS", ["Ping Booster"] = "Ping Booster",
-	["HD Mode"] = "Mode HD", ["Auto Load Config"] = "Auto Load Config",
-	["Moonwalk V2"] = "Moonwalk V2", ["Moonwalk V1"] = "Moonwalk V1",
-	["TOF FOV Aim"] = "TOF FOV Aim", ["Aim FOV"] = "FOV Bidik",
-	["Zig-Zag Dodge"] = "Zig-Zag Dodge", ["Fast Vault"] = "Fast Vault",
-	["Mode Always Vault"] = "Mode Vault Always", ["Unlimited Vault"] = "Vault Unlimited",
-	["Auto Generator"] = "Auto Generator",
-	["Mode Normal"] = "Mode Normal", ["Mode Perfect"] = "Mode Perfect",
-	["Mode Instant (VIP)"] = "Mode Instan (VIP)",
-	["TOF VIP Omni-Aim"] = "TOF VIP Omni-Aim",
-	["Camera Lock (Optional)"] = "Camera Lock (Opsional)",
-	["Auto Trap Check"] = "Cek Trap Otomatis",
-	["Legit • Instant • FREE"] = "Legit • Instan • FREE",
-	["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instan",
-	["Twist of Fate • Parry • Skill Check"] = "Twist of Fate • Parry • Skill Check",
-	["REDEEM KEY"] = "REDEEM KEY",
-	["LOCK SURVIVOR"] = "KUNCI SURVIVOR", ["LOCK"] = "KUNCI",
-	["AUTO (Nearest)"] = "AUTO (Terdekat)",
-	["Killer + realtime distance"] = "Killer + jarak real-time",
-	["VIP • pick target"] = "VIP • pilih target",
-	["Full: prediction • range • FOV • speed • drop"] = "Full: prediksi • jarak • FOV • kecepatan • drop",
-	["Free View (All Directions)"] = "Free View (Semua Arah)",
-	["Track survivor on map"] = "Lacak survivor di map",
-	["Low HP Priority"] = "Prioritas HP Rendah", ["Aim Head"] = "Aim ke Kepala",
-	["Remove lights, effects, textures & trees • FREE"] = "Hapus lampu, efek, tekstur & pohon • FREE",
-	["Fullbright, no fog & shadows • FREE"] = "Terang penuh, tanpa kabut & bayangan • FREE",
-	["Free mouse cursor • K key • FREE"] = "Kursor mouse bebas • tombol K • FREE",
-	["DBD-style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
-	["Skip Animation"] = "Skip Animasi",
-	["Max graphics, textures & shadows • VIP"] = "Grafis, tekstur & bayangan maksimal • VIP",
-	["Classic moonwalk (B key) • FREE"] = "Moonwalk klasik (tombol B) • FREE",
-	["Distance"] = "Jarak", ["Side"] = "Samping", ["Height"] = "Tinggi",
-	["Right Side"] = "Sisi Kanan", ["Lean"] = "Miring",
-	["CLICK"] = "KLIK",
-
-	-- Tambahan (v6.2) supaya semua label UI ikut diterjemahkan.
-	["SURVIVOR"] = "SURVIVOR", ["KILLER"] = "KILLER", ["MOVEMENT"] = "GERAKAN",
-	["PLAYER & TAG"] = "PLAYER & TAG",
-	["SERVER SETTING"] = "SETTING SERVER", ["SERVER SETTING VIP"] = "SETTING SERVER VIP",
-	["TWIST OF FATE (FREE)"] = "TWIST OF FATE (GRATIS)", ["TWIST OF FATE (VIP)"] = "TWIST OF FATE (VIP)",
-	["FAST VAULT"] = "VAULT CEPAT",
-	["Fast • Always • Unlimited"] = "Cepat • Selalu • Tanpa Batas",
-	["Normal • Perfect • Instant"] = "Normal • Perfect • Instan",
-	["Target killer di FOV • FREE"] = "Target killer di FOV • GRATIS",
-	["Butcher Aim"] = "Butcher Aim", ["Counter Parry"] = "Counter Parry",
-	["default / survivor / killer..."] = "default / survivor / killer...",
-	["Label progress GEN#"] = "Label progress GEN#",
-	["Omni 360° + presisi killer"] = "Omni 360° + presisi killer",
-	["Time: "] = "Waktu: ", ["Tier: "] = "Tier: ", ["User ID: "] = "User ID: ",
-	[" • Auto Load: "] = " • Auto Load: ",
-	["ROLE: FREE"] = "ROLE: GRATIS",
-	["Auto load slot"] = "Slot auto load", ["Status Fitur"] = "Status Fitur",
 }
-
--- Kamus balik: literal Indonesia di kode -> English (buat mode EN)
-local EN_DICT = {
-	["Lacak survivor di map"] = "Track survivor on map",
-	["Full: prediction • range • FOV • speed • drop • arc lewat penghalang"] = "Full: prediction • range • FOV • speed • drop",
-	["Free View (Semua Arah)"] = "Free View (All Directions)",
-	["Hapus lampu, efek, tekstur & pohon • FREE"] = "Remove lights, effects, textures & trees • FREE",
-	["Terang penuh, tanpa kabut & bayangan • FREE"] = "Fullbright, no fog & shadows • FREE",
-	["Kursor mouse bebas • tombol K • FREE"] = "Free mouse cursor • K key • FREE",
-	["Kamera bahu ala DBD • FREE"] = "DBD-style shoulder camera • FREE",
-	["Jarak"] = "Distance", ["Samping"] = "Side", ["Tinggi"] = "Height",
-	["Sisi Kanan"] = "Right Side", ["Miring"] = "Lean",
-	["Skip Animasi"] = "Skip Animation",
-	["Grafis, tekstur & bayangan maksimal • VIP"] = "Max graphics, textures & shadows • VIP",
-	["Moonwalk klasik (tombol B) • FREE"] = "Classic moonwalk (B key) • FREE",
-	["Prioritas HP Rendah"] = "Low HP Priority",
-	["Aim ke Kepala"] = "Aim Head",
-	["VIP • pilih target"] = "VIP • pick target",
-	["KLIK"] = "CLICK",
-	["Killer + jarak real-time"] = "Killer + realtime distance",
-	["Deteksi survivor parry + indicator + auto face"] = "Detect survivor parry + indicator + auto face",
-	["Deteksi maximal + pulse glow + ring jarak + smooth face"] = "Max detect + pulse glow + range ring + smooth face",
-	["Full: prediction • range • FOV • speed • drop"] = "Full: prediction • range • FOV • speed • drop",
-	["Cincin ganda • anti fake • anti miss"] = "Dual ring • anti fake • anti miss",
-	["Masukkan nama..."] = "Enter your name...",
-
-	-- Tambahan (v6.2) untuk mode EN: literal Indonesia -> English.
-	["Active slot: "] = "Active slot: ",
-	["Auto load slot"] = "Auto load slot",
-	["Cincin parry • FREE"] = "Parry ring • FREE",
-	["Config Slot Name"] = "Config Slot Name",
-	["Copy Link"] = "Copy Link",
-	["Delay Timing"] = "Delay Timing",
-	["GUI ke tengah layar"] = "Center GUI on screen",
-	["Isi transparan, outline"] = "Transparent fill, outline",
-	["Killer + realtime distance"] = "Killer + realtime distance",
-	["Loading / Memuat"] = "Loading...",
-	["Mode Always Vault"] = "Always Vault Mode",
-	["Mode Fast (No Anim)"] = "Fast Mode (No Anim)",
-	["Mode Instant"] = "Instant Mode",
-	["Mode Instant (VIP)"] = "Instant Mode (VIP)",
-	["Mode Legit"] = "Legit Mode",
-	["Mode Normal"] = "Normal Mode",
-	["Mode Perfect"] = "Perfect Mode",
-	["Multi Load Slots (tap to load):"] = "Multi Load Slots (tap to load):",
-	["Omni 360° + presisi killer"] = "Omni 360° + killer precision",
-	["Target killer di FOV • FREE"] = "Target killer in FOV • FREE",
-	["Status Fitur"] = "Feature Status",
-	["Slot auto load"] = "Auto load slot",
-	["Tampilkan Lingkaran FOV"] = "Show FOV Circle",
-	["Tampilkan Laser Bidik"] = "Show Aim Laser",
-	["Tampilkan Indikator"] = "Show Indicator",
-	["Tampilkan Ring Jarak"] = "Show Range Ring",
-	["Tampilkan Tombol Melayang V2"] = "Show Floating Button V2",
-	["Tampilkan Tombol Melayang V1"] = "Show Floating Button V1",
-	["Tampilkan Dual Ring VIP"] = "Show VIP Dual Ring",
-	["Tampilkan Ring"] = "Show Ring",
-	["Tampilkan Penanda Target"] = "Show Target Marker",
-	["Auto Hadap"] = "Auto Face",
-	["Jarak"] = "Distance", ["Kecepatan"] = "Speed",
-	["Kamera DBD"] = "Camera DBD", ["Terang Penuh"] = "Fullbright",
-	["Simpan Config"] = "Save Config", ["Muat Config"] = "Load Config",
-	["Salin Link"] = "Copy Link", ["Salin User ID"] = "Copy User ID",
-	["Reset Posisi"] = "Reset Position", ["Redeem Key VIP"] = "Redeem VIP Key",
-	["Warna Survivor"] = "Survivor Color", ["Warna Killer"] = "Killer Color",
-	["Nama & Jarak"] = "Name & Distance", ["Outline Saja"] = "Outline Only",
-	["Jarak Maks Player"] = "Player Max Distance", ["Jarak Objek"] = "Object Distance",
-	["Transparansi Isi"] = "Fill Transparency",
-	["Waktu: "] = "Time: ", ["Tier: "] = "Tier: ", ["User ID: "] = "User ID: ",
-}
-local LangRoots = {}
-SharedEnv.HanxLangCode = LangState.Code
-GUIRefs.LangBtn.Text = LangState.Code
-GUIRefs.LangBtn:SetAttribute("HanxBase", LangState.Code)
-GUIRefs.LangBtn:SetAttribute("HanxShown", LangState.Code)
 
 local function langTranslate(text)
 	if LangState.Code ~= "ID" then return text end
@@ -2541,56 +2204,11 @@ local function langTranslate(text)
 	s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
 	s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
 	s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
-	s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
-	s = string.gsub(s, "^Tier: FREE", "Tier: GRATIS")
 	return s
 end
 SharedEnv.HanxLangTranslate = langTranslate
 
-local langApplyLabel
-local function langTr(text)
-	local base = tostring(text or "")
-	-- Header section ditulis "-- JUDUL --" oleh sectionCard: terjemahkan bagian dalamnya saja.
-	local pre, inner, post = string.match(base, "^(%-%- )(.+)( %-%-)$")
-	if inner then return pre .. langTr(inner) .. post end
-	if LangState.Code == "ID" then return langTranslate(base) end
-	local e = EN_DICT[base]
-	if e then return e end
-	return base
-end
-SharedEnv.HanxTr = langTr
-
-local function langSetText(inst, base)
-	if not inst then return end
-	base = tostring(base or "")
-	inst:SetAttribute("HanxBase", base)
-	local target = langTr(base)
-	inst.Text = target
-	inst:SetAttribute("HanxShown", target)
-end
-SharedEnv.HanxSetText = langSetText
-
-local function langRegister(root)
-	if not root then return end
-	local ok = true
-	for _, r in ipairs(LangRoots) do
-		if r == root then ok = false break end
-	end
-	if ok then table.insert(LangRoots, root) end
-	pcall(function()
-		for _, d in ipairs(root:GetDescendants()) do
-			pcall(langApplyLabel, d)
-		end
-		root.DescendantAdded:Connect(function(d)
-			if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-				task.defer(function() pcall(langApplyLabel, d) end)
-			end
-		end)
-	end)
-end
-SharedEnv.HanxLangRegister = langRegister
-
-langApplyLabel = function(inst)
+local function langApplyLabel(inst)
 	if not (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then return end
 	local base = inst:GetAttribute("HanxBase")
 	local shown = inst:GetAttribute("HanxShown")
@@ -2598,7 +2216,8 @@ langApplyLabel = function(inst)
 		base = inst.Text
 		inst:SetAttribute("HanxBase", base)
 	end
-	local target = langTr(base)
+	local target = base
+	if LangState.Code == "ID" then target = langTranslate(base) end
 	if inst.Text ~= target then
 		inst.Text = target
 		inst:SetAttribute("HanxShown", target)
@@ -2606,43 +2225,18 @@ langApplyLabel = function(inst)
 end
 
 local function langApplyAll()
-	if GUIRefs.Root then
-		for _, d in ipairs(GUIRefs.Root:GetDescendants()) do
-			pcall(langApplyLabel, d)
-		end
-	end
-	for _, root in ipairs(LangRoots) do
-		if root and root.Parent then
-			for _, d in ipairs(root:GetDescendants()) do
-				pcall(langApplyLabel, d)
-			end
-		end
+	if not GUIRefs.Root then return end
+	for _, d in ipairs(GUIRefs.Root:GetDescendants()) do
+		pcall(langApplyLabel, d)
 	end
 end
 
-SharedEnv.HanxLangApplyAll = langApplyAll
-
 GUIRefs.LangBtn.MouseButton1Click:Connect(function()
 	LangState.Code = (LangState.Code == "ID") and "EN" or "ID"
-	SharedEnv.HanxLangCode = LangState.Code
 	GUIRefs.LangBtn.Text = LangState.Code
 	GUIRefs.LangBtn:SetAttribute("HanxBase", LangState.Code)
 	GUIRefs.LangBtn:SetAttribute("HanxShown", LangState.Code)
-	pcall(function()
-		if type(isfolder) == "function" and type(makefolder) == "function" and type(writefile) == "function" then
-			if not isfolder(VIP_FOLDER_NAME) then makefolder(VIP_FOLDER_NAME) end
-			writefile(VIP_FOLDER_NAME .. "/lang_" .. tostring(LocalPlayer.UserId) .. ".txt", LangState.Code)
-		end
-	end)
 	langApplyAll()
-	-- Judul & subjudul halaman aktif ikut bahasa terpilih.
-	for _, page in ipairs(GUIRefs.Pages or {}) do
-		if page.Name == GUIRefs.activePageName then
-			langSetText(GUIRefs.PageTitle, page.Name)
-			langSetText(GUIRefs.PageSubTitle, page.Subtitle)
-			break
-		end
-	end
 end)
 
 task.defer(function()
@@ -2661,21 +2255,21 @@ GUIRefs.HeaderDivider = make("Frame", {
 	BackgroundColor3 = Theme.Stroke,
 	BackgroundTransparency = 0.55,
 	BorderSizePixel = 0,
-	Position = UDim2.new(0, 14, 0, 60),
-	Size = UDim2.new(1, -28, 0, 1),
+	Position = UDim2.new(0, 18, 0, 60),
+	Size = UDim2.new(1, -36, 0, 1),
 	ZIndex = 3,
 }, GUIRefs.Right)
 
 GUIRefs.Columns = make("Frame", {
 	Name = "Columns",
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(14, 70),
-	Size = UDim2.new(1, -28, 1, -114),
+	Position = UDim2.fromOffset(18, 70),
+	Size = UDim2.new(1, -36, 1, -114),
 	ClipsDescendants = true,
 	ZIndex = 3,
 }, GUIRefs.Right)
 
-listLayout(GUIRefs.Columns, Enum.FillDirection.Horizontal, 12)
+listLayout(GUIRefs.Columns, Enum.FillDirection.Horizontal, 14)
 
 local function nextOrder(parent)
 	if not parent then return 0 end
@@ -2691,14 +2285,14 @@ local function createColumn(parent, order)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
-		Size = UDim2.new(0.5, -5, 1, 0),
+		Size = UDim2.new(0.5, -7, 1, 0),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = Theme.Stroke,
 	}, parent)
-	pad(column, 2, 2, 2, 6)
-	listLayout(column, Enum.FillDirection.Vertical, 10)
+	pad(column, 2, 2, 2, 8)
+	listLayout(column, Enum.FillDirection.Vertical, 12)
 	return column
 end
 
@@ -2708,8 +2302,8 @@ GUIRefs.RightColumn = createColumn(GUIRefs.Columns, 2)
 -- FOOTER 3 PILL SEJAJAR
 GUIRefs.FooterBar = make("Frame", {
 	Name = "FooterBar",
-	Position = UDim2.new(0, 14, 1, -36),
-	Size = UDim2.new(1, -28, 0, 26),
+	Position = UDim2.new(0, 18, 1, -36),
+	Size = UDim2.new(1, -36, 0, 26),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ZIndex = 3,
@@ -2724,7 +2318,7 @@ GUIRefs.FpsPill = make("Frame", {
 }, GUIRefs.FooterBar)
 corner(GUIRefs.FpsPill, 99)
 stroke(GUIRefs.FpsPill, Theme.Stroke, 1, 0.42)
-GUIRefs.FpsIcon = addIcon(GUIRefs.FpsPill, "gauge", 12, WHITE, UDim2.fromOffset(10, 7))
+addIcon(GUIRefs.FpsPill, "gauge", 12, WHITE, UDim2.fromOffset(10, 7))
 GUIRefs.FpsLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
@@ -2745,7 +2339,7 @@ GUIRefs.PingPill = make("Frame", {
 }, GUIRefs.FooterBar)
 corner(GUIRefs.PingPill, 99)
 stroke(GUIRefs.PingPill, Theme.Stroke, 1, 0.42)
-GUIRefs.PingIcon = addIcon(GUIRefs.PingPill, "activity", 12, WHITE, UDim2.fromOffset(10, 7))
+addIcon(GUIRefs.PingPill, "activity", 12, WHITE, UDim2.fromOffset(10, 7))
 GUIRefs.PingLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
@@ -2776,349 +2370,11 @@ GUIRefs.RoleLabel = make("TextLabel", {
 	Size = UDim2.new(1, -32, 1, 0),
 	Text = "ROLE: FREE",
 	TextColor3 = WHITE,
-	TextSize = fsz(12),
+	TextSize = fsz(10),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextWrapped = true,
+	TextTruncate = Enum.TextTruncate.AtEnd,
 }, GUIRefs.RolePill)
-
--- ================= ZOOM BAR (+ / -) DI ATAS GUI =================
-GUIRefs.ZoomBar = make("Frame", {
-	Name = "ZoomBar",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 5),
-	Size = UDim2.fromOffset(128, 26),
-	BackgroundColor3 = Theme.Section,
-	BackgroundTransparency = 0.18,
-	BorderSizePixel = 0,
-	ZIndex = 30,
-}, GUIRefs.Right)
-corner(GUIRefs.ZoomBar, 99)
-GUIRefs.ZoomStroke = stroke(GUIRefs.ZoomBar, Theme.Stroke, 1, 0.35)
-
-local function makeZoomBtn(name, text, anchorPoint, position, size)
-	return make("TextButton", {
-		Name = name,
-		AutoButtonColor = false,
-		BackgroundTransparency = 1,
-		AnchorPoint = anchorPoint,
-		Position = position,
-		Size = size,
-		Text = text,
-		TextColor3 = WHITE,
-		TextSize = 16,
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		TextScaled = false,
-		ZIndex = 31,
-	}, GUIRefs.ZoomBar)
-end
-
-GUIRefs.ZoomMinus = makeZoomBtn("ZoomMinus", "−", Vector2.new(0, 0), UDim2.fromOffset(0, 0), UDim2.fromOffset(30, 26))
-GUIRefs.ZoomPct = makeZoomBtn("ZoomPct", "100%", Vector2.new(0, 0), UDim2.fromOffset(30, 0), UDim2.new(1, -60, 1, 0))
-GUIRefs.ZoomPct.TextSize = 13
-GUIRefs.ZoomPlus = makeZoomBtn("ZoomPlus", "+", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(30, 26))
-
--- ================= TEXT POLICY (TextScaled=false, Wrapped, Constraint) =================
-GUIRefs.applyTextPolicy = function(root)
-	if not root then return end
-	local list = {}
-	if root:IsA("TextLabel") or root:IsA("TextButton") or root:IsA("TextBox") then table.insert(list, root) end
-	for _, d in ipairs(root:GetDescendants()) do
-		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then table.insert(list, d) end
-	end
-	for _, obj in ipairs(list) do
-		pcall(function() obj.TextScaled = false end)
-		pcall(function() obj.TextWrapped = true end)
-		pcall(function() obj.TextTruncate = Enum.TextTruncate.None end)
-		local isIconGlyph = iconJobOf and iconJobOf[obj] ~= nil
-		local baseSize = tonumber(obj:GetAttribute("HanxBaseTextSize"))
-		if not baseSize then
-			baseSize = tonumber(obj.TextSize) or 14
-			if (not isIconGlyph) and baseSize < 9 then baseSize = 9 end
-			pcall(function() obj:SetAttribute("HanxBaseTextSize", baseSize) end)
-		end
-		local size = baseSize
-		if not isIconGlyph then
-			size = math.clamp(math.floor(baseSize * 0.82 + 0.5), 9, baseSize)
-			pcall(function() obj.TextSize = size end)
-		end
-		local c = obj:FindFirstChildOfClass("UITextSizeConstraint")
-		if not c then
-			c = Instance.new("UITextSizeConstraint")
-			c.Parent = obj
-		end
-		pcall(function()
-			if isIconGlyph then
-				c.MaxTextSize = math.clamp(math.floor(size + 0.5), 6, 22)
-				c.MinTextSize = math.clamp(c.MaxTextSize - 2, 4, c.MaxTextSize)
-			else
-				c.MaxTextSize = math.clamp(math.floor(size + 0.5), 8, 24)
-				c.MinTextSize = math.clamp(math.floor(size - 2 + 0.5), 7, c.MaxTextSize)
-			end
-		end)
-	end
-end
-
--- ================= RESPONSIVE LAYOUT ENGINE =================
-local function getViewportSize()
-	local cam = workspace.CurrentCamera
-	local vp = (cam and cam.ViewportSize) or GUIRefs.viewport
-	if not vp or vp.X <= 0 or vp.Y <= 0 then vp = Vector2.new(1280, 720) end
-	return vp
-end
-
-GUIRefs.formatRoleLabel = function(isVip, expiringSoon, remainingSec)
-	local tr = SharedEnv.HanxLangTranslate or function(x) return x end
-	if expiringSoon then
-		if GUIRefs.compactFooter then
-			return string.format("VIP %.1fs", math.max(0, remainingSec or 0))
-		end
-		return string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
-	end
-	if GUIRefs.compactFooter then
-		return tr(isVip and "VIP" or "FREE")
-	end
-	return tr("ROLE: " .. (isVip and "VIP" or "FREE"))
-end
-
-GUIRefs.syncFooterLabels = function()
-	local fps = math.floor(tonumber(GUIRefs.currentFps) or 60)
-	local ping = math.floor(tonumber(GUIRefs.currentPingMs) or 0)
-	if GUIRefs.compactFooter then
-		GUIRefs.FpsLabel.Text = tostring(fps) .. " FPS"
-		GUIRefs.PingLabel.Text = tostring(ping) .. " ms"
-	else
-		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(fps)
-		GUIRefs.PingLabel.Text = "PING: " .. tostring(ping) .. "ms"
-	end
-end
-
-GUIRefs.applyResponsiveLayout = function()
-	if not GUIRefs.Root or not GUIRefs.Root.Parent then return end
-	local vp = getViewportSize()
-	GUIRefs.viewport = vp
-	local z = safeClamp(tonumber(GUIRefs.zoom) or 1, GUIRefs.zoomMin, GUIRefs.zoomMax)
-	GUIRefs.zoom = z
-	local margin = GUIRefs.screenMargin
-	local baseScale = computeSafeScale(vp)
-	local maxAllowed = safeClamp(
-		math.min(math.max(120, vp.X - margin * 2) / GUIRefs.baseWidth, math.max(120, vp.Y - margin * 2) / GUIRefs.baseHeight),
-		0.2, 1.0
-	)
-	GUIRefs.UIScale.Scale = math.min(baseScale * z, maxAllowed)
-	if not GUIRefs.isExpanded then
-		if GUIRefs.Root.Size.X.Offset ~= GUIRefs.baseWidth or GUIRefs.Root.Size.Y.Offset ~= GUIRefs.baseHeight then
-			GUIRefs.Root.Size = UDim2.fromOffset(GUIRefs.baseWidth, GUIRefs.baseHeight)
-		end
-		GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
-	end
-	GUIRefs.compactMode = false
-	GUIRefs.headerCompact = false
-	GUIRefs.compactFooter = false
-
-	-- Zoom bar di atas GUI
-	if GUIRefs.ZoomBar then
-		GUIRefs.ZoomBar.Position = UDim2.new(0.5, 0, 0, 5)
-		GUIRefs.ZoomBar.Size = UDim2.fromOffset(128, 26)
-		if GUIRefs.ZoomPct then
-			GUIRefs.ZoomPct.Text = tostring(math.floor(z * 100 + 0.5)) .. "%"
-		end
-	end
-
-	-- Sidebar lebar 170, kartu profil dihitung supaya teks tidak terpotong
-	local sbW, gap = 170, 10
-	local sideW = GUIRefs.baseWidth
-	local rightW = sideW - sbW - gap
-	GUIRefs.sidebarWidth = sbW
-	GUIRefs.panelGap = gap
-	GUIRefs.Sidebar.Position = UDim2.fromOffset(0, 0)
-	GUIRefs.Sidebar.Size = UDim2.new(0, sbW, 1, 0)
-	GUIRefs.Right.Position = UDim2.fromOffset(sbW + gap, 0)
-	GUIRefs.Right.Size = UDim2.new(1, -(sbW + gap), 1, 0)
-	GUIRefs.SidebarTop.Position = UDim2.fromOffset(12, 12)
-	GUIRefs.SidebarTop.Size = UDim2.new(1, -24, 0, 52)
-	if GUIRefs.SidebarLogo then
-		GUIRefs.SidebarLogo.Position = UDim2.fromOffset(0, 4)
-		GUIRefs.SidebarLogo.Size = UDim2.fromOffset(34, 34)
-	end
-	GUIRefs.TitleLabel.Position = UDim2.fromOffset(40, 4)
-	GUIRefs.TitleLabel.Size = UDim2.new(1, -40, 0, 22)
-	GUIRefs.TitleLabel.TextSize = 15
-	if GUIRefs.SidebarSubTitle then
-		GUIRefs.SidebarSubTitle.Visible = true
-		GUIRefs.SidebarSubTitle.Position = UDim2.fromOffset(40, 26)
-		GUIRefs.SidebarSubTitle.Size = UDim2.new(1, -40, 0, 24)
-		GUIRefs.SidebarSubTitle.TextSize = 9
-	end
-	GUIRefs.SearchBox.Position = UDim2.fromOffset(12, 68)
-	GUIRefs.SearchBox.Size = UDim2.new(1, -24, 0, 32)
-	if GUIRefs.SearchIcon then GUIRefs.SearchIcon.Position = UDim2.fromOffset(8, 8.5) end
-	GUIRefs.SearchInput.Position = UDim2.fromOffset(28, 0)
-	GUIRefs.SearchInput.Size = UDim2.new(1, -34, 1, 0)
-	GUIRefs.SearchInput.TextSize = 10
-
-	local function setFinalTextSize(obj, sz)
-		if not obj then return end
-		obj.TextSize = sz
-		local c = obj:FindFirstChildOfClass("UITextSizeConstraint")
-		if c then
-			c.MaxTextSize = sz
-			c.MinTextSize = math.max(6, sz - 2)
-		end
-	end
-
-	-- Kartu profil modern: avatar 40 + nama + handle + chip meta
-	local cardW = sbW - 24
-	local nameX = 63
-	local nameW = math.max(40, cardW - nameX - 31)
-	local nameLines = math.max(1, math.ceil(#tostring(GUIRefs.ProfileName.Text or "") * 6.6 / nameW))
-	local handleY = 11 + nameLines * 15 + 2
-	local handleLines = math.max(1, math.ceil(#tostring(GUIRefs.ProfileHandle.Text or "") * 5.4 / nameW))
-	local metaW = cardW - 20 - 16
-	local metaLines = math.max(1, math.ceil(#tostring(GUIRefs.ProfileMeta.Text or "") * 5.6 / metaW))
-	local metaBoxH = math.max(23, metaLines * 13 + 8)
-	local metaY = math.max(64, handleY + handleLines * 12 + 5)
-	local profileH = math.max(95, metaY + metaBoxH + 10)
-	local profileBottom = 8
-	GUIRefs.ProfileCard.Position = UDim2.new(0, 12, 1, -(profileH + profileBottom))
-	GUIRefs.ProfileCard.Size = UDim2.new(1, -24, 0, profileH)
-	if GUIRefs.ProfileAvatarHolder then
-		GUIRefs.ProfileAvatarHolder.Position = UDim2.fromOffset(10, 12)
-		GUIRefs.ProfileAvatarHolder.Size = UDim2.fromOffset(44, 44)
-	end
-	if GUIRefs.ProfileOnlineDot then
-		GUIRefs.ProfileOnlineDot.Position = UDim2.fromOffset(45, 45)
-		GUIRefs.ProfileOnlineDot.Size = UDim2.fromOffset(11, 11)
-	end
-	GUIRefs.ProfileActionBtn.AnchorPoint = Vector2.new(1, 0)
-	GUIRefs.ProfileActionBtn.Position = UDim2.new(1, -10, 0, 12)
-	GUIRefs.ProfileActionBtn.Size = UDim2.fromOffset(24, 24)
-	GUIRefs.ProfileName.Position = UDim2.fromOffset(nameX, 11)
-	GUIRefs.ProfileName.Size = UDim2.new(1, -(nameX + 31), 0, 0)
-	GUIRefs.ProfileName.AutomaticSize = Enum.AutomaticSize.Y
-	setFinalTextSize(GUIRefs.ProfileName, 13)
-	GUIRefs.ProfileHandle.Visible = true
-	GUIRefs.ProfileHandle.Position = UDim2.fromOffset(nameX, handleY)
-	GUIRefs.ProfileHandle.Size = UDim2.new(1, -(nameX + 31), 0, 0)
-	GUIRefs.ProfileHandle.AutomaticSize = Enum.AutomaticSize.Y
-	setFinalTextSize(GUIRefs.ProfileHandle, 9)
-	if GUIRefs.ProfileMetaBox then
-		GUIRefs.ProfileMetaBox.Position = UDim2.fromOffset(10, metaY)
-		GUIRefs.ProfileMetaBox.Size = UDim2.new(1, -20, 0, metaBoxH)
-	end
-	GUIRefs.ProfileMeta.Visible = true
-	GUIRefs.ProfileMeta.Position = UDim2.fromOffset(8, 0)
-	GUIRefs.ProfileMeta.Size = UDim2.new(1, -16, 1, 0)
-	GUIRefs.ProfileMeta.AutomaticSize = Enum.AutomaticSize.None
-	GUIRefs.ProfileMeta.TextYAlignment = Enum.TextYAlignment.Center
-	setFinalTextSize(GUIRefs.ProfileMeta, 9)
-	GUIRefs.NavScroll.Position = UDim2.fromOffset(12, 116)
-	GUIRefs.NavScroll.Size = UDim2.new(1, -24, 1, -(116 + profileH + profileBottom + 6))
-
-	-- Header & kolom lebar (landscape)
-	local rPad = 10
-	local headerY = 33
-	local phW = rightW - rPad * 2
-	local subText = tostring(GUIRefs.PageSubTitle.Text or "")
-	local subW = math.max(80, phW - 270)
-	local subLines = math.max(1, math.ceil((#subText * 6.2) / subW))
-	local subH = math.max(14, subLines * 13)
-	local headerH = math.max(40, 22 + subH + 1)
-	local dividerY = headerY + headerH + 2
-	local columnsY = dividerY + 4
-	GUIRefs.PageHeader.Position = UDim2.fromOffset(rPad, headerY)
-	GUIRefs.PageHeader.Size = UDim2.new(1, -rPad * 2, 0, headerH)
-	GUIRefs.PageTitle.Position = UDim2.fromOffset(0, 0)
-	GUIRefs.PageTitle.Size = UDim2.new(1, -270, 0, 18)
-	setFinalTextSize(GUIRefs.PageTitle, 15)
-	GUIRefs.PageSubTitle.Position = UDim2.fromOffset(0, 19)
-	GUIRefs.PageSubTitle.Size = UDim2.new(1, -270, 0, 0)
-	GUIRefs.PageSubTitle.AutomaticSize = Enum.AutomaticSize.Y
-	setFinalTextSize(GUIRefs.PageSubTitle, 9)
-	GUIRefs.DragHeaderStrip.Position = UDim2.fromOffset(0, 0)
-	GUIRefs.DragHeaderStrip.Size = UDim2.new(1, -264, 1, 0)
-	GUIRefs.Close.AnchorPoint = Vector2.new(1, 0.5)
-	GUIRefs.Close.Position = UDim2.new(1, 0, 0.5, 0)
-	GUIRefs.Close.Size = UDim2.fromOffset(30, 30)
-	GUIRefs.Minimize.AnchorPoint = Vector2.new(1, 0.5)
-	GUIRefs.Minimize.Position = UDim2.new(1, -36, 0.5, 0)
-	GUIRefs.Minimize.Size = UDim2.fromOffset(30, 30)
-	GUIRefs.ExpandBtn.AnchorPoint = Vector2.new(1, 0.5)
-	GUIRefs.ExpandBtn.Position = UDim2.new(1, -72, 0.5, 0)
-	GUIRefs.ExpandBtn.Size = UDim2.fromOffset(30, 30)
-	GUIRefs.LangBtn.AnchorPoint = Vector2.new(1, 0.5)
-	GUIRefs.LangBtn.Position = UDim2.new(1, -222, 0.5, 0)
-	GUIRefs.LangBtn.Size = UDim2.fromOffset(42, 30)
-	GUIRefs.LangBtn.TextSize = 11
-	GUIRefs.VipBadge.AnchorPoint = Vector2.new(1, 0.5)
-	GUIRefs.VipBadge.Position = UDim2.new(1, -112, 0.5, 0)
-	GUIRefs.VipBadge.Size = UDim2.fromOffset(106, 30)
-	GUIRefs.VipBadge.Visible = true
-	GUIRefs.HeaderDivider.Position = UDim2.new(0, rPad, 0, dividerY)
-	GUIRefs.HeaderDivider.Size = UDim2.new(1, -rPad * 2, 0, 1)
-	GUIRefs.Columns.Position = UDim2.fromOffset(rPad, columnsY)
-	GUIRefs.Columns.Size = UDim2.new(1, -rPad * 2, 1, -(columnsY + 38))
-
-	-- Footer 3 pill seperti semula
-	GUIRefs.FooterBar.Position = UDim2.new(0, rPad, 1, -32)
-	GUIRefs.FooterBar.Size = UDim2.new(1, -rPad * 2, 0, 24)
-	GUIRefs.FpsPill.Position = UDim2.new(0, 0, 0, 0)
-	GUIRefs.FpsPill.Size = UDim2.new(0.24, -5, 1, 0)
-	GUIRefs.PingPill.Position = UDim2.new(0.24, 2.5, 0, 0)
-	GUIRefs.PingPill.Size = UDim2.new(0.32, -5, 1, 0)
-	GUIRefs.RolePill.Position = UDim2.new(0.56, 2.5, 0, 0)
-	GUIRefs.RolePill.Size = UDim2.new(0.44, -2.5, 1, 0)
-	for _, ic in ipairs({ GUIRefs.FpsIcon, GUIRefs.PingIcon, GUIRefs.RolePillIcon }) do
-		if ic then ic.Visible = true end
-	end
-	for _, lb in ipairs({ GUIRefs.FpsLabel, GUIRefs.PingLabel, GUIRefs.RoleLabel }) do
-		lb.Position = UDim2.fromOffset(26, 0)
-		lb.Size = UDim2.new(1, -30, 1, 0)
-		lb.TextXAlignment = Enum.TextXAlignment.Left
-		setFinalTextSize(lb, 9)
-	end
-	if GUIRefs.syncFooterLabels then GUIRefs.syncFooterLabels() end
-	if GUIRefs.RoleLabel and GUIRefs.formatRoleLabel then
-		local rem = State.ExpiresAt and (State.ExpiresAt - os.clock()) or nil
-		GUIRefs.RoleLabel.Text = GUIRefs.formatRoleLabel(State.IsVip == true, State.ExpiringSoon == true, rem)
-	end
-
-	if type(GUIRefs.reflowColumns) == "function" then GUIRefs.reflowColumns(false) end
-	GUIRefs.LeftColumn.Size = UDim2.new(0.5, -6, 1, 0)
-	GUIRefs.RightColumn.Size = UDim2.new(0.5, -6, 1, 0)
-	GUIRefs.RightColumn.Visible = true
-
-	if GUIRefs.ConfirmBox then
-		GUIRefs.ConfirmBox.Size = UDim2.fromOffset(340, 150)
-	end
-	if GUIRefs.ProfileNamePopup and GUIRefs.ProfileNamePopup.Parent then
-		GUIRefs.ProfileNamePopup.Size = UDim2.fromOffset(320, 140)
-	end
-	lockRootInsideScreen()
-end
-
-local function changeZoom(delta)
-	local z = safeClamp((GUIRefs.zoom or 1) + delta, GUIRefs.zoomMin, GUIRefs.zoomMax)
-	GUIRefs.zoom = math.floor(z * 100 + 0.5) / 100
-	if GUIRefs.isExpanded then
-		GUIRefs.isExpanded = false
-		if GUIRefs.savedPreExpandSize then GUIRefs.Root.Size = GUIRefs.savedPreExpandSize end
-		if GUIRefs.savedPreExpandPos then GUIRefs.Root.Position = GUIRefs.savedPreExpandPos end
-		GUIRefs.savedPreExpandSize = nil
-		GUIRefs.savedPreExpandPos = nil
-	end
-	GUIRefs.applyResponsiveLayout()
-end
-
-GUIRefs.changeZoom = changeZoom
-trackConn(GUIRefs.ZoomMinus.MouseButton1Click:Connect(function() changeZoom(-0.1) end))
-trackConn(GUIRefs.ZoomPlus.MouseButton1Click:Connect(function() changeZoom(0.1) end))
-trackConn(GUIRefs.ZoomPct.MouseButton1Click:Connect(function()
-	GUIRefs.zoom = 1
-	GUIRefs.applyResponsiveLayout()
-end))
 
 local DynamicVipHooks = {}
 local PageSyncHooks = {}
@@ -3130,8 +2386,6 @@ local function refreshToggleVisuals()
 end
 local animTick = 0
 local lastVipHookState = nil
-local lastVipHooksKey = nil
-local lastVipExpRatio = nil
 
 --=====BASE ESP & KILLER PARRY/TRACKER VIP======----
 local EspHighlights = {}
@@ -3202,6 +2456,7 @@ local function ensureTrackerGui()
 	return bb
 end
 
+local lastParryAt = 0
 trackConn(RunService.Heartbeat:Connect(function()
 	if unloaded or not isTokenValid() then return end
 
@@ -3312,11 +2567,7 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	GUIRefs.VipBadgeStroke.Transparency = expiringSoon and 0.18 or 0.32
 	GUIRefs.VipBadge.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Control
 	GUIRefs.VipExpBar.BackgroundColor3 = Theme.Accent
-	local expQ = isVip and (math.floor(ratio * 100 + 0.5) / 100) or 0
-	if lastVipExpRatio ~= expQ then
-		lastVipExpRatio = expQ
-		tween(GUIRefs.VipExpBar, { Size = UDim2.new(expQ, 0, 1, 0) }, 0.16)
-	end
+	tween(GUIRefs.VipExpBar, { Size = isVip and UDim2.new(ratio, 0, 1, 0) or UDim2.new(0, 0, 1, 0) }, 0.16)
 
 	GUIRefs.SidebarOutline.Color = Theme.Stroke
 	GUIRefs.SidebarOutline.Transparency = 0.32
@@ -3325,18 +2576,13 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	GUIRefs.RolePillStroke.Color = Theme.Stroke
 	GUIRefs.RolePillStroke.Transparency = 0.38
 
-	local trTxt0 = SharedEnv.HanxLangTranslate or function(x) return x end
-	if GUIRefs.formatRoleLabel then
-		GUIRefs.RoleLabel.Text = GUIRefs.formatRoleLabel(isVip, expiringSoon, remainingSec)
-	else
-		GUIRefs.RoleLabel.Text = expiringSoon
-			and string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
-			or trTxt0("ROLE: " .. State.RoleText)
-	end
+	GUIRefs.RoleLabel.Text = expiringSoon
+		and string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
+		or ("ROLE: " .. State.RoleText)
 	GUIRefs.RoleLabel.TextColor3 = WHITE
 	GUIRefs.RolePill.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Control
 
-	GUIRefs.ProfileHandle.Text = "@" .. (GUIRefs.MaskUsername and GUIRefs.MaskUsername(LocalPlayer.Name) or tostring(LocalPlayer.Name)) .. " [" .. State.RoleText .. "]"
+	GUIRefs.ProfileHandle.Text = "@" .. tostring(LocalPlayer.Name) .. " [" .. State.RoleText .. "]"
 
 	local elapsedStr = formatDuration(os.clock() - (State.StartedAt or os.clock()))
 	local vipStr = "--:--"
@@ -3345,20 +2591,11 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	elseif isVip then
 		vipStr = "ALL"
 	end
-	GUIRefs.ProfileMeta.Text = trTxt0("Time: ") .. elapsedStr .. " | VIP: " .. vipStr
+	GUIRefs.ProfileMeta.Text = "Time: " .. elapsedStr .. " | VIP: " .. vipStr
 	GUIRefs.ProfileMeta.TextColor3 = WHITE
 
-	-- [HEMAT] refresh visual semua row cuma saat status VIP / expiring berubah,
-	-- atau saat hub kebuka dan timer expiring masih jalan. Dulu dipanggil tiap 0.45s
-	-- untuk semua row (ratusan tween per detik) walau hub ketutup.
-	local hubOpen = GUIRefs.Root ~= nil and GUIRefs.Root.Visible == true
-	local hooksKey = tostring(isVip) .. "|" .. tostring(expiringSoon)
-	local runHooks = (lastVipHooksKey ~= hooksKey) or (expiringSoon and hubOpen)
-	lastVipHooksKey = hooksKey
-	if runHooks then
-		for _, fn in ipairs(DynamicVipHooks) do
-			pcall(fn, isVip, expiringSoon, remainingSec, pulse)
-		end
+	for _, fn in ipairs(DynamicVipHooks) do
+		pcall(fn, isVip, expiringSoon, remainingSec, pulse)
 	end
 end
 
@@ -3384,6 +2621,7 @@ local function tickVipState()
 			State.RedeemLocked = false
 			State.StatusMsg = "Key expired — VIP unsaved, FREE active"
 			FeatureState.KillerOutline = false
+			FeatureState.AutoParry = false
 			FeatureState.Tracker = false
 			FeatureState.TofVipEnable = false
 			isVip = false
@@ -3433,51 +2671,30 @@ local function sectionCard(parent, titleText, accent)
 	local cleanTitle = safeToString(titleText, "SECTION")
 	local outer = make("Frame", {
 		Name = "Section_" .. string.gsub(cleanTitle, "%W", ""),
-		BackgroundColor3 = Color3.fromRGB(24, 13, 52),
-		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Theme.Section,
+		BackgroundTransparency = 0.28,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parent),
 	}, parent)
-	corner(outer, 14)
-	local pageCol = accent or Color3.fromRGB(190, 172, 255)
-	stroke(outer, Color3.fromRGB(132, 96, 240), 1.1, 0.45)
-	pad(outer, 8, 8, 8, 8)
-	listLayout(outer, Enum.FillDirection.Vertical, 6)
+	corner(outer, 16)
+	local pageCol = accent or Color3.fromRGB(234, 236, 242)
+	stroke(outer, pageCol, 1.15, 0.35)
+	pad(outer, 12, 12, 10, 12)
+	listLayout(outer, Enum.FillDirection.Vertical, 8)
 
-	local header = make("Frame", {
-		Name = "SectionHeader",
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 0,
-	}, outer)
-	local bar = make("Frame", {
-		Name = "AccentBar",
-		BackgroundColor3 = pageCol,
-		BackgroundTransparency = 0.08,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(3, 10),
-		Position = UDim2.fromOffset(1, 2),
-	}, header)
-	corner(bar, 2)
-
-	local secTitle = make("TextLabel", {
-		Name = "SectionTitle",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(9, 0),
-		Size = UDim2.new(1, -9, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = string.upper(cleanTitle),
+		Size = UDim2.new(1, 0, 0, 16),
+		Text = "-- " .. string.upper(cleanTitle) .. " --",
 		TextColor3 = pageCol,
-		TextSize = fsz(11),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-	}, header)
-	make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 9 }, secTitle)
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		LayoutOrder = 0,
+	}, outer)
 
 	return outer
 end
@@ -3491,139 +2708,95 @@ local function addFeatureRow(parentSection, opts)
 	local defaultOn = (opts.Default == true)
 	local subControls = opts.Controls or {}
 
-	-- Fitur langsung masuk ke grupnya (tanpa kartu judul kosong tambahan).
-
 	local enabled = false
 
 	local card = make("Frame", {
 		Name = "Row_" .. string.gsub(titleText, "%W", ""),
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.22,
+		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parentSection),
 	}, parentSection)
-	corner(card, 12)
-	local cStroke = stroke(card, vipRequired and Color3.fromRGB(255, 198, 96) or Color3.fromRGB(140, 104, 245), 1.1, 0.42)
+	corner(card, 14)
+	local cStroke = stroke(card, Theme.Stroke, 1, 0.44)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
 	local topRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 60),
 		LayoutOrder = 1,
 	}, card)
-	pad(topRow, 8, 8, 6, 6)
-	local topLayout = listLayout(topRow, Enum.FillDirection.Horizontal, 6)
-	topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	pad(topRow, 10, 10, 0, 0)
 
-	-- Baris info: badge ikon + deskripsi di kiri, tombol di kanan.
-	local infoRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -100, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 0,
-	}, topRow)
-	local infoLayout = listLayout(infoRow, Enum.FillDirection.Horizontal, 7)
-	infoLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-
-	local iconBadge = make("Frame", {
-		BackgroundColor3 = vipRequired and Color3.fromRGB(110, 74, 22) or Color3.fromRGB(62, 40, 136),
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(26, 26),
-		LayoutOrder = 0,
-	}, infoRow)
-	corner(iconBadge, 8)
-	stroke(iconBadge, vipRequired and Color3.fromRGB(255, 205, 110) or Color3.fromRGB(170, 138, 255), 1.1, 0.35)
-	addIcon(iconBadge, vipRequired and "crown" or iconName, 13, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-	local textBlock = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -33, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 1,
-	}, infoRow)
-	listLayout(textBlock, Enum.FillDirection.Vertical, 1)
+	addIcon(topRow, vipRequired and "crown" or iconName, 15, WHITE, UDim2.fromOffset(2, 15))
 
 	local rowTitle = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(24, 11),
+		Size = UDim2.new(1, -116, 0, 18),
 		Text = titleText,
 		TextColor3 = WHITE,
-		TextSize = 13,
+		TextSize = fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 0,
-	}, textBlock)
-	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, rowTitle)
+		TextScaled = true,
+	}, topRow)
+	make("UITextSizeConstraint", { MaxTextSize = fsz(12), MinTextSize = 7 }, rowTitle)
 
 	local rowSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(24, 31),
+		Size = UDim2.new(1, -116, 0, 16),
 		Text = subText,
 		TextColor3 = Theme.Muted,
-		TextSize = 12,
+		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
-	}, textBlock)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, rowSub)
-
-	-- Baris kontrol di kanan: tombol setelan + pill FREE/VIP/ON.
-	local controlsRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(100, 28),
-		LayoutOrder = 1,
+		TextScaled = true,
 	}, topRow)
+	make("UITextSizeConstraint", { MaxTextSize = fsz(9.5), MinTextSize = 7 }, rowSub)
 
 	local expandBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.2,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(28, 28),
+		BackgroundTransparency = 0.25,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -62, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
 		Text = "",
-	}, controlsRow)
-	corner(expandBtn, 8)
-	local expStroke = stroke(expandBtn, Color3.fromRGB(130, 100, 230), 1, 0.45)
+	}, topRow)
+	corner(expandBtn, 9)
+	local expStroke = stroke(expandBtn, Theme.Stroke, 1, 0.42)
 	addIcon(expandBtn, "sliders-horizontal", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	addHover(expandBtn, Theme.Section, Theme.Hover, expStroke, WHITE)
 
 	local pillBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = vipRequired and Theme.GoldSoft or Theme.FreePillBg,
-		BackgroundTransparency = 0.18,
+		BackgroundTransparency = 0.22,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(62, 28),
+		Size = UDim2.fromOffset(54, 28),
 		Text = "",
-	}, controlsRow)
+	}, topRow)
 	corner(pillBtn, 99)
-			local pillStroke = stroke(pillBtn, vipRequired and Color3.fromRGB(255, 205, 110) or Color3.fromRGB(90, 230, 205), 1, 0.35)
+	local pillStroke = stroke(pillBtn, Theme.Stroke, 1, 0.35)
 	local pillGlow = stroke(pillBtn, Theme.Accent, 2, 1)
 
-	local pillIcon = addIcon(pillBtn, vipRequired and "lock" or "sparkles", 11, WHITE, UDim2.fromOffset(6, 8.5))
+	-- Ukuran genap + posisi bulat: ikon 11px di tengah 28px berada di setengah piksel dan terlihat berkedut di HP.
+	local pillIcon = addIcon(pillBtn, vipRequired and "lock" or "sparkles", 12, WHITE, UDim2.fromOffset(6, 8))
 	local pillLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(19, 0),
 		Size = UDim2.new(1, -21, 1, 0),
 		Text = vipRequired and "VIP" or "FREE",
 		TextColor3 = WHITE,
-		TextSize = 12,
+		TextSize = fsz(9.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextScaled = false,
 	}, pillBtn)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 9 }, pillLabel)
 
 	local drawer = make("Frame", {
 		Name = "SubDrawer",
@@ -3634,14 +2807,14 @@ local function addFeatureRow(parentSection, opts)
 		ClipsDescendants = true,
 		LayoutOrder = 2,
 	}, card)
-	pad(drawer, 6, 6, 2, 6)
-	listLayout(drawer, Enum.FillDirection.Vertical, 6)
+	pad(drawer, 10, 10, 2, 10)
+	listLayout(drawer, Enum.FillDirection.Vertical, 7)
 
 	local powerRow = make("Frame", {
 		Name = "PowerRow",
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 34),
 		LayoutOrder = 0,
 	}, drawer)
 	corner(powerRow, 11)
@@ -3653,11 +2826,9 @@ local function addFeatureRow(parentSection, opts)
 		Size = UDim2.new(1, -72, 1, 0),
 		Text = "Status Fitur",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
 	}, powerRow)
 
 	local powerBtn = make("TextButton", {
@@ -3666,10 +2837,10 @@ local function addFeatureRow(parentSection, opts)
 		BackgroundColor3 = Theme.Off,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(56, 30),
+		Size = UDim2.fromOffset(48, 26),
 		Text = "",
 		TextColor3 = Theme.Muted,
-		TextSize = 14,
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamBold,
 	}, powerRow)
 	corner(powerBtn, 99)
@@ -3695,8 +2866,8 @@ local function addFeatureRow(parentSection, opts)
 		if lastVisualKey == visKey then return end
 		lastVisualKey = visKey
 		if vipRequired then
-			cStroke.Color = unlocked and Color3.fromRGB(255, 198, 96) or Theme.Stroke
-			cStroke.Transparency = unlocked and 0.3 or 0.5
+			cStroke.Color = Theme.Stroke
+			cStroke.Transparency = unlocked and 0.34 or 0.48
 							if unlocked then
 					setIconGlyph(pillIcon, enabled and "check" or "crown", 12, WHITE)
 					pillLabel.Text = enabled and "ON" or "VIP"
@@ -3718,7 +2889,7 @@ local function addFeatureRow(parentSection, opts)
 			cStroke.Color = Theme.Stroke
 			cStroke.Transparency = 0.44
 			setIconGlyph(pillIcon, enabled and "check" or "sparkles", 12, WHITE)
-			pillLabel.Text = enabled and "ON" or ((SharedEnv.HanxTr or function(x) return x end)("FREE"))
+			pillLabel.Text = enabled and "ON" or "FREE"
 			pillLabel.TextColor3 = WHITE
 			pillStroke.Color = Theme.Stroke
 			tween(pillBtn, { BackgroundColor3 = enabled and Theme.AccentDeep or Theme.FreePillBg }, 0.18)
@@ -3798,27 +2969,23 @@ local function addFeatureRow(parentSection, opts)
 			local subRow = make("Frame", {
 				BackgroundColor3 = Theme.Section,
 				BackgroundTransparency = 0.28,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(1, 0, 0, 32),
 				LayoutOrder = idx,
 			}, drawer)
 			corner(subRow, 10)
-			pad(subRow, 10, 10, 8, 8)
+			pad(subRow, 10, 10, 0, 0)
 			stroke(subRow, Theme.Stroke, 1, 0.45)
 
-			local subLbl = make("TextLabel", {
+			make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -58, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(1, -54, 1, 0),
 				Text = safeToString(ctrl.Label, "Option"),
 				TextColor3 = WHITE,
-				TextSize = fsz(13),
+				TextSize = fsz(10.5),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				TextScaled = false,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, subRow)
-			make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, subLbl)
 
 			local st = (ctrl.GetState and ctrl.GetState()) or (ctrl.Default == true)
 			local tBtn = make("TextButton", {
@@ -3826,7 +2993,7 @@ local function addFeatureRow(parentSection, opts)
 				BackgroundColor3 = st and Theme.Accent or Theme.Off,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(48, 24),
+				Size = UDim2.fromOffset(46, 22),
 				Text = "",
 			}, subRow)
 			corner(tBtn, 99)
@@ -3834,15 +3001,15 @@ local function addFeatureRow(parentSection, opts)
 
 			local knob = make("Frame", {
 				BackgroundColor3 = WHITE,
-				Position = st and UDim2.new(1, -22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+				Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
-				Size = UDim2.fromOffset(18, 18),
+				Size = UDim2.fromOffset(16, 16),
 			}, tBtn)
 			corner(knob, 99)
 
 			local function drawToggle()
 				tween(tBtn, { BackgroundColor3 = st and Theme.Accent or Theme.Off }, 0.14)
-				tween(knob, { Position = st and UDim2.new(1, -22, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, 0.14)
+				tween(knob, { Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, 0.14)
 				tGlow.Transparency = st and 0.4 or 1
 			end
 
@@ -3878,110 +3045,58 @@ local function addFeatureRow(parentSection, opts)
 
 			local sRow = make("Frame", {
 				BackgroundColor3 = Theme.Section,
-				BackgroundTransparency = 0.4,
-				Size = UDim2.new(1, 0, 0, 52),
+				BackgroundTransparency = 0.28,
+				Size = UDim2.new(1, 0, 0, 44),
 				LayoutOrder = idx,
 			}, drawer)
-			corner(sRow, 12)
-			pad(sRow, 9, 9, 6, 4)
-			stroke(sRow, Color3.fromRGB(120, 84, 220), 1, 0.55)
+			corner(sRow, 10)
+			pad(sRow, 10, 10, 6, 6)
+			stroke(sRow, Theme.Stroke, 1, 0.45)
 
-			local sLbl = make("TextLabel", {
+			make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(0.62, -4, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(0.65, 0, 0, 15),
 				Text = safeToString(ctrl.Label, "Slider"),
 				TextColor3 = WHITE,
-				TextSize = fsz(13),
+				TextSize = fsz(10.5),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				TextScaled = false,
 			}, sRow)
-			make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, sLbl)
 
 			local vLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0),
-				Position = ctrl.StepButtons and UDim2.new(1, -68, 0, 0) or UDim2.new(1, 0, 0, 0),
-				Size = ctrl.StepButtons and UDim2.new(0.5, 0, 0, 0) or UDim2.new(0.38, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
+				Position = ctrl.StepButtons and UDim2.new(1, -62, 0, 0) or UDim2.new(1, 0, 0, 0),
+				Size = ctrl.StepButtons and UDim2.new(0.5, 0, 0, 15) or UDim2.new(0.35, 0, 0, 15),
 				Text = tostring(curV) .. safeToString(ctrl.Suffix, ""),
-				TextColor3 = Color3.fromRGB(206, 190, 255),
-				TextSize = fsz(13),
+				TextColor3 = WHITE,
+				TextSize = fsz(10),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				TextWrapped = true,
-				TextScaled = false,
 			}, sRow)
 
 			local bar = make("TextButton", {
 				AutoButtonColor = false,
 				Text = "",
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(0, 28),
-				Size = UDim2.new(1, 0, 0, 18),
-			}, sRow)
-			local track = make("Frame", {
-				BackgroundColor3 = Color3.fromRGB(18, 9, 38),
-				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 0, 0.5, 0),
+				BackgroundColor3 = Theme.Off,
+				Position = UDim2.fromOffset(0, 22),
 				Size = UDim2.new(1, 0, 0, 6),
-				ZIndex = 2,
-			}, bar)
-			corner(track, 99)
+			}, sRow)
+			corner(bar, 99)
 
 			local ratio = safeClamp((curV - minV) / (maxV - minV), 0, 1)
 			local fill = make("Frame", {
-				BackgroundColor3 = Color3.fromRGB(150, 110, 255),
+				BackgroundColor3 = WHITE,
 				Size = UDim2.new(ratio, 0, 1, 0),
 				BorderSizePixel = 0,
-				ZIndex = 3,
-			}, track)
+			}, bar)
 			corner(fill, 99)
-			local fillGrad = Instance.new("UIGradient")
-			fillGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
-			})
-			fillGrad.Parent = fill
-			local thumb = make("Frame", {
-				BackgroundColor3 = WHITE,
-				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(ratio, 0, 0.5, 0),
-				Size = UDim2.fromOffset(14, 14),
-				ZIndex = 4,
-			}, track)
-			corner(thumb, 99)
-			local thumbStroke = stroke(thumb, Color3.fromRGB(150, 110, 255), 2, 0.1)
-			local function styleSlider(r)
-				if r >= 0.995 then
-					fillGrad.Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 38, 58)),
-						ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 118, 96)),
-					})
-					thumbStroke.Color = Color3.fromRGB(255, 96, 96)
-					vLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
-				else
-					fillGrad.Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
-						ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
-					})
-					thumbStroke.Color = Color3.fromRGB(150, 110, 255)
-					vLbl.TextColor3 = Color3.fromRGB(206, 190, 255)
-				end
-			end
-			styleSlider(ratio)
 
 			local dragging = false
 			local function setCurVal(newVal)
 				curV = safeClamp(newVal, minV, maxV)
 				local r = safeClamp((curV - minV) / (maxV - minV), 0, 1)
-				styleSlider(r)
 				tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.08)
-				tween(thumb, { Position = UDim2.new(r, 0, 0.5, 0) }, 0.08)
 				vLbl.Text = tostring(curV) .. safeToString(ctrl.Suffix, "")
 				invokeCallback(ctrl.Key, curV)
 			end
@@ -3993,9 +3108,7 @@ local function addFeatureRow(parentSection, opts)
 				if nv ~= curV then
 					curV = nv
 					local r = safeClamp((curV - minV) / (maxV - minV), 0, 1)
-					styleSlider(r)
 					tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.08)
-				tween(thumb, { Position = UDim2.new(r, 0, 0.5, 0) }, 0.08)
 					vLbl.Text = tostring(curV) .. safeToString(ctrl.Suffix, "")
 				end
 			end)
@@ -4017,10 +3130,10 @@ local function addFeatureRow(parentSection, opts)
 						Font = Enum.Font.GothamBold,
 						BackgroundColor3 = Theme.Control,
 						BackgroundTransparency = 0.15,
-						Position = UDim2.new(1, dx, 0, 0),
-						Size = UDim2.fromOffset(30, 24),
+						Position = UDim2.new(1, dx, 0, -2),
+						Size = UDim2.fromOffset(27, 20),
 					}, sRow)
-					corner(b, 8)
+					corner(b, 7)
 					stroke(b, Theme.Stroke, 1, 0.35)
 					trackConn(b.Activated:Connect(function()
 						if not canUse() then pulseLockedCard(card, pillIcon); return end
@@ -4028,8 +3141,8 @@ local function addFeatureRow(parentSection, opts)
 					end))
 					return b
 				end
-				mkStepBtn("-", -64, -step)
-				mkStepBtn("+", -32, step)
+				mkStepBtn("-", -58, -step)
+				mkStepBtn("+", -29, step)
 			end
 
 			trackConn(bar.InputBegan:Connect(function(inp)
@@ -4069,66 +3182,47 @@ local function addLinkCard(parent, titleText, iconName, linkText, key)
 	local card = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 86),
 		LayoutOrder = nextOrder(parent),
 	}, parent)
 	corner(card, 16)
 	local cStroke = stroke(card, Theme.Stroke, 1.05, 0.4)
-	pad(card, 10, 10, 10, 10)
-	listLayout(card, Enum.FillDirection.Vertical, 5)
+	pad(card, 12, 12, 10, 10)
 
-	local titleRow = make("Frame", {
+	addIcon(card, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 1))
+
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 0,
-	}, card)
-	local titleIcon = addIcon(titleRow, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 1))
-	titleIcon.LayoutOrder = 0
-	local titleLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -20, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 0, 17),
 		Text = safeToString(titleText, "LINK"),
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(11.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
-	}, titleRow)
-	local titleLayout = listLayout(titleRow, Enum.FillDirection.Horizontal, 6)
-	titleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12 }, titleLbl)
+	}, card)
 
-	local linkLbl = make("TextLabel", {
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(0, 18),
+		Size = UDim2.new(1, 0, 0, 14),
 		Text = cleanLink,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(12),
+		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, card)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, linkLbl)
 
 	local copyBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
-		Size = UDim2.new(1, 0, 0, 32),
+		Position = UDim2.fromOffset(0, 38),
+		Size = UDim2.new(1, 0, 0, 26),
 		Text = "Copy Link",
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 2,
 	}, card)
 	corner(copyBtn, 10)
 	addHover(copyBtn, Theme.Accent, Theme.Hover, cStroke, WHITE)
@@ -4151,61 +3245,11 @@ local function clearColumns()
 	table.clear(DynamicVipHooks)
 	table.clear(PageSyncHooks)
 	lastVipHookState = nil
-	lastVipHooksKey = nil
-	lastVipExpRatio = nil
-	GUIRefs.LeftColumn.CanvasPosition = Vector2.new(0, 0)
-	GUIRefs.RightColumn.CanvasPosition = Vector2.new(0, 0)
 	for _, child in ipairs(GUIRefs.LeftColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
 	for _, child in ipairs(GUIRefs.RightColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
-	end
-end
-
--- [GUI] buang kotak grup lama yang isinya sudah pindah ke kotak per fitur
-local function removeEmptySections()
-	for _, col in ipairs({ GUIRefs.LeftColumn, GUIRefs.RightColumn }) do
-		for _, sec in ipairs(col:GetChildren()) do
-			if sec:IsA("Frame") and string.sub(sec.Name, 1, 8) == "Section_" then
-				local hasContent = false
-				for _, ch in ipairs(sec:GetChildren()) do
-					if ch:IsA("GuiObject") and ch.Name ~= "SectionTitle" then
-						hasContent = true
-						break
-					end
-				end
-				if not hasContent then sec:Destroy() end
-			end
-		end
-	end
-end
-
--- [GUI RESPONSIVE] Di HP kecil semua konten pindah ke 1 kolom; di layar lebar kembali 2 kolom.
-GUIRefs.reflowColumns = function(compact)
-	local left, right = GUIRefs.LeftColumn, GUIRefs.RightColumn
-	if not left or not right then return end
-	if compact then
-		local kids = {}
-		for _, ch in ipairs(right:GetChildren()) do
-			if ch:IsA("GuiObject") then table.insert(kids, ch) end
-		end
-		table.sort(kids, function(a, b) return (a.LayoutOrder or 0) < (b.LayoutOrder or 0) end)
-		for _, ch in ipairs(kids) do
-			ch:SetAttribute("HanxOrigCol", "R")
-			ch.Parent = left
-			ch.LayoutOrder = nextOrder(left)
-		end
-	else
-		local kids = {}
-		for _, ch in ipairs(left:GetChildren()) do
-			if ch:IsA("GuiObject") and ch:GetAttribute("HanxOrigCol") == "R" then table.insert(kids, ch) end
-		end
-		table.sort(kids, function(a, b) return (a.LayoutOrder or 0) < (b.LayoutOrder or 0) end)
-		for _, ch in ipairs(kids) do
-			ch:SetAttribute("HanxOrigCol", nil)
-			ch.Parent = right
-		end
 	end
 end
 
@@ -4362,6 +3406,9 @@ Callbacks["Visuals / KillerOutline"] = function(v)
 	refreshEsp()
 end
 
+Callbacks["Killer / AutoParry"] = function(v)
+	FeatureState.AutoParry = (v == true) and isVipUnlocked()
+end
 Callbacks["Killer / Tracker"] = function(v)
 	FeatureState.Tracker = (v == true) and isVipUnlocked()
 	if not FeatureState.Tracker and TrackerBillboard then
@@ -4842,38 +3889,6 @@ end
 Callbacks["Misc / CamDBDLean"] = function(v)
 	FeatureState.CamDBDLean = safeClamp(tonumber(v) or 0.35, 0, 1)
 end
-local camFreeCursorSavedMode = nil
-local function hanxLocalIsKiller()
-	local lp = LP
-	local team = lp and lp.Team and string.lower(safeToString(lp.Team.Name, "")) or ""
-	if team ~= "" and string.find(team, "killer", 1, true) then return true end
-	local ch = lp and lp.Character
-	if not ch then return false end
-	if ch:FindFirstChild("Lookscriptkiller") ~= nil then return true end
-	local role = ch:GetAttribute("Role") or ch:GetAttribute("role")
-	if type(role) == "string" and string.lower(role) == "killer" then return true end
-	if ch:GetAttribute("IsKiller") == true or ch:GetAttribute("Killer") == true then return true end
-	if ch:GetAttribute("MorphedKiller") ~= nil then return true end
-	return false
-end
-
-local function camFreeCursorApply()
-	if not FeatureState.CamDBDFreeCursor then return end
-	-- Jangan paksa saat tahan klik kanan (untuk putar kamera) agar tidak macet.
-	if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
-	if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
-	if not UserInputService.MouseIconEnabled then UserInputService.MouseIconEnabled = true end
-	-- [HANX FIX] Saat jadi Killer, game memaksa kamera first-person / mengunci mouse.
-	-- Paksa mode kamera Classic selama Free Cursor aktif supaya kursor tetap bebas.
-	local lp = LP
-	if lp and hanxLocalIsKiller() then
-		if camFreeCursorSavedMode == nil then camFreeCursorSavedMode = lp.CameraMode end
-		if lp.CameraMode ~= Enum.CameraMode.Classic then
-			pcall(function() lp.CameraMode = Enum.CameraMode.Classic end)
-		end
-	end
-end
-
 Callbacks["Misc / CamDBDFreeCursor"] = function(v)
 	FeatureState.CamDBDFreeCursor = (v == true)
 	pcall(function()
@@ -4884,28 +3899,8 @@ Callbacks["Misc / CamDBDFreeCursor"] = function(v)
 			-- Saat dimatikan, kursor harus hilang lagi dan kembali ke tengah layar.
 			UserInputService.MouseIconEnabled = false
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-			if camFreeCursorSavedMode ~= nil then
-				local m = camFreeCursorSavedMode
-				camFreeCursorSavedMode = nil
-				pcall(function() LP.CameraMode = m end)
-			end
 		end
 	end)
-end
-
--- [HANX FIX] Killer: game sering mengunci ulang mouse/kamera setelah RenderStepped.
--- Penjaga properti ini langsung membebaskan kursor lagi saat fitur aktif.
-do
-	local guard = false
-	local function camFreeReapply()
-		if guard or not FeatureState.CamDBDFreeCursor then return end
-		guard = true
-		pcall(camFreeCursorApply)
-		guard = false
-	end
-	pcall(function() UserInputService:GetPropertyChangedSignal("MouseBehavior"):Connect(camFreeReapply) end)
-	pcall(function() UserInputService:GetPropertyChangedSignal("MouseIconEnabled"):Connect(camFreeReapply) end)
-	pcall(function() LP:GetPropertyChangedSignal("CameraMode"):Connect(camFreeReapply) end)
 end
 
 local function camDBDCapture()
@@ -4939,7 +3934,11 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	-- [HEMAT FRAME / LUA PROTECT] kalau dua fitur mati, jangan sentuh UIS tiap frame.
 	if not FeatureState.CamDBDFreeCursor and not FeatureState.CamDBD then return end
 	if FeatureState.CamDBDFreeCursor then
-		pcall(camFreeCursorApply)
+		-- Jangan paksa saat tahan klik kanan (untuk putar kamera) agar tidak macet.
+		if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
+			if not UserInputService.MouseIconEnabled then UserInputService.MouseIconEnabled = true end
+		end
 	end
 	if unloaded or not FeatureState.CamDBD then return end
 	local cam = workspace.CurrentCamera
@@ -4987,11 +3986,6 @@ table.insert(TOFCleanupHooks, function()
 	pcall(function()
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
-		if camFreeCursorSavedMode ~= nil then
-			local m = camFreeCursorSavedMode
-			camFreeCursorSavedMode = nil
-			LP.CameraMode = m
-		end
 	end)
 end)
 ;(function()
@@ -5704,33 +4698,6 @@ end)()
 		end
 	end)
 
-	local dbgSeen = {}
-	local function dbgOnce(key, ...)
-		if dbgSeen[key] then return end
-		if #dbgSeen > 20 then return end
-		dbgSeen[key] = true
-		warn("[HANX BUTCHER]", ...)
-	end
-	local function argSig(args)
-		local t = {}
-		for i = 1, math.min(args.n or #args, 6) do
-			local v = args[i]
-			t[#t + 1] = typeof(v) == "table" and ("table{" .. tostring(v.Speed or v.Power or v.Charge or "") .. "}") or typeof(v)
-		end
-		return table.concat(t, ", ")
-	end
-	local function faceTarget(targetChar)
-		local ok, err = pcall(function()
-			local char = LP.Character
-			local hrp = char and char:FindFirstChild("HumanoidRootPart")
-			local aimP = targetChar and (getAimPart(targetChar) or targetChar:FindFirstChild("HumanoidRootPart"))
-			if hrp and aimP then
-				hrp.CFrame = CFrame.lookAt(hrp.Position, Vector3.new(aimP.Position.X, hrp.Position.Y, aimP.Position.Z))
-			end
-		end)
-		return ok, err
-	end
-
 	local function installHook()
 		if hooked then return end
 		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
@@ -5805,6 +4772,1437 @@ end)()
 	Callbacks["Killer / ButcherAimHead"] = function(v)
 		Cfg.AimHead = (v == true) and isVipUnlocked()
 		FeatureState.ButcherAimHead = Cfg.AimHead
+	end
+end)()
+
+-- ===== SILENT VEIL (SPEAR THROW AUTO AIM) — FREE + VIP =====
+-- Logic V1 penuh: history tracker, deteksi berdiri/interaksi, prediksi gerak,
+-- solver ballistic 5 iterasi + gravitasi, charge time, viewDelay, trail, hook SpearThrow.
+-- FREE : target hanya di dalam lingkaran FOV, prediksi zigzag dasar, ringan saat aktif.
+-- VIP  : tanpa FOV, lock target via panel melayang (Auto / Nearest / pilih player),
+--        tombak lebih cepat + prediksi agresif anti zigzag.
+;(function()
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local UIS = game:GetService("UserInputService")
+	local LP = Players.LocalPlayer
+	local wrap = (type(newcclosure) == "function") and newcclosure or function(f) return f end
+	local tr = function(s)
+		local f = SharedEnv.HanxLangTranslate
+		if type(f) == "function" then return f(s) end
+		return s
+	end
+
+	local old = SharedEnv.HanxVeil
+	if old and old.Stop then pcall(old.Stop) end
+
+	local Cfg = {
+		Enabled = FeatureState.VeilVipEnabled == true,
+		FreeEnabled = FeatureState.VeilFreeEnabled == true,
+		Predict = FeatureState.VeilVipPredict ~= false,
+		Zigzag = FeatureState.VeilVipZig ~= false,
+		Range = tonumber(FeatureState.VeilVipRange) or 500,
+		Fov = tonumber(FeatureState.VeilVipFov) or 230,
+		Speed = tonumber(FeatureState.VeilVipSpeed) or 280,
+		Drop = tonumber(FeatureState.VeilVipDrop) or 0.5,
+		ShowMarker = FeatureState.VeilVipMarker ~= false,
+		ShowLine = FeatureState.VeilVipLine ~= false,
+		Mode = "auto",
+		LockedUserId = nil,
+		LockedChar = nil,
+	}
+	SharedEnv.HanxVeil = Cfg
+
+	local BAL = {
+		SpawnOffset = 3,
+		MinChargeTime = 0.3,
+		FullChargeTime = 1,
+		YVelClamp = 14,
+		VelMagCap = 32,
+		FreeFov = 230,
+		FreeRange = 420,
+		FreeSpeed = 215,
+		TrailLife = 1.3,
+	}
+
+	local alive = true
+	local hooked = false
+	local target = nil
+	local targetInfo = nil
+	local tracker = { char = nil, samples = {} }
+	local cleanupConns = {}
+	local function addConn(c)
+		table.insert(cleanupConns, c)
+		return c
+	end
+
+	local function getGravity()
+		local g = math.max(0, tonumber(workspace.Gravity) or 196.2)
+		return Vector3.new(0, -g * math.clamp(tonumber(Cfg.Drop) or 0.5, 0, 1), 0)
+	end
+
+	local function getPingHalf()
+		local ok, ping = pcall(function() return LP:GetNetworkPing() end)
+		if ok and type(ping) == "number" and ping > 0 then
+			return math.clamp(ping * 0.5, 0, 0.25)
+		end
+		return 0.035
+	end
+
+	local function clampVelY(v)
+		return Vector3.new(v.X, math.clamp(v.Y, -BAL.YVelClamp, BAL.YVelClamp), v.Z)
+	end
+
+	local function isKillerChar(char)
+		if char:GetAttribute("Role") == "Killer" or char:GetAttribute("IsKiller") == true or char:GetAttribute("IsMonster") == true then return true end
+		local plr = Players:GetPlayerFromCharacter(char)
+		if plr ~= nil then return plr.Team ~= nil and plr.Team.Name == "Killer" end
+		local okT, tagged = pcall(function()
+			local cs = game:GetService("CollectionService")
+			return cs:HasTag(char, "Killer") or cs:HasTag(char, "KillerBot") or cs:HasTag(char, "Monster")
+		end)
+		if okT and tagged then return true end
+		local killersFolder = workspace:FindFirstChild("Killers")
+		if killersFolder and char:IsDescendantOf(killersFolder) then return true end
+		local n = string.lower(safeToString(char.Name, ""))
+		for _, kw in ipairs({ "killer", "zombie", "slasher", "stalker", "hunter", "monster", "abysswalker", "masked" }) do
+			if string.find(n, kw, 1, true) then return true end
+		end
+		return false
+	end
+
+	local function isSurvivorBot(char)
+		if not char or not char:IsA("Model") then return false end
+		if isKillerChar(char) then return false end
+		local okT, tagged = pcall(function()
+			local cs = game:GetService("CollectionService")
+			return cs:HasTag(char, "SurvivorBot") or cs:HasTag(char, "Survivor")
+		end)
+		if okT and tagged then return true end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 then return false end
+		local n = string.lower(safeToString(char.Name, ""))
+		if string.find(n, "killer", 1, true) then return false end
+		return true
+	end
+
+	-- Cache bot/NPC: scan workspace maksimal tiap 0.7 detik supaya tidak lag saat fitur aktif.
+	local botCache, botCacheAt = {}, 0
+	local function refreshBots()
+		local now = os.clock()
+		if now - botCacheAt < 0.7 then return botCache end
+		botCacheAt = now
+		local list, seen = {}, {}
+		local function add(d)
+			if d and not seen[d] and isSurvivorBot(d) then
+				seen[d] = true
+				list[#list + 1] = d
+			end
+		end
+		pcall(function()
+			local cs = game:GetService("CollectionService")
+			for _, bot in ipairs(cs:GetTagged("SurvivorBot")) do add(bot) end
+		end)
+		for _, folderName in ipairs({ "Characters", "NPCs", "Bots", "Entities", "Survivors" }) do
+			local F = workspace:FindFirstChild(folderName)
+			if F then
+				for _, d in ipairs(F:GetChildren()) do add(d) end
+			end
+		end
+		local count = 0
+		for _, d in ipairs(workspace:GetChildren()) do
+			if d:IsA("Model") and add(d) then
+				count = count + 1
+				if count >= 40 then break end
+			end
+		end
+		botCache = list
+		return list
+	end
+
+	local function candidates(isVip, range)
+		local list = {}
+		local camera = workspace.CurrentCamera
+		if not camera then return list end
+		local center = camera.ViewportSize / 2
+		local myChar = LP.Character
+		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		if not myHRP then return list end
+		local fovRadius = isVip and math.huge or math.clamp(tonumber(Cfg.Fov) or BAL.FreeFov, 100, 420)
+		local function check(char)
+			if not char or char == myChar then return end
+			if isKillerChar(char) then return end
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if not (hum and hum.Health > 0 and hrp) then return end
+			if char:GetAttribute("Immobile") or char:GetAttribute("IsHooked") or char:GetAttribute("Knocked") then return end
+			local dist = (hrp.Position - myHRP.Position).Magnitude
+			if dist > range then return end
+			local px, onScreen = 1e9, false
+			local s, vis = camera:WorldToViewportPoint(hrp.Position)
+			if vis and s.Z > 0 then
+				onScreen = true
+				px = (Vector2.new(s.X, s.Y) - center).Magnitude
+			end
+			if not isVip then
+				if not onScreen then return end
+				if px > fovRadius then return end
+			end
+			list[#list + 1] = { char = char, hrp = hrp, hum = hum, px = px, dist = dist, onScreen = onScreen }
+		end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LP then check(plr.Character) end
+		end
+		for _, bot in ipairs(refreshBots()) do check(bot) end
+		return list
+	end
+
+	local function findLocked()
+		local char = Cfg.LockedChar
+		local uid = Cfg.LockedUserId
+		if uid then
+			local plr = Players:GetPlayerByUserId(uid)
+			if plr then char = plr.Character end
+		end
+		if not (char and char.Parent) then return nil end
+		if isKillerChar(char) then return nil end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if not (hum and hum.Health > 0 and hrp) then return nil end
+		return char, hrp, hum
+	end
+
+	local function pick(list, mode)
+		local n = #list
+		if n == 0 then return nil end
+		local best
+		if mode == "nearest" then
+			best = list[1]
+			for i = 2, n do
+				if list[i].dist < best.dist then best = list[i] end
+			end
+		else
+			local bestOn
+			for i = 1, n do
+				local c = list[i]
+				if c.onScreen and (not bestOn or c.px < bestOn.px) then bestOn = c end
+			end
+			if bestOn then
+				best = bestOn
+			else
+				best = list[1]
+				for i = 2, n do
+					if list[i].dist < best.dist then best = list[i] end
+				end
+			end
+		end
+		if target and target ~= best.char then
+			for i = 1, n do
+				local c = list[i]
+				if c.char == target then
+					local a = (mode == "nearest") and c.dist or (c.onScreen and c.px or 1e8)
+					local b = (mode == "nearest") and best.dist or (best.onScreen and best.px or 1e8)
+					if a <= b + 8 then return c end
+					break
+				end
+			end
+		end
+		return best
+	end
+
+	local function trackTarget(char, hrp)
+		local now = os.clock()
+		if tracker.char ~= char then tracker.char, tracker.samples = char, {} end
+		local smp = tracker.samples
+		smp[#smp + 1] = { t = now, p = hrp.Position }
+		while #smp > 2 and now - smp[1].t > 0.9 do table.remove(smp, 1) end
+	end
+
+	local function windowVelocity(smp, window)
+		local last = smp[#smp]
+		local first = smp[1]
+		for i = #smp, 1, -1 do
+			if last.t - smp[i].t >= window then first = smp[i]; break end
+		end
+		local dt = last.t - first.t
+		if dt < 0.03 then return nil end
+		return (last.p - first.p) / dt
+	end
+
+	local INTERACT_ATTR = { "repair", "generator", "heal", "unhook", "rescu", "gate", "interact", "opening", "working", "search", "chest", "sabotage", "cleanse", "totem", "pickup" }
+	local INTERACT_ANIM = { "repair", "generator", "heal", "unhook", "rescue", "gate", "search", "chest", "sabotage", "cleanse", "totem", "pickup" }
+
+	local function isInteracting(char)
+		local okA, attrs = pcall(function() return char:GetAttributes() end)
+		if okA and type(attrs) == "table" then
+			for name, value in pairs(attrs) do
+				if value == true then
+					local n = string.lower(tostring(name))
+					if not (n:find("^can") or n:find("^has") or n:find("^allow")) then
+						for _, key in ipairs(INTERACT_ATTR) do
+							if n:find(key, 1, true) then return true end
+						end
+					end
+				end
+			end
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local animator = hum and hum:FindFirstChildOfClass("Animator")
+		if animator then
+			local okT, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
+			if okT and type(tracks) == "table" then
+				for _, t in ipairs(tracks) do
+					local label = ""
+					pcall(function()
+						label = string.lower(tostring(t.Name) .. " " .. tostring(t.Animation and t.Animation.Name or ""))
+					end)
+					if label ~= "" then
+						for _, key in ipairs(INTERACT_ANIM) do
+							if label:find(key, 1, true) then return true end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local function stationaryByHistory(char)
+		local smp = tracker.samples
+		if tracker.char ~= char or #smp < 6 then return false end
+		local last = smp[#smp]
+		local first
+		for i = #smp, 1, -1 do
+			if last.t - smp[i].t >= 0.5 then first = smp[i]; break end
+		end
+		if not first then return false end
+		local d = last.p - first.p
+		return Vector3.new(d.X, 0, d.Z).Magnitude < 0.9
+	end
+
+	-- Prediksi gerak: gabungkan window history pendek/panjang + velocity langsung.
+	-- Saat zigzag agresif, window pendek + velocity langsung lebih dominan.
+	local function estimateVelocity(char, hrp, aggressive)
+		local live = hrp.AssemblyLinearVelocity or Vector3.zero
+		local liveFlat = Vector3.new(live.X, 0, live.Z)
+		local smp = tracker.samples
+		if tracker.char == char and #smp >= 4 then
+			local vLong = windowVelocity(smp, aggressive and 0.20 or 0.30)
+			local vShort = windowVelocity(smp, aggressive and 0.09 or 0.14)
+			local vNow = windowVelocity(smp, aggressive and 0.06 or 0.10) or vShort
+			if vLong and vShort and vNow then
+				local flatLong = Vector3.new(vLong.X, 0, vLong.Z)
+				local flatShort = Vector3.new(vShort.X, 0, vShort.Z)
+				local flatNow = Vector3.new(vNow.X, 0, vNow.Z)
+				local noInput = false
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if hum then
+					pcall(function() noInput = hum.MoveDirection.Magnitude < 0.05 end)
+				end
+				local vel
+				if flatNow.Magnitude < 1.2 and liveFlat.Magnitude < 2 then
+					vel = Vector3.zero
+				elseif noInput and flatShort.Magnitude < 4 and liveFlat.Magnitude < 4 then
+					vel = Vector3.zero
+				elseif flatShort.Magnitude < flatLong.Magnitude * 0.45 and liveFlat.Magnitude < flatLong.Magnitude * 0.6 then
+					vel = (vNow + live) * 0.5
+				else
+					local cosA = 1
+					if flatLong.Magnitude > 1 and flatShort.Magnitude > 1 then
+						cosA = flatLong.Unit:Dot(flatShort.Unit)
+					end
+					if aggressive then
+						-- zigzag: ikuti arah terbaru secepat mungkin
+						if liveFlat.Magnitude > 1 then
+							vel = vNow * 0.35 + live * 0.65
+						else
+							vel = vLong * 0.15 + vShort * 0.85
+						end
+					elseif cosA < 0.5 and liveFlat.Magnitude > 1 and flatShort.Unit:Dot(liveFlat.Unit) > 0.5 then
+						vel = (vNow + live) * 0.5
+					else
+						vel = vLong * 0.3 + vShort * 0.7
+						if liveFlat.Magnitude > 2 then
+							vel = vel * 0.6 + live * 0.4
+						end
+					end
+				end
+				if vel.Magnitude > BAL.VelMagCap then
+					vel = vel.Unit * BAL.VelMagCap
+				end
+				return vel
+			end
+		end
+		local fallback = live
+		if fallback.Magnitude > BAL.VelMagCap then
+			fallback = fallback.Unit * BAL.VelMagCap
+		end
+		return fallback
+	end
+
+	-- Solver ballistic: prediksi posisi target (termasuk zigzag), kompensasi ping,
+	-- lalu hitung arah lempar dengan gravitasi map.
+	-- Kecepatan lempar ditentukan server dari charge (maks sekitar 180). Arah saja yang kita kirim.
+	-- Solver memakai model V1 yang sudah terbukti: maks 180, turun ke 150 saat jauh.
+	local function solveThrow(targetChar, origin, chargeTime, isVip)
+		local hrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+		if not hrp then return nil end
+		local dist = (hrp.Position - origin).Magnitude
+		local farFactor = math.clamp((dist - 45) / 35, 0, 1)
+		local baseSpeed
+		if isVip then
+			baseSpeed = math.clamp(tonumber(Cfg.Speed) or 180, 60, 180)
+		else
+			baseSpeed = math.clamp(BAL.FreeSpeed, 60, 180)
+		end
+		local speed = baseSpeed + (math.min(150, baseSpeed) - baseSpeed) * farFactor
+		local launchSpeed = math.clamp((chargeTime or BAL.FullChargeTime) * speed, 1, speed)
+		local gVec = getGravity()
+		local gMag = math.abs(gVec.Y)
+		local latency = getPingHalf() + 0.07 + 0.07 * farFactor
+		local aimPoint = hrp.Position + Vector3.new(0, 0.2, 0)
+
+		local vel = Vector3.zero
+		local doPredict = isVip and (Cfg.Predict ~= false) or (not isVip)
+		local aggressive = isVip and (Cfg.Zigzag ~= false)
+		if doPredict and not (isInteracting(targetChar) or stationaryByHistory(targetChar)) then
+			vel = estimateVelocity(targetChar, hrp, aggressive)
+		end
+		local predMult = 1.1 + 0.3 * farFactor
+		local predVel = clampVelY(vel * predMult)
+		if predVel.Magnitude > BAL.VelMagCap then
+			predVel = predVel.Unit * BAL.VelMagCap
+		end
+
+		local rel = aimPoint + predVel * latency - origin
+		local t = math.max(0.04, rel.Magnitude / launchSpeed)
+		local ballisticOK = true
+		for _ = 1, 5 do
+			local toTarget = aimPoint + predVel * (t + latency) - origin
+			local hMag = Vector3.new(toTarget.X, 0, toTarget.Z).Magnitude
+			local yOff = toTarget.Y
+			local a = 0.25 * gMag * gMag
+			local b = yOff * gMag - launchSpeed * launchSpeed
+			local c = hMag * hMag + yOff * yOff
+			local disc = b * b - 4 * a * c
+			if gMag < 0.001 then
+				t = math.max(0.04, toTarget.Magnitude / launchSpeed)
+			elseif disc >= 0 then
+				local r = (-b - math.sqrt(disc)) / (2 * a)
+				if r > 0 then t = math.sqrt(r) else t = math.max(0.04, toTarget.Magnitude / launchSpeed) end
+			else
+				ballisticOK = false
+				t = math.max(0.04, toTarget.Magnitude / launchSpeed)
+				break
+			end
+		end
+
+		local finalRel = (aimPoint + predVel * (t + latency)) - origin
+		if not ballisticOK and gMag > 0.001 then
+			local flat = Vector3.new(finalRel.X, 0, finalRel.Z)
+			local flatDir = flat.Magnitude > 0.001 and flat.Unit or Vector3.new(0, 0, -1)
+			local num = launchSpeed * launchSpeed - 2 * gMag * finalRel.Y
+			local angle = num > 0 and math.atan(launchSpeed / math.sqrt(num)) or math.rad(45)
+			local dir = (flatDir * math.cos(angle) + Vector3.new(0, math.sin(angle), 0)).Unit
+			return dir, launchSpeed
+		end
+		local dirVec = (finalRel - 0.5 * gVec * t * t) / t
+		if dirVec.Magnitude < 0.001 then return nil end
+		return dirVec.Unit, launchSpeed
+	end
+
+	local function isSpearActive(char)
+		if not char then return false end
+		local morph = char:GetAttribute("MorphedKiller")
+		if morph == "Veil" or char:GetAttribute("Veil") == true then return true end
+		if char:GetAttribute("spearmode") == true or char:GetAttribute("VeilSpearEquipped") == true then return true end
+		local spear = char:FindFirstChild("Spear")
+		if spear then
+			local inner = spear:FindFirstChild("Spear")
+			if inner and inner:IsA("BasePart") then return inner.Transparency < 0.5 end
+			return true
+		end
+		return false
+	end
+
+	local endAttackCache, endAttackAnims, endAttackSearched = nil, nil, false
+	local function ensureChargeFn()
+		local char = LP.Character
+		local anims = char and char:FindFirstChild("Animations")
+		if not anims then return end
+		if type(getgc) ~= "function" or type(getupvalues) ~= "function" then return end
+		if endAttackAnims ~= anims then
+			endAttackAnims, endAttackCache, endAttackSearched = anims, nil, false
+		end
+		if endAttackCache or endAttackSearched then return end
+		endAttackSearched = true
+		pcall(function()
+			for _, fn in ipairs(getgc()) do
+				if type(fn) == "function" and (not islclosure or islclosure(fn)) then
+					if debug.info(fn, "n") == "endAttack" and getfenv(fn).script == anims then
+						endAttackCache = fn
+						break
+					end
+				end
+			end
+		end)
+	end
+
+	local function getChargeTime()
+		if not endAttackCache then return BAL.FullChargeTime end
+		local ok, ups = pcall(getupvalues, endAttackCache)
+		if ok and ups then
+			local isThrown = ups[2] == true
+			local startTime = tonumber(ups[9]) or 0
+			if isThrown and startTime > 0 then
+				return math.max(BAL.MinChargeTime, workspace:GetServerTimeNow() - startTime)
+			end
+		end
+		return BAL.FullChargeTime
+	end
+
+	local viewDelayFn = nil
+	task.spawn(function()
+		for _ = 1, 16 do
+			if not alive or unloaded or viewDelayFn then return end
+			pcall(function()
+				local mods = ReplicatedStorage:FindFirstChild("Modules")
+				local world = mods and mods:FindFirstChild("World")
+				local vis = world and world:FindFirstChild("ProjectileVisualsClient")
+				if vis and vis:IsA("ModuleScript") then
+					local m = require(vis)
+					if m and type(m.viewDelay) == "function" then viewDelayFn = m.viewDelay end
+				end
+			end)
+			task.wait(0.25)
+		end
+	end)
+
+	-- Trail visual tombak (beam, hanya saat lempar).
+	local function showTrail(origin, dir, speed)
+		if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" or dir.Magnitude < 0.01 then return end
+		speed = tonumber(speed) or 200
+		task.spawn(function()
+			local gravity = getGravity()
+			local v0 = dir.Unit * speed
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.RespectCanCollide = true
+			local ignore = {}
+			if LP.Character then ignore[#ignore + 1] = LP.Character end
+			params.FilterDescendantsInstances = ignore
+
+			local points = { origin }
+			local prev = origin
+			local steps, dt = 120, 0.0175
+			for i = 1, steps do
+				local tt = i * dt
+				local nxt = origin + v0 * tt + 0.5 * gravity * tt * tt
+				local delta = nxt - prev
+				local stop = false
+				if delta.Magnitude > 0.01 then
+					local hit = workspace:Raycast(prev, delta, params)
+					if hit then nxt = hit.Position; stop = true end
+				end
+				points[#points + 1] = nxt
+				prev = nxt
+				if stop then break end
+			end
+			if #points < 2 then return end
+
+			local folder = Instance.new("Folder")
+			folder.Name = "Hanx_SpearTrail"
+			folder.Parent = workspace
+			local terrain = workspace.Terrain
+			local p0, p3 = points[1], points[#points]
+			local totalTime = (#points - 1) * dt
+			local quadraticControl = origin + v0 * (totalTime * 0.5)
+			local c0 = p0 + (quadraticControl - p0) * (2 / 3)
+			local c1 = p3 + (quadraticControl - p3) * (2 / 3)
+			local function frameAt(pos, direction)
+				local right = direction.Magnitude > 0.001 and direction.Unit or Vector3.xAxis
+				local refUp = math.abs(right:Dot(Vector3.yAxis)) > 0.98 and Vector3.xAxis or Vector3.yAxis
+				local back = right:Cross(refUp).Unit
+				local up = back:Cross(right).Unit
+				return CFrame.fromMatrix(pos, right, up, back)
+			end
+			local a0 = Instance.new("Attachment")
+			a0.Name = "TrailStart"
+			a0.Parent = terrain
+			a0.WorldCFrame = frameAt(p0, c0 - p0)
+			local a1 = Instance.new("Attachment")
+			a1.Name = "TrailEnd"
+			a1.Parent = terrain
+			a1.WorldCFrame = frameAt(p3, c1 - p3)
+			local function makeBeam(name, color, w0, w1, trans, emission)
+				local b = Instance.new("Beam")
+				b.Name = name
+				b.Attachment0, b.Attachment1 = a0, a1
+				b.CurveSize0 = (c0 - p0).Magnitude
+				b.CurveSize1 = (c1 - p3).Magnitude
+				b.Color = ColorSequence.new(color)
+				b.LightEmission = emission
+				b.LightInfluence = 0
+				b.FaceCamera = true
+				b.Segments = 48
+				b.Width0, b.Width1 = w0, w1
+				b.Transparency = NumberSequence.new(trans)
+				b.Parent = folder
+				return b
+			end
+			local glow = makeBeam("VeilGlow", Color3.fromRGB(135, 55, 255), 2.8, 1.8, 0.55, 1)
+			local outline = makeBeam("VeilOutline", Color3.fromRGB(8, 6, 14), 1.5, 1.0, 0.08, 0.7)
+			local core = makeBeam("VeilCore", Color3.fromRGB(205, 135, 255), 1.25, 0.85, 0.03, 1)
+			local started = os.clock()
+			while folder.Parent and alive and not unloaded do
+				local alpha = (os.clock() - started) / BAL.TrailLife
+				if alpha >= 1 then break end
+				local function fade(base) return NumberSequence.new(math.clamp(base + alpha * (1 - base), 0, 1)) end
+				glow.Transparency = fade(0.55)
+				outline.Transparency = fade(0.08)
+				core.Transparency = fade(0.03)
+				RunService.Heartbeat:Wait()
+			end
+			if folder.Parent then folder:Destroy() end
+			a0:Destroy()
+			a1:Destroy()
+		end)
+	end
+
+	local function applyPayload(payload, origin, dir, speed)
+		payload.Origin = origin
+		payload.Direction = dir
+		if payload.Velocity ~= nil then payload.Velocity = dir * speed end
+		if viewDelayFn then pcall(function() payload.ViewDelay = viewDelayFn(origin, dir) end) end
+	end
+
+	local function handleSpear(args, isVip)
+		local camera = workspace.CurrentCamera
+		local char = LP.Character
+		if not (camera and char and isSpearActive(char)) then return nil end
+		local targetChar = target
+		local payload = type(args[1]) == "table" and args[1] or nil
+		local origin
+		if payload and typeof(payload.Origin) == "Vector3" then
+			origin = payload.Origin
+		elseif typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+			origin = args[1]
+		elseif typeof(args[1]) == "Vector3" and type(args[2]) == "number" and typeof(args[3]) == "Vector3" then
+			origin = args[3]
+		else
+			origin = camera.CFrame.Position + camera.CFrame.LookVector * BAL.SpawnOffset
+		end
+
+		local speedForm = payload == nil and typeof(args[1]) == "Vector3" and type(args[2]) == "number"
+		local charge = speedForm and BAL.FullChargeTime or getChargeTime()
+		local trailOrigin, trailDir, trailSpeed
+
+		-- Free tidak boleh kena target di luar lingkaran FOV: cek ulang tepat sebelum lempar.
+		local canHit = false
+		if targetChar and targetChar.Parent then
+			if isVip then
+				canHit = true
+			else
+				local hrp = targetChar:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					local s, vis = camera:WorldToViewportPoint(hrp.Position)
+					if vis and s.Z > 0 then
+						local fovR = math.clamp(tonumber(Cfg.Fov) or BAL.FreeFov, 100, 420)
+						local px = (Vector2.new(s.X, s.Y) - camera.ViewportSize / 2).Magnitude
+						canHit = px <= fovR
+					end
+				end
+			end
+		end
+
+		if canHit then
+			local dir, speed = solveThrow(targetChar, origin, charge, isVip)
+			if dir then
+				local redirected = false
+				if payload then
+					local ok = pcall(applyPayload, payload, origin, dir, speed)
+					if ok then
+						redirected = true
+					else
+						local clone = table.clone and table.clone(payload) or nil
+						if clone and pcall(applyPayload, clone, origin, dir, speed) then
+							args[1] = clone
+							redirected = true
+						end
+					end
+				elseif typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+					args[1], args[2] = origin, dir
+					redirected = true
+				elseif speedForm then
+					args[1], args[2] = dir, speed
+					redirected = true
+				elseif typeof(args[1]) == "Vector3" then
+					args[1] = dir
+					redirected = true
+				end
+				if redirected then
+					trailOrigin, trailDir, trailSpeed = origin, dir, speed
+				end
+			end
+		end
+
+		if not trailOrigin then
+			if payload and typeof(payload.Direction) == "Vector3" then
+				trailOrigin = origin
+				trailDir = payload.Direction
+				trailSpeed = typeof(payload.Velocity) == "Vector3" and payload.Velocity.Magnitude or 200
+			elseif typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+				trailOrigin, trailDir = args[1], args[2]
+				trailSpeed = 200
+			end
+		end
+		return trailOrigin, trailDir, trailSpeed
+	end
+
+	local function installHook()
+		if hooked then return end
+		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
+		local okHook = pcall(function()
+			local original
+			original = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+				local mOk, method = pcall(getnamecallmethod)
+				if not mOk then return original(self, ...) end
+				local vipOn = Cfg.Enabled and isVipUnlocked()
+				if alive and not unloaded and (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
+					local okC, nm = pcall(function() return self.Name end)
+					if okC and type(nm) == "string" and string.lower(nm) == "spearthrow" then
+						local notCaller = true
+						pcall(function() notCaller = not (checkcaller and checkcaller()) end)
+						if notCaller then
+							local args = table.pack(...)
+							local tO, tD, tS
+							pcall(function() tO, tD, tS = handleSpear(args, vipOn) end)
+							if setnamecallmethod then pcall(setnamecallmethod, method) end
+							local ret = original(self, table.unpack(args, 1, args.n))
+							if tO then task.defer(showTrail, tO, tD, tS) end
+							return ret
+						end
+					end
+				end
+				if setnamecallmethod then pcall(setnamecallmethod, method) end
+				return original(self, ...)
+			end))
+		end)
+		hooked = okHook
+	end
+
+	-- ===== VISUAL: marker, garis target, lingkaran FOV =====
+	local guiParent
+	pcall(function() guiParent = (gethui and gethui()) or game:GetService("CoreGui") end)
+	guiParent = guiParent or LP:WaitForChild("PlayerGui")
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "HanxVeilVisuals"
+	sg.ResetOnSpawn = false
+	sg.IgnoreGuiInset = true
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	sg.Parent = guiParent
+
+	local VEIL_COLOR = Color3.fromRGB(120, 140, 255)
+
+	local line = Instance.new("Frame")
+	line.Name = "TargetLine"
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.BackgroundColor3 = VEIL_COLOR
+	line.BackgroundTransparency = 0.25
+	line.BorderSizePixel = 0
+	line.Visible = false
+	line.Parent = sg
+
+	local marker = Instance.new("BillboardGui")
+	marker.Name = "HanxVeilMarker"
+	marker.AlwaysOnTop = true
+	marker.LightInfluence = 0
+	marker.ResetOnSpawn = false
+	marker.Size = UDim2.fromOffset(48, 48)
+	marker.Enabled = false
+	local markerCircle = Instance.new("Frame")
+	markerCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+	markerCircle.Position = UDim2.fromScale(0.5, 0.5)
+	markerCircle.Size = UDim2.fromScale(1, 1)
+	markerCircle.BackgroundTransparency = 1
+	markerCircle.BorderSizePixel = 0
+	markerCircle.Parent = marker
+	Instance.new("UICorner", markerCircle).CornerRadius = UDim.new(1, 0)
+	local markerStroke = Instance.new("UIStroke")
+	markerStroke.Color = VEIL_COLOR
+	markerStroke.Thickness = 2
+	markerStroke.Transparency = 0.05
+	markerStroke.Parent = markerCircle
+	local markerDot = Instance.new("Frame")
+	markerDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	markerDot.Position = UDim2.fromScale(0.5, 0.5)
+	markerDot.Size = UDim2.fromOffset(5, 5)
+	markerDot.BackgroundColor3 = VEIL_COLOR
+	markerDot.BorderSizePixel = 0
+	markerDot.Parent = marker
+	Instance.new("UICorner", markerDot).CornerRadius = UDim.new(1, 0)
+
+	-- Kotak sudut untuk VIP: tengah kosong, hanya 4 bracket sudut (tanpa laser, tanpa lingkaran).
+	local boxMarker = Instance.new("BillboardGui")
+	boxMarker.Name = "HanxVeilBox"
+	boxMarker.AlwaysOnTop = true
+	boxMarker.LightInfluence = 0
+	boxMarker.ResetOnSpawn = false
+	boxMarker.Size = UDim2.fromOffset(56, 56)
+	boxMarker.Enabled = false
+	local function addBoxBar(anchor, pos, size)
+		local bar = Instance.new("Frame")
+		bar.AnchorPoint = anchor
+		bar.Position = pos
+		bar.Size = size
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = VEIL_COLOR
+		bar.BackgroundTransparency = 0.05
+		bar.Parent = boxMarker
+		return bar
+	end
+	local BOX_LEN, BOX_THICK = 0.28, 2
+	for _, corner in ipairs({
+		{ Vector2.new(0, 0), UDim2.fromScale(0, 0) },
+		{ Vector2.new(1, 0), UDim2.fromScale(1, 0) },
+		{ Vector2.new(0, 1), UDim2.fromScale(0, 1) },
+		{ Vector2.new(1, 1), UDim2.fromScale(1, 1) },
+	}) do
+		addBoxBar(corner[1], corner[2], UDim2.new(BOX_LEN, 0, 0, BOX_THICK))
+		addBoxBar(corner[1], corner[2], UDim2.new(0, BOX_THICK, BOX_LEN, 0))
+	end
+
+	-- Lingkaran FOV untuk FREE
+	local fovGui = Instance.new("ScreenGui")
+	fovGui.Name = "HanxVeilFovCircle"
+	fovGui.ResetOnSpawn = false
+	fovGui.IgnoreGuiInset = true
+	fovGui.DisplayOrder = 18
+	fovGui.Parent = guiParent
+	local fovRing = Instance.new("Frame")
+	fovRing.Name = "FovRing"
+	fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
+	fovRing.Position = UDim2.fromScale(0.5, 0.5)
+	fovRing.BackgroundTransparency = 1
+	fovRing.BorderSizePixel = 0
+	fovRing.Visible = false
+	fovRing.Parent = fovGui
+	Instance.new("UICorner", fovRing).CornerRadius = UDim.new(1, 0)
+	local fovStroke = Instance.new("UIStroke")
+	fovStroke.Color = Color3.fromRGB(190, 115, 255)
+	fovStroke.Thickness = 2
+	fovStroke.Transparency = 0.15
+	fovStroke.Parent = fovRing
+
+	-- ===== FLOATING MINI LOCK TARGET (VIP, ramah HP, ikon Lucide/vektor) =====
+	local lockState = { lockedName = nil, mode = "auto" }
+	local lockGui = Instance.new("ScreenGui")
+	lockGui.Name = "HanxVeilLock"
+	lockGui.ResetOnSpawn = false
+	lockGui.IgnoreGuiInset = true
+	lockGui.DisplayOrder = 45
+	lockGui.Parent = guiParent
+
+	local PANEL_W, PANEL_H = 250, 332
+	local floatBtn = Instance.new("TextButton")
+	floatBtn.Name = "VeilFloatButton"
+	floatBtn.AutoButtonColor = false
+	floatBtn.Text = ""
+	floatBtn.Size = UDim2.fromOffset(58, 58)
+	floatBtn.BackgroundColor3 = Color3.fromRGB(24, 20, 42)
+	floatBtn.BorderSizePixel = 0
+	floatBtn.Visible = false
+	floatBtn.Parent = lockGui
+	Instance.new("UICorner", floatBtn).CornerRadius = UDim.new(1, 0)
+	local floatGrad = Instance.new("UIGradient")
+	floatGrad.Color = ColorSequence.new(Color3.fromRGB(120, 70, 240), Color3.fromRGB(60, 130, 255))
+	floatGrad.Rotation = 135
+	floatGrad.Parent = floatBtn
+	local floatStroke = Instance.new("UIStroke")
+	floatStroke.Color = Color3.fromRGB(200, 180, 255)
+	floatStroke.Thickness = 1.5
+	floatStroke.Transparency = 0.25
+	floatStroke.Parent = floatBtn
+	if type(addIcon) == "function" then addIcon(floatBtn, "crosshair", 26, Color3.fromRGB(255, 255, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+	local floatDot = Instance.new("Frame")
+	floatDot.Name = "LockDot"
+	floatDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	floatDot.Position = UDim2.new(1, -8, 1, -8)
+	floatDot.Size = UDim2.fromOffset(13, 13)
+	floatDot.BackgroundColor3 = Color3.fromRGB(90, 90, 110)
+	floatDot.BorderSizePixel = 0
+	floatDot.Visible = false
+	floatDot.Parent = floatBtn
+	Instance.new("UICorner", floatDot).CornerRadius = UDim.new(1, 0)
+	local floatDotStroke = Instance.new("UIStroke")
+	floatDotStroke.Color = Color3.fromRGB(24, 20, 42)
+	floatDotStroke.Thickness = 2
+	floatDotStroke.Parent = floatDot
+
+	local panel = Instance.new("Frame")
+	panel.Name = "VeilLockPanel"
+	panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
+	panel.BackgroundColor3 = Color3.fromRGB(17, 14, 28)
+	panel.BackgroundTransparency = 0.04
+	panel.BorderSizePixel = 0
+	panel.Visible = false
+	panel.Active = true
+	panel.Parent = lockGui
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 16)
+	local panelStroke = Instance.new("UIStroke")
+	panelStroke.Color = Color3.fromRGB(120, 90, 230)
+	panelStroke.Thickness = 1.2
+	panelStroke.Transparency = 0.35
+	panelStroke.Parent = panel
+	local panelPad = Instance.new("UIPadding")
+	panelPad.PaddingTop = UDim.new(0, 10)
+	panelPad.PaddingBottom = UDim.new(0, 10)
+	panelPad.PaddingLeft = UDim.new(0, 10)
+	panelPad.PaddingRight = UDim.new(0, 10)
+	panelPad.Parent = panel
+
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.Size = UDim2.new(1, 0, 0, 34)
+	header.BackgroundTransparency = 1
+	header.Parent = panel
+	local headIcon = Instance.new("Frame")
+	headIcon.Size = UDim2.fromOffset(26, 26)
+	headIcon.BackgroundColor3 = Color3.fromRGB(45, 34, 82)
+	headIcon.BorderSizePixel = 0
+	headIcon.Parent = header
+	Instance.new("UICorner", headIcon).CornerRadius = UDim.new(0, 8)
+	if type(addIcon) == "function" then addIcon(headIcon, "crosshair", 16, Color3.fromRGB(200, 185, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+	local headTitle = Instance.new("TextLabel")
+	headTitle.BackgroundTransparency = 1
+	headTitle.Position = UDim2.fromOffset(34, 0)
+	headTitle.Size = UDim2.new(1, -70, 1, 0)
+	headTitle.Text = "SILENT VEIL"
+	headTitle.TextColor3 = Color3.fromRGB(240, 236, 255)
+	headTitle.TextSize = 13
+	headTitle.Font = Enum.Font.GothamBold
+	headTitle.TextXAlignment = Enum.TextXAlignment.Left
+	headTitle.Parent = header
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.AutoButtonColor = false
+	closeBtn.Text = ""
+	closeBtn.AnchorPoint = Vector2.new(1, 0.5)
+	closeBtn.Position = UDim2.new(1, 0, 0.5, 0)
+	closeBtn.Size = UDim2.fromOffset(30, 30)
+	closeBtn.BackgroundColor3 = Color3.fromRGB(32, 27, 52)
+	closeBtn.BorderSizePixel = 0
+	closeBtn.Parent = header
+	Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 9)
+	if type(addIcon) == "function" then addIcon(closeBtn, "x", 14, Color3.fromRGB(200, 195, 220), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+
+	local statusLabel = Instance.new("TextLabel")
+	statusLabel.BackgroundTransparency = 1
+	statusLabel.Position = UDim2.fromOffset(0, 38)
+	statusLabel.Size = UDim2.new(1, 0, 0, 20)
+	statusLabel.Text = ""
+	statusLabel.TextColor3 = Color3.fromRGB(160, 150, 200)
+	statusLabel.TextSize = 11
+	statusLabel.Font = Enum.Font.Gotham
+	statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+	statusLabel.Parent = panel
+
+	local modeRow = Instance.new("Frame")
+	modeRow.Position = UDim2.fromOffset(0, 64)
+	modeRow.Size = UDim2.new(1, 0, 0, 40)
+	modeRow.BackgroundTransparency = 1
+	modeRow.Parent = panel
+
+	local function makeModeButton(text, iconName, xPos, xSize)
+		local b = Instance.new("TextButton")
+		b.AutoButtonColor = false
+		b.Text = ""
+		b.Position = UDim2.fromOffset(xPos, 0)
+		b.Size = UDim2.new(xSize, 0, 1, 0)
+		b.BackgroundColor3 = Color3.fromRGB(30, 25, 48)
+		b.BorderSizePixel = 0
+		b.Parent = modeRow
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+		local st = Instance.new("UIStroke")
+		st.Color = Color3.fromRGB(70, 60, 110)
+		st.Thickness = 1
+		st.Parent = b
+		if type(addIcon) == "function" then addIcon(b, iconName, 15, Color3.fromRGB(215, 208, 240), UDim2.fromOffset(12, 0), Vector2.new(0, 0.5)) end
+		local lbl = Instance.new("TextLabel")
+		lbl.BackgroundTransparency = 1
+		lbl.Position = UDim2.fromOffset(32, 0)
+		lbl.Size = UDim2.new(1, -34, 1, 0)
+		lbl.Text = text
+		lbl.TextColor3 = Color3.fromRGB(235, 230, 250)
+		lbl.TextSize = 12
+		lbl.Font = Enum.Font.GothamMedium
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.Parent = b
+		return b, st
+	end
+	local autoBtn, autoStroke = makeModeButton("Auto", "navigation", 0, 0.485)
+	local nearBtn, nearStroke = makeModeButton("Nearest", "locate-fixed", 0.515, 0.485)
+
+	local unlockBtn = Instance.new("TextButton")
+	unlockBtn.AutoButtonColor = false
+	unlockBtn.Text = ""
+	unlockBtn.Position = UDim2.fromOffset(0, 110)
+	unlockBtn.Size = UDim2.new(1, 0, 0, 34)
+	unlockBtn.BackgroundColor3 = Color3.fromRGB(52, 30, 60)
+	unlockBtn.BorderSizePixel = 0
+	unlockBtn.Visible = false
+	unlockBtn.Parent = panel
+	Instance.new("UICorner", unlockBtn).CornerRadius = UDim.new(0, 10)
+	local unlockStroke = Instance.new("UIStroke")
+	unlockStroke.Color = Color3.fromRGB(190, 100, 170)
+	unlockStroke.Thickness = 1
+	unlockStroke.Transparency = 0.3
+	unlockStroke.Parent = unlockBtn
+	if type(addIcon) == "function" then addIcon(unlockBtn, "lock-open", 15, Color3.fromRGB(255, 190, 230), UDim2.fromOffset(12, 0), Vector2.new(0, 0.5)) end
+	local unlockLbl = Instance.new("TextLabel")
+	unlockLbl.BackgroundTransparency = 1
+	unlockLbl.Position = UDim2.fromOffset(32, 0)
+	unlockLbl.Size = UDim2.new(1, -34, 1, 0)
+	unlockLbl.Text = "Lepas Kunci"
+	unlockLbl.TextColor3 = Color3.fromRGB(255, 220, 240)
+	unlockLbl.TextSize = 12
+	unlockLbl.Font = Enum.Font.GothamMedium
+	unlockLbl.TextXAlignment = Enum.TextXAlignment.Left
+	unlockLbl.Parent = unlockBtn
+
+	local listLabel = Instance.new("TextLabel")
+	listLabel.BackgroundTransparency = 1
+	listLabel.Position = UDim2.fromOffset(2, 112)
+	listLabel.Size = UDim2.new(1, -4, 0, 18)
+	listLabel.Text = "SURVIVOR DI SERVER"
+	listLabel.TextColor3 = Color3.fromRGB(135, 125, 180)
+	listLabel.TextSize = 10
+	listLabel.Font = Enum.Font.GothamBold
+	listLabel.TextXAlignment = Enum.TextXAlignment.Left
+	listLabel.Visible = true
+	listLabel.Parent = panel
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "TargetList"
+	scroll.Position = UDim2.fromOffset(0, 134)
+	scroll.Size = UDim2.new(1, 0, 1, -134)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 3
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(130, 100, 230)
+	scroll.CanvasSize = UDim2.new()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarImageTransparency = 0.2
+	scroll.Parent = panel
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.Padding = UDim.new(0, 6)
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Parent = scroll
+
+	local lockConns = {}
+
+	local function setPanelsVisible()
+		local vipOn = Cfg.Enabled and isVipUnlocked()
+		floatBtn.Visible = vipOn
+		if not vipOn then panel.Visible = false end
+	end
+
+	local function positionPanel()
+		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
+		local bx = floatBtn.Position.X.Offset
+		local by = floatBtn.Position.Y.Offset
+		local px = bx - PANEL_W - 10
+		if px < 8 then px = bx + 58 + 10 end
+		if px + PANEL_W > vp.X - 8 then px = math.max(8, vp.X - PANEL_W - 8) end
+		local py = math.clamp(by + 29 - PANEL_H / 2, 8, math.max(8, vp.Y - PANEL_H - 8))
+		panel.Position = UDim2.fromOffset(px, py)
+	end
+
+	local function updateLockUI()
+		local locked = Cfg.LockedUserId or Cfg.LockedChar
+		if locked then
+			local nm = lockState.lockedName or "Target"
+			statusLabel.Text = tr("Terkunci") .. ": " .. nm
+		else
+			statusLabel.Text = (Cfg.Mode == "nearest") and tr("Mode: terdekat") or tr("Mode: otomatis")
+		end
+		unlockBtn.Visible = locked ~= nil
+		listLabel.Position = UDim2.fromOffset(2, locked and 148 or 112)
+		scroll.Position = UDim2.fromOffset(0, locked and 170 or 134)
+		scroll.Size = UDim2.new(1, 0, 1, locked and -170 or -134)
+		local autoOn = Cfg.Mode ~= "nearest"
+		autoBtn.BackgroundColor3 = autoOn and Color3.fromRGB(64, 42, 130) or Color3.fromRGB(30, 25, 48)
+		autoStroke.Color = autoOn and Color3.fromRGB(170, 130, 255) or Color3.fromRGB(70, 60, 110)
+		autoStroke.Transparency = autoOn and 0 or 0.4
+		nearBtn.BackgroundColor3 = (not autoOn) and Color3.fromRGB(64, 42, 130) or Color3.fromRGB(30, 25, 48)
+		nearStroke.Color = (not autoOn) and Color3.fromRGB(170, 130, 255) or Color3.fromRGB(70, 60, 110)
+		nearStroke.Transparency = (not autoOn) and 0 or 0.4
+		floatDot.Visible = locked ~= nil
+		floatDot.BackgroundColor3 = locked and Color3.fromRGB(70, 230, 140) or Color3.fromRGB(90, 90, 110)
+		floatDotStroke.Parent = floatDot
+	end
+
+	local refreshList
+	local function lockTo(char, displayName)
+		if char then
+			local plr = Players:GetPlayerFromCharacter(char)
+			Cfg.LockedChar = char
+			Cfg.LockedUserId = plr and plr.UserId or nil
+			lockState.lockedName = displayName or (plr and plr.DisplayName) or char.Name
+		else
+			Cfg.LockedChar = nil
+			Cfg.LockedUserId = nil
+			lockState.lockedName = nil
+		end
+		updateLockUI()
+		pcall(refreshList)
+	end
+
+	local function rebuildList()
+		for _, c in ipairs(scroll:GetChildren()) do
+			if c:IsA("TextButton") or c:IsA("TextLabel") then c:Destroy() end
+		end
+		local myChar = LP.Character
+		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		local entries, seen = {}, {}
+		local function consider(char)
+			if not char or char == myChar or seen[char] then return end
+			seen[char] = true
+			if isKillerChar(char) then return end
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if not (hum and hum.Health > 0 and hrp) then return end
+			local plr = Players:GetPlayerFromCharacter(char)
+			local dist = myHRP and math.floor((hrp.Position - myHRP.Position).Magnitude + 0.5) or 0
+			entries[#entries + 1] = {
+				char = char,
+				name = plr and plr.DisplayName or char.Name,
+				dist = dist,
+			}
+		end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LP then consider(plr.Character) end
+		end
+		for _, bot in ipairs(refreshBots()) do consider(bot) end
+		table.sort(entries, function(a, b) return a.dist < b.dist end)
+		if #entries == 0 then
+			local empty = Instance.new("TextLabel")
+			empty.Size = UDim2.new(1, 0, 0, 40)
+			empty.BackgroundTransparency = 1
+			empty.Text = tr("Belum ada survivor")
+			empty.TextColor3 = Color3.fromRGB(120, 112, 160)
+			empty.TextSize = 11
+			empty.Font = Enum.Font.Gotham
+			empty.Parent = scroll
+			return
+		end
+		local lockedChar = Cfg.LockedChar
+		if Cfg.LockedUserId then
+			local plr = Players:GetPlayerByUserId(Cfg.LockedUserId)
+			lockedChar = plr and plr.Character or lockedChar
+		end
+		for i, e in ipairs(entries) do
+			local selected = (e.char == lockedChar)
+			local row = Instance.new("TextButton")
+			row.AutoButtonColor = false
+			row.Text = ""
+			row.LayoutOrder = i
+			row.Size = UDim2.new(1, -4, 0, 42)
+			row.BackgroundColor3 = selected and Color3.fromRGB(58, 40, 110) or Color3.fromRGB(28, 24, 44)
+			row.BorderSizePixel = 0
+			row.Parent = scroll
+			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 10)
+			local rowStroke = Instance.new("UIStroke")
+			rowStroke.Color = selected and Color3.fromRGB(170, 130, 255) or Color3.fromRGB(55, 48, 82)
+			rowStroke.Thickness = 1
+			rowStroke.Transparency = selected and 0 or 0.5
+			rowStroke.Parent = row
+			local avatar = Instance.new("Frame")
+			avatar.AnchorPoint = Vector2.new(0, 0.5)
+			avatar.Position = UDim2.fromOffset(8, 0)
+			avatar.Position = UDim2.new(0, 8, 0.5, 0)
+			avatar.Size = UDim2.fromOffset(28, 28)
+			avatar.BackgroundColor3 = selected and Color3.fromRGB(90, 60, 175) or Color3.fromRGB(42, 36, 66)
+			avatar.BorderSizePixel = 0
+			avatar.Parent = row
+			Instance.new("UICorner", avatar).CornerRadius = UDim.new(1, 0)
+			if type(addIcon) == "function" then addIcon(avatar, "user", 15, Color3.fromRGB(220, 210, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Position = UDim2.fromOffset(44, 0)
+			nameLbl.Size = UDim2.new(1, -86, 1, 0)
+			nameLbl.Text = e.name
+			nameLbl.TextColor3 = Color3.fromRGB(238, 234, 250)
+			nameLbl.TextSize = 12
+			nameLbl.Font = Enum.Font.GothamMedium
+			nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = row
+			local distLbl = Instance.new("TextLabel")
+			distLbl.BackgroundTransparency = 1
+			distLbl.AnchorPoint = Vector2.new(1, 0.5)
+			distLbl.Position = UDim2.new(1, -8, 0.5, 0)
+			distLbl.Size = UDim2.fromOffset(40, 20)
+			distLbl.Text = tostring(e.dist) .. "m"
+			distLbl.TextColor3 = selected and Color3.fromRGB(190, 235, 210) or Color3.fromRGB(150, 140, 190)
+			distLbl.TextSize = 11
+			distLbl.Font = Enum.Font.GothamBold
+			distLbl.TextXAlignment = Enum.TextXAlignment.Right
+			distLbl.Parent = row
+			if selected then
+				local check = Instance.new("Frame")
+				check.AnchorPoint = Vector2.new(1, 0.5)
+				check.Position = UDim2.new(1, -52, 0.5, 0)
+				check.Size = UDim2.fromOffset(16, 16)
+				check.BackgroundTransparency = 1
+				check.Parent = row
+				if type(addIcon) == "function" then addIcon(check, "check", 14, Color3.fromRGB(110, 240, 170), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+			end
+			row.MouseButton1Click:Connect(function()
+				lockTo(e.char, e.name)
+			end)
+		end
+	end
+
+	refreshList = function()
+		if not panel.Visible then return end
+		local ok, err = pcall(rebuildList)
+		if not ok then pcall(function() statusLabel.Text = tr("Daftar target gagal dimuat") end) end
+	end
+
+	local function togglePanel()
+		panel.Visible = not panel.Visible
+		if panel.Visible then
+			positionPanel()
+			updateLockUI()
+			refreshList()
+		end
+	end
+
+	closeBtn.MouseButton1Click:Connect(function()
+		panel.Visible = false
+	end)
+	autoBtn.MouseButton1Click:Connect(function()
+		Cfg.Mode = "auto"
+		if Cfg.LockedUserId or Cfg.LockedChar then lockTo(nil) end
+		updateLockUI()
+		refreshList()
+	end)
+	nearBtn.MouseButton1Click:Connect(function()
+		Cfg.Mode = "nearest"
+		if Cfg.LockedUserId or Cfg.LockedChar then lockTo(nil) end
+		updateLockUI()
+		refreshList()
+	end)
+	unlockBtn.MouseButton1Click:Connect(function()
+		lockTo(nil)
+	end)
+
+	-- Drag tombol melayang (mouse + touch), tap = buka/tutup panel.
+	local dragging, dragMoved, dragStart, startPos, placeInit = false, false, nil, nil, false
+	floatBtn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, dragMoved = true, false
+			dragStart = Vector2.new(input.Position.X, input.Position.Y)
+			startPos = floatBtn.Position
+		end
+	end)
+	lockConns[#lockConns + 1] = UIS.InputChanged:Connect(function(input)
+		if not dragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local cur = Vector2.new(input.Position.X, input.Position.Y)
+			local delta = cur - dragStart
+			if delta.Magnitude > 8 then dragMoved = true end
+			if dragMoved then
+				local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
+				local nx = math.clamp(startPos.X.Offset + delta.X, 6, math.max(6, vp.X - 64))
+				local ny = math.clamp(startPos.Y.Offset + delta.Y, 6, math.max(6, vp.Y - 64))
+				floatBtn.Position = UDim2.fromOffset(nx, ny)
+				if panel.Visible then positionPanel() end
+			end
+		end
+	end)
+	lockConns[#lockConns + 1] = UIS.InputEnded:Connect(function(input)
+		if not dragging then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+			if not dragMoved then togglePanel() end
+		end
+	end)
+
+	-- ===== LOOP UTAMA =====
+	local lastListRefresh = 0
+	local renderConn = RunService.RenderStepped:Connect(function()
+		if not alive or unloaded then return end
+		local camera = workspace.CurrentCamera
+		if camera and not placeInit then
+			placeInit = true
+			local vp = camera.ViewportSize
+			floatBtn.Position = UDim2.fromOffset(math.max(6, vp.X - 72), math.floor(vp.Y * 0.62))
+		end
+		local vipOn = Cfg.Enabled and isVipUnlocked()
+		local freeOn = Cfg.FreeEnabled == true
+		local active = vipOn or freeOn
+		floatBtn.Visible = vipOn
+		if not vipOn and panel.Visible then panel.Visible = false end
+		fovRing.Visible = freeOn and not vipOn
+		if fovRing.Visible then
+			local size = math.clamp(tonumber(Cfg.Fov) or BAL.FreeFov, 100, 420) * 2
+			fovRing.Size = UDim2.fromOffset(size, size)
+		end
+		if not active then
+			if target or targetInfo then
+				target, targetInfo = nil, nil
+				marker.Enabled = false
+				boxMarker.Enabled = false
+				line.Visible = false
+				tracker.char, tracker.samples = nil, {}
+			end
+			return
+		end
+
+		local isVip = vipOn
+		local chosen
+		if isVip then
+			local lc, lhrp, lhum = findLocked()
+			if (Cfg.LockedUserId or Cfg.LockedChar) and not lc then
+				-- target lock hilang (mati/keluar): lepas otomatis
+				Cfg.LockedUserId, Cfg.LockedChar, lockState.lockedName = nil, nil, nil
+				updateLockUI()
+				lc = nil
+				if panel.Visible then refreshList() end
+			end
+			if lc then
+				local myChar = LP.Character
+				local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+				local dist = myHRP and (lhrp.Position - myHRP.Position).Magnitude or 0
+				chosen = { char = lc, hrp = lhrp, hum = lhum, dist = dist, px = 0, onScreen = true }
+			else
+				local list = candidates(true, tonumber(Cfg.Range) or 500)
+				chosen = pick(list, Cfg.Mode)
+			end
+		else
+			local list = candidates(false, BAL.FreeRange)
+			chosen = pick(list, "auto")
+		end
+
+		target = chosen and chosen.char or nil
+		targetInfo = chosen
+		if chosen then
+			trackTarget(chosen.char, chosen.hrp)
+			if isVip then
+				-- VIP: kotak sudut, tengah kosong. Tanpa laser, tanpa lingkaran.
+				marker.Enabled = false
+				local bsize = math.clamp(46 + chosen.dist * 0.05, 46, 84)
+				boxMarker.Size = UDim2.fromOffset(bsize, bsize)
+				if boxMarker.Parent ~= chosen.hrp or boxMarker.Adornee ~= chosen.hrp then
+					boxMarker.Parent = chosen.hrp
+					boxMarker.Adornee = chosen.hrp
+				end
+				boxMarker.Enabled = Cfg.ShowMarker == true
+			else
+				boxMarker.Enabled = false
+				local msize = math.clamp(42 + chosen.dist * 0.045, 42, 68)
+				marker.Size = UDim2.fromOffset(msize, msize)
+				if marker.Parent ~= chosen.hrp or marker.Adornee ~= chosen.hrp then
+					marker.Parent = chosen.hrp
+					marker.Adornee = chosen.hrp
+				end
+				marker.Enabled = true
+			end
+			line.Visible = false
+		else
+			marker.Enabled = false
+			boxMarker.Enabled = false
+			line.Visible = false
+			tracker.char, tracker.samples = nil, {}
+		end
+
+		if panel.Visible then
+			local now = os.clock()
+			if now - lastListRefresh > 0.6 then
+				lastListRefresh = now
+				refreshList()
+			end
+		end
+	end)
+
+	-- ===== CALLBACKS =====
+	Callbacks["Killer / VeilFree"] = function(v)
+		Cfg.FreeEnabled = (v == true)
+		FeatureState.VeilFreeEnabled = Cfg.FreeEnabled
+	end
+	Callbacks["Killer / VeilVip"] = function(v)
+		local on = (v == true) and isVipUnlocked()
+		Cfg.Enabled = on
+		FeatureState.VeilVipEnabled = on
+		if not on then
+			Cfg.LockedUserId, Cfg.LockedChar, lockState.lockedName = nil, nil, nil
+			panel.Visible = false
+			floatBtn.Visible = false
+			updateLockUI()
+		end
+	end
+	Callbacks["Killer / VeilPredict"] = function(v)
+		Cfg.Predict = (v == true)
+		FeatureState.VeilVipPredict = Cfg.Predict
+	end
+	Callbacks["Killer / VeilZig"] = function(v)
+		Cfg.Zigzag = (v == true)
+		FeatureState.VeilVipZig = Cfg.Zigzag
+	end
+	Callbacks["Killer / VeilRange"] = function(v)
+		Cfg.Range = safeClamp(tonumber(v) or 500, 30, 800)
+		FeatureState.VeilVipRange = Cfg.Range
+	end
+	Callbacks["Killer / VeilFov"] = function(v)
+		Cfg.Fov = safeClamp(tonumber(v) or 230, 100, 420)
+		FeatureState.VeilVipFov = Cfg.Fov
+	end
+	Callbacks["Killer / VeilSpeed"] = function(v)
+		Cfg.Speed = safeClamp(tonumber(v) or 280, 60, 400)
+		FeatureState.VeilVipSpeed = Cfg.Speed
+	end
+	Callbacks["Killer / VeilDrop"] = function(v)
+		Cfg.Drop = safeClamp((tonumber(v) or 5) / 10, 0, 1)
+		FeatureState.VeilVipDrop = Cfg.Drop
+	end
+	Callbacks["Killer / VeilMarker"] = function(v)
+		Cfg.ShowMarker = (v == true)
+		FeatureState.VeilVipMarker = Cfg.ShowMarker
+	end
+	Callbacks["Killer / VeilLine"] = function(v)
+		Cfg.ShowLine = (v == true)
+		FeatureState.VeilVipLine = Cfg.ShowLine
+	end
+
+	installHook()
+	updateLockUI()
+	setPanelsVisible()
+
+	-- loop ringan: scan fungsi charge hanya saat fitur aktif
+	task.spawn(function()
+		while alive and not unloaded do
+			if (Cfg.Enabled and isVipUnlocked()) or Cfg.FreeEnabled then
+				local ok, err = pcall(ensureChargeFn)
+			end
+			task.wait(0.9)
+		end
+	end)
+
+	Cfg.Hooked = hooked
+	Cfg.Stop = function()
+		alive = false
+		if renderConn then pcall(function() renderConn:Disconnect() end) end
+		for _, c in ipairs(lockConns) do pcall(function() c:Disconnect() end) end
+		for _, c in ipairs(cleanupConns) do pcall(function() c:Disconnect() end) end
+		pcall(function() marker:Destroy() end)
+		pcall(function() boxMarker:Destroy() end)
+		pcall(function() sg:Destroy() end)
+		pcall(function() fovGui:Destroy() end)
+		pcall(function() lockGui:Destroy() end)
+		for k in pairs(Cfg) do Cfg[k] = nil end
 	end
 end)()
 
@@ -6099,497 +6497,6 @@ Callbacks["Survivor / GenInstant"] = function(v)
 	end
 end
 
--- ===== AUTO FARM GEN (VIP) — AUTO REPAIR + SKILL CHECK INSTANT =====
--- Karakter dikunci di titik gen, jeda sebentar, lalu repair.
--- Tunggu sampai gen selesai (progress 100) baru pindah ke gen lain.
-;(function()
-	local Players = game:GetService("Players")
-	local CollectionService = game:GetService("CollectionService")
-	local RS = game:GetService("ReplicatedStorage")
-	local LP = Players.LocalPlayer
-
-	local old = SharedEnv.HanxFarm
-	if old and old.Stop then pcall(old.Stop) end
-
-	local Cfg = {
-		Enabled = FeatureState.FarmEnabled == true and isVipUnlocked(),
-	}
-	SharedEnv.HanxFarm = Cfg
-
-	local GEN_DONE = 100
-	local SPARE_GENS = 1
-	local SETTLE = 0.5
-	local LOCK_DIST = 1.5
-	local REPAIR_TICK = 0.1
-	local RETRY = 0.8
-	local MOVE_DELAY = 0.35
-	local DISTANCE_WEIGHT = 0.05
-
-	local alive = true
-	local conns = {}
-	local function keep(c)
-		if c then conns[#conns + 1] = c end
-		return c
-	end
-
-	-- ===== REMOTE =====
-	local function findRemote(path)
-		local root = RS:FindFirstChild("Remotes")
-		local function walk(parent)
-			local cur = parent
-			for _, seg in ipairs(path) do
-				if not cur then return nil end
-				cur = cur:FindFirstChild(seg)
-			end
-			if cur and (cur:IsA("RemoteEvent") or cur:IsA("RemoteFunction")) then return cur end
-			return nil
-		end
-		local r = root and walk(root)
-		if r then return r end
-		local ok, descs = pcall(function() return RS:GetDescendants() end)
-		if not ok then return nil end
-		local name = path[#path]
-		local want = string.lower(path[1])
-		local loose = nil
-		for _, d in ipairs(descs) do
-			if d.Name == name and (d:IsA("RemoteEvent") or d:IsA("RemoteFunction")) then
-				local p, match = d.Parent, true
-				for i = #path - 1, 1, -1 do
-					if not p or p.Name ~= path[i] then match = false break end
-					p = p.Parent
-				end
-				if match then return d end
-				local fn = string.lower(safeToString(d:GetFullName(), ""))
-				if string.find(fn, want, 1, true) then loose = d end
-			end
-		end
-		if loose then return loose end
-		for _, d in ipairs(descs) do
-			if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
-				local n = string.lower(safeToString(d.Name, ""))
-				local fn = string.lower(safeToString(d:GetFullName(), ""))
-				if string.find(n, "repair", 1, true) and string.find(fn, want, 1, true) then
-					return d
-				end
-			end
-		end
-		return nil
-	end
-
-	local RepairRemote = nil
-	local function refreshRemote()
-		if not (RepairRemote and RepairRemote.Parent) then
-			RepairRemote = findRemote({ "Generator", "RepairEvent" })
-		end
-	end
-	refreshRemote()
-
-	local function fireRemote(remote, a, b)
-		if not remote then return false end
-		local ok = pcall(function()
-			if remote:IsA("RemoteFunction") then remote:InvokeServer(a, b)
-			else remote:FireServer(a, b) end
-		end)
-		return ok
-	end
-
-	-- ===== PROMPT REPAIR =====
-	local PromptCache = setmetatable({}, { __mode = "k" })
-
-	local function findPrompt(point)
-		if not point then return nil end
-		local cached = PromptCache[point]
-		if cached and cached.Parent then return cached end
-		local gen = point:FindFirstAncestor("Generator")
-		local best = nil
-		local function consider(p)
-			if not p or not p:IsA("ProximityPrompt") then return false end
-			local txt = string.lower(safeToString(p.ActionText, ""))
-			if string.find(txt, "repair", 1, true) then best = p return true end
-			if not best then best = p end
-			return false
-		end
-		for _, d in ipairs(point:GetDescendants()) do
-			if consider(d) then break end
-		end
-		if not best and gen then
-			for _, d in ipairs(gen:GetDescendants()) do
-				if consider(d) then break end
-			end
-		end
-		if not best then
-			local ok, descs = pcall(function() return workspace:GetDescendants() end)
-			if ok then
-				local targetPos = point.Position
-				for _, d in ipairs(descs) do
-					if d:IsA("ProximityPrompt") then
-						local txt = string.lower(safeToString(d.ActionText, ""))
-						if string.find(txt, "repair", 1, true) then
-							local pp = d.Parent
-							if pp and pp:IsA("BasePart") and (pp.Position - targetPos).Magnitude <= 20 then
-								best = d
-								break
-							end
-						end
-					end
-				end
-			end
-		end
-		if best then PromptCache[point] = best end
-		return best
-	end
-
-	local function triggerPrompt(prompt)
-		if not prompt or not prompt.Parent then return false end
-		local ok = pcall(function()
-			if prompt.Enabled == false then prompt.Enabled = true end
-			prompt:InputHoldBegin()
-		end)
-		if not ok then return false end
-		local hold = tonumber(prompt.HoldDuration) or 0
-		task.delay(math.max(hold + 0.05, 0.05), function()
-			if prompt and prompt.Parent then pcall(function() prompt:InputHoldEnd() end) end
-		end)
-		return true
-	end
-
-	-- ===== MAP =====
-	local MapCache = { Map = nil, Gens = {}, Points = {}, Scanned = 0 }
-	local function mapRoot() return workspace:FindFirstChild("Map") end
-
-	local function refreshMapCache()
-		local map = mapRoot()
-		if not map then return end
-		if MapCache.Map ~= map or os.clock() - MapCache.Scanned > 2 then
-			MapCache.Map = map
-			MapCache.Scanned = os.clock()
-			MapCache.Gens = {}
-			for _, inst in ipairs(map:GetDescendants()) do
-				if inst.Name == "Generator" and inst:IsA("Model") then MapCache.Gens[#MapCache.Gens + 1] = inst end
-			end
-			MapCache.Points = {}
-			for _, part in ipairs(CollectionService:GetTagged("GeneratorPoint")) do
-				if part:IsA("BasePart") and part:IsDescendantOf(map) then
-					local gen = part:FindFirstAncestor("Generator")
-					if gen then
-						local list = MapCache.Points[gen]
-						if not list then list = {}; MapCache.Points[gen] = list end
-						list[#list + 1] = part
-					end
-				end
-			end
-		end
-	end
-
-	local function generators()
-		refreshMapCache()
-		return MapCache.Gens
-	end
-
-	local function pointsOf(gen)
-		refreshMapCache()
-		return MapCache.Points[gen] or {}
-	end
-
-	local function genProgress(gen)
-		return tonumber(gen:GetAttribute("RepairProgress")) or 0
-	end
-
-	local function gensLeft()
-		local gens = generators()
-		local done = 0
-		for _, gen in ipairs(gens) do
-			if genProgress(gen) >= GEN_DONE then done = done + 1 end
-		end
-		return math.max(#gens - SPARE_GENS - done, 0)
-	end
-
-	-- ===== PLAYER =====
-	local function myRoot()
-		local ch = LP.Character
-		return ch and ch:FindFirstChild("HumanoidRootPart")
-	end
-
-	local function myRoleSurvivor()
-		local ch = LP.Character
-		if not ch then return false end
-		local hum = ch:FindFirstChildOfClass("Humanoid")
-		if not hum or hum.Health <= 0 then return false end
-		if LP.Team and string.lower(LP.Team.Name) == "killer" then return false end
-		if ch:GetAttribute("Role") == "Killer" or ch:GetAttribute("IsKiller") == true then return false end
-		return true
-	end
-
-	local function disabled(ch)
-		if not ch then return true end
-		return ch:GetAttribute("Knocked") == true
-			or ch:GetAttribute("IsHooked") == true
-			or ch:GetAttribute("IsCarried") == true
-			or ch:GetAttribute("Trapped") == true
-	end
-
-	-- ===== KUNCI POSISI (anti balik + anti kedut) =====
-	local collideSaved = {}
-	local anchoredRoot = nil
-
-	local function setNoclip(on)
-		local ch = LP.Character
-		if on then
-			if not ch then return end
-			for _, part in ipairs(ch:GetChildren()) do
-				if part:IsA("BasePart") and part.CanCollide then
-					collideSaved[part] = true
-					part.CanCollide = false
-				end
-			end
-		else
-			for part in pairs(collideSaved) do
-				if part.Parent then pcall(function() part.CanCollide = true end) end
-			end
-			table.clear(collideSaved)
-		end
-	end
-
-	local function setAnchor(on)
-		local hrp = myRoot()
-		if on then
-			if hrp and not hrp.Anchored then
-				hrp.Anchored = true
-				anchoredRoot = hrp
-			end
-		else
-			if anchoredRoot and anchoredRoot.Parent then pcall(function() anchoredRoot.Anchored = false end) end
-			anchoredRoot = nil
-			if hrp and hrp.Anchored then pcall(function() hrp.Anchored = false end) end
-		end
-	end
-
-	local function holdSpot(point)
-		local gen = point:FindFirstAncestor("Generator")
-		local look = gen and gen:GetPivot().Position or (point.Position + point.CFrame.LookVector)
-		local spot = point.Position + Vector3.new(0, 3, 0)
-		return CFrame.lookAt(spot, Vector3.new(look.X, spot.Y, look.Z)), spot
-	end
-
-	-- Taruh karakter persis di titik gen dan kunci. Tidak pakai cooldown,
-	-- supaya kalau game menarik balik karakter, langsung dikembalikan.
-	local function placeAt(cf)
-		local hrp = myRoot()
-		if not hrp then return end
-		pcall(function()
-			hrp.Anchored = false
-			hrp.CFrame = cf
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
-			hrp.Anchored = true
-		end)
-		anchoredRoot = hrp
-	end
-
-	-- ===== JOB =====
-	local Job = nil
-	local NextMoveAt = 0
-
-	local function genUsable(gen)
-		if not gen or not gen.Parent then return false end
-		return genProgress(gen) < GEN_DONE
-	end
-
-	local function pointOn(gen)
-		for _, point in ipairs(pointsOf(gen)) do
-			if not CollectionService:HasTag(point, "doing action") then
-				return point
-			end
-		end
-		return nil
-	end
-
-	local function pickGenPoint(pos)
-		if gensLeft() <= 0 then return nil end
-		local best, bestScore = nil, math.huge
-		for _, candidate in ipairs(generators()) do
-			if genUsable(candidate) then
-				local spot = pointOn(candidate)
-				if spot then
-					local score = (GEN_DONE - genProgress(candidate)) + (spot.Position - pos).Magnitude * DISTANCE_WEIGHT
-					if score < bestScore then best, bestScore = spot, score end
-				end
-			end
-		end
-		return best
-	end
-
-	local function startRepair(job)
-		if job.Prompt and triggerPrompt(job.Prompt) then return true end
-		if not RepairRemote then refreshRemote() end
-		if RepairRemote then return fireRemote(RepairRemote, job.Target, true) end
-		return false
-	end
-
-	local function stopRepair(job)
-		if not job then return end
-		local prompt = job.Prompt
-		if prompt and prompt.Parent then pcall(function() prompt:InputHoldEnd() end) end
-		fireRemote(RepairRemote, job.Target, false)
-	end
-
-	local function finish()
-		local job = Job
-		Job = nil
-		stopRepair(job)
-		NextMoveAt = os.clock() + MOVE_DELAY
-		setAnchor(false)
-	end
-
-	local function runJob(job)
-		local hrp = myRoot()
-		if not hrp then return end
-		local now = os.clock()
-		local cf, spot = holdSpot(job.Target)
-		local flat = Vector3.new(hrp.Position.X - spot.X, 0, hrp.Position.Z - spot.Z).Magnitude
-		-- Kunci ulang tiap tick: kalau melenceng, langsung tarik balik.
-		if flat > LOCK_DIST or math.abs(hrp.Position.Y - spot.Y) > 2.5 then
-			placeAt(cf)
-		elseif not hrp.Anchored then
-			hrp.Anchored = true
-			anchoredRoot = hrp
-		end
-		-- Jeda dulu setelah sampai, baru mulai repair.
-		if not job.Started then
-			if now - job.Since >= SETTLE then
-				job.Started = true
-				job.LastTry = now
-				job.Prompt = findPrompt(job.Target)
-				startRepair(job)
-			end
-			return
-		end
-		-- Kalau progress belum jalan, coba lagi (tetap di gen yang sama).
-		if now - job.LastTry >= RETRY then
-			job.LastTry = now
-			if not (job.Prompt and job.Prompt.Parent) then job.Prompt = findPrompt(job.Target) end
-			startRepair(job)
-		end
-	end
-
-	local function active()
-		return alive and not unloaded and Cfg.Enabled and isVipUnlocked()
-	end
-
-	local function step()
-		if not active() then
-			if Job then finish() end
-			setAnchor(false)
-			setNoclip(false)
-			return
-		end
-		if not myRoleSurvivor() then
-			if Job then finish() end
-			setNoclip(false)
-			return
-		end
-		local ch = LP.Character
-		if disabled(ch) then
-			if Job then finish() end
-			setNoclip(false)
-			return
-		end
-		setNoclip(true)
-		local now = os.clock()
-		local job = Job
-		if job then
-			local gen = job.Gen
-			-- Baru selesai kalau gen sudah 100% atau hilang. Tidak pindah sebelum itu.
-			if not gen or not gen.Parent or genProgress(gen) >= GEN_DONE or not job.Target or not job.Target.Parent then
-				finish()
-				job = nil
-			end
-		end
-		if not job and now >= NextMoveAt then
-			local root = myRoot()
-			if root then
-				local point = pickGenPoint(root.Position)
-				if point then
-					local gen = point:FindFirstAncestor("Generator")
-					if gen then
-						job = { Target = point, Gen = gen, Since = now, Started = false, LastTry = 0, Prompt = nil }
-						Job = job
-						local cf, spot = holdSpot(point)
-						placeAt(cf)
-					end
-				end
-			end
-		end
-		if job then runJob(job) end
-	end
-
-	keep(LP.CharacterAdded:Connect(function()
-		anchoredRoot = nil
-		table.clear(collideSaved)
-		table.clear(PromptCache)
-		Job = nil
-	end))
-
-	local lastStep, lastRemote = 0, 0
-	task.spawn(function()
-		while alive and not unloaded do
-			local now = os.clock()
-			if now - lastRemote >= 2 then
-				lastRemote = now
-				pcall(refreshRemote)
-			end
-			if now - lastStep >= REPAIR_TICK then
-				lastStep = now
-				pcall(step)
-			end
-			task.wait(0.03)
-		end
-		if Job then pcall(finish) end
-		setAnchor(false)
-		setNoclip(false)
-	end)
-
-	-- ===== CALLBACK MENU =====
-	Callbacks["Survivor / FarmEnable"] = function(v)
-		local on = (v == true) and isVipUnlocked()
-		Cfg.Enabled = on
-		FeatureState.FarmEnabled = on
-		if on then
-			-- Pakai skill check instant yang sudah ada di script.
-			Cfg.PrevGenSkill = FeatureState.GenSkill == true
-			Cfg.PrevGenMode = FeatureState.GenSkillMode or "Normal"
-			if not Cfg.PrevGenSkill then invokeCallback("Survivor / GenSkill", true) end
-			invokeCallback("Survivor / GenInstant", true)
-		else
-			if Job then pcall(finish) end
-			setAnchor(false)
-			setNoclip(false)
-			if Cfg.PrevGenSkill == false then
-				invokeCallback("Survivor / GenSkill", false)
-			end
-			if Cfg.PrevGenMode == "Perfect" then
-				invokeCallback("Survivor / GenPerfect", true)
-			elseif Cfg.PrevGenMode == "Normal" then
-				invokeCallback("Survivor / GenNormal", true)
-			end
-			Cfg.PrevGenSkill, Cfg.PrevGenMode = nil, nil
-		end
-	end
-
-	Cfg.Stop = function()
-		alive = false
-		if Job then pcall(finish) end
-		setAnchor(false)
-		setNoclip(false)
-		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-		table.clear(conns)
-		if SharedEnv.HanxFarm == Cfg then SharedEnv.HanxFarm = nil end
-	end
-	table.insert(TOFCleanupHooks, function()
-		if SharedEnv.HanxFarm == Cfg then Cfg.Stop() end
-	end)
-end)()
-
 -- ===== REJOIN / SERVER HOP (FREE) =====
 local rejoinBusy = false
 
@@ -6695,12 +6602,8 @@ Callbacks["Misc / ServerLow"] = function(v)
 end
 
 Callbacks["Config / ResetPos"] = function()
-	if type(GUIRefs.applyResponsiveLayout) == "function" then
-		GUIRefs.applyResponsiveLayout()
-	else
-		GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
-		lockRootInsideScreen()
-	end
+	GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
+	lockRootInsideScreen()
 end
 Callbacks["Config / CopyUserId"] = function()
 	copyToClip(tostring(LocalPlayer.UserId))
@@ -6717,37 +6620,24 @@ local function buildHome()
 	local heroCard = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 98),
 	}, GUIRefs.LeftColumn)
 	corner(heroCard, 16)
 	stroke(heroCard, Theme.Stroke, 1.05, 0.4)
-	pad(heroCard, 10, 10, 10, 10)
+	pad(heroCard, 12, 12, 10, 10)
 
-	createRoundedImage(heroCard, UDim2.fromOffset(50, 50), UDim2.fromOffset(0, 4), 13, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
-
-	local heroText = make("Frame", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(60, 0),
-		Size = UDim2.new(1, -60, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-	}, heroCard)
-	listLayout(heroText, Enum.FillDirection.Vertical, 2)
+	createRoundedImage(heroCard, UDim2.fromOffset(58, 58), UDim2.fromOffset(0, 8), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
 
 	GUIRefs.HeroTitleLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(68, 2),
+		Size = UDim2.new(1, -68, 0, 18),
 		Text = "HANX HUB",
 		TextColor3 = WHITE,
-		TextSize = fsz(18),
+		TextSize = fsz(13.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 0,
-	}, heroText)
-	make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 16 }, GUIRefs.HeroTitleLabel)
+	}, heroCard)
 	GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
 	GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 178, 198)),
@@ -6759,100 +6649,73 @@ local function buildHome()
 	GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
 	GUIRefs.HeroTitleGradient.Parent = GUIRefs.HeroTitleLabel
 
-	local heroSub = make("TextLabel", {
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(68, 21),
+		Size = UDim2.new(1, -68, 0, 22),
 		Text = State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS",
 		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		TextSize = fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
-	}, heroText)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, heroSub)
+	}, heroCard)
 
-	local heroMeta = make("TextLabel", {
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = "Engine: Hanx Hub v7.0\nPlace ID: " .. tostring(game.PlaceId),
+		Position = UDim2.fromOffset(68, 46),
+		Size = UDim2.new(1, -68, 0, 26),
+		Text = "Engine: Hanx Hub\nPlace ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(12),
+		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 2,
-	}, heroText)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, heroMeta)
+	}, heroCard)
 
 	addLinkCard(GUIRefs.LeftColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube")
 
 	local quickCard = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 102),
 	}, GUIRefs.LeftColumn)
 	corner(quickCard, 16)
 	stroke(quickCard, Theme.Stroke, 1.05, 0.4)
-	pad(quickCard, 10, 10, 10, 10)
-	listLayout(quickCard, Enum.FillDirection.Vertical, 5)
+	pad(quickCard, 12, 12, 10, 10)
 
-	local quickTitleRow = make("Frame", {
+	addIcon(quickCard, "sparkles", 14, WHITE, UDim2.fromOffset(0, 1))
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 0,
-	}, quickCard)
-	local quickTitleIcon = addIcon(quickTitleRow, "sparkles", 14, WHITE, UDim2.fromOffset(0, 1))
-	quickTitleIcon.LayoutOrder = 0
-	local quickTitle = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -20, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 0, 17),
 		Text = "SESSION & QUICK ACTIONS",
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(11.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
-	}, quickTitleRow)
-	local quickTitleLayout = listLayout(quickTitleRow, Enum.FillDirection.Horizontal, 6)
-	quickTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12 }, quickTitle)
+	}, quickCard)
 
 	local sessionInfo = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(0, 20),
+		Size = UDim2.new(1, 0, 0, 32),
 		Text = "Tier: FREE • Auto Load: OFF\nUser ID: " .. tostring(LocalPlayer.UserId),
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(12),
+		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
 	}, quickCard)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, sessionInfo)
 
 	local copyIdBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
-		Size = UDim2.new(1, 0, 0, 34),
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(1, 0, 0, 26),
 		Text = "Copy User ID",
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 2,
 	}, quickCard)
 	corner(copyIdBtn, 10)
 	local copyIdStroke = stroke(copyIdBtn, Theme.Stroke, 1, 0.4)
@@ -6860,11 +6723,10 @@ local function buildHome()
 
 	trackConn(copyIdBtn.MouseButton1Click:Connect(function()
 		copyToClip(tostring(LocalPlayer.UserId))
-		local htr = SharedEnv.HanxTr or function(x) return x end
-		copyIdBtn.Text = htr("ID Copied")
+		copyIdBtn.Text = "ID Copied"
 		task.delay(1.2, function()
 			if copyIdBtn and copyIdBtn.Parent then
-				copyIdBtn.Text = htr("Copy User ID")
+				copyIdBtn.Text = "Copy User ID"
 			end
 		end)
 	end))
@@ -6873,8 +6735,7 @@ local function buildHome()
 		if not sessionInfo or not sessionInfo.Parent then return end
 		local autoStr = FeatureState.AutoLoadEnabled and ("ON (" .. safeToString(FeatureState.AutoLoadSlotName, "default") .. ")") or "OFF"
 		local tierStr = isVip and ("VIP" .. ((remSec and remSec > 0) and (" • " .. formatDuration(remSec)) or "")) or "FREE"
-		local trTxtH = SharedEnv.HanxTr or function(x) return x end
-		sessionInfo.Text = trTxtH("Tier: ") .. trTxtH(tierStr) .. trTxtH(" • Auto Load: ") .. autoStr .. "\n" .. trTxtH("User ID: ") .. tostring(LocalPlayer.UserId)
+		sessionInfo.Text = "Tier: " .. tierStr .. " • Auto Load: " .. autoStr .. "\nUser ID: " .. tostring(LocalPlayer.UserId)
 	end)
 
 	addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord")
@@ -6883,54 +6744,37 @@ local function buildHome()
 	local redeemCard = make("Frame", {
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 138),
 	}, GUIRefs.RightColumn)
 	corner(redeemCard, 16)
 	local redeemStroke = stroke(redeemCard, Theme.Stroke, 1.05, 0.4)
-	pad(redeemCard, 10, 10, 10, 10)
-	listLayout(redeemCard, Enum.FillDirection.Vertical, 5)
+	pad(redeemCard, 12, 12, 10, 10)
 
-	local redeemTitleRow = make("Frame", {
+	addIcon(redeemCard, "key-round", 14, WHITE, UDim2.fromOffset(0, 1))
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 0,
-	}, redeemCard)
-	local redeemTitleIcon = addIcon(redeemTitleRow, "key-round", 14, WHITE, UDim2.fromOffset(0, 1))
-	redeemTitleIcon.LayoutOrder = 0
-	local redeemTitle = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -20, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 0, 17),
 		Text = "REDEEM KEY",
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(11.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
-	}, redeemTitleRow)
-	local redeemTitleLayout = listLayout(redeemTitleRow, Enum.FillDirection.Horizontal, 6)
-	redeemTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	make("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12 }, redeemTitle)
+	}, redeemCard)
 
 	local keyInput = make("TextBox", {
 		ClearTextOnFocus = false,
 		BackgroundColor3 = Theme.Control,
 		BackgroundTransparency = 0.25,
-		Size = UDim2.new(1, 0, 0, 32),
+		Position = UDim2.fromOffset(0, 25),
+		Size = UDim2.new(1, 0, 0, 30),
 		PlaceholderText = "HANX-XXXX-XXXX",
 		PlaceholderColor3 = Theme.Muted,
 		Text = State.Key,
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextEditable = not State.RedeemLocked,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
 	}, redeemCard)
 	corner(keyInput, 10)
 	local keyInputStroke = stroke(keyInput, Theme.Stroke, 1, 0.42)
@@ -6947,31 +6791,26 @@ local function buildHome()
 	local redeemBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = State.RedeemLocked and Theme.AccentDeep or Theme.Accent,
-		Size = UDim2.new(1, 0, 0, 40),
-		Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key"),
+		Position = UDim2.fromOffset(0, 61),
+		Size = UDim2.new(1, 0, 0, 30),
+		Text = State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key",
 		TextColor3 = WHITE,
-		TextSize = fsz(14),
+		TextSize = fsz(11),
 		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 2,
 	}, redeemCard)
 	corner(redeemBtn, 10)
 
 	local statusSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(0, 96),
+		Size = UDim2.new(1, 0, 0, 17),
 		Text = State.StatusMsg,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(12),
+		TextSize = fsz(9),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 3,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, redeemCard)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, statusSub)
 
 	local isBusy = false
 	local function syncHomeVip(isVip, expiringSoon, remSec, pulse)
@@ -6982,21 +6821,21 @@ local function buildHome()
 			redeemStroke.Color = WHITE
 			redeemBtn.BackgroundColor3 = pulse and Theme.Accent or Theme.AccentDeep
 			redeemBtn.TextColor3 = WHITE
-			redeemBtn.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("LOCKED • EXP " .. secLabel)
+			redeemBtn.Text = "LOCKED • EXP " .. secLabel
 			statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("EXPIRING IN " .. secLabel)
 			statusSub.TextColor3 = WHITE
 		elseif isVip then
 			redeemStroke.Color = WHITE
 			tween(redeemBtn, { BackgroundColor3 = Theme.AccentDeep }, 0.2)
 			redeemBtn.TextColor3 = WHITE
-			redeemBtn.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("LOCKED • SAVED VIP")
+			redeemBtn.Text = "LOCKED • SAVED VIP"
 			statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)((remSec and remSec > 0) and ("VIP SAVED • EXP: " .. formatDuration(remSec)) or State.StatusMsg)
 			statusSub.TextColor3 = WHITE
 		elseif not isBusy then
 			redeemStroke.Color = Theme.Stroke
 			tween(redeemBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
 			redeemBtn.TextColor3 = WHITE
-			redeemBtn.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Redeem VIP Key")
+			redeemBtn.Text = "Redeem VIP Key"
 			statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(State.StatusMsg)
 			statusSub.TextColor3 = Theme.Muted
 		end
@@ -7009,7 +6848,7 @@ local function buildHome()
 		if State.IsVip == true or State.RedeemLocked == true or isBusy then return end
 		isBusy = true
 		local raw = keyInput.Text or ""
-		redeemBtn.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Verifying...")
+		redeemBtn.Text = "Verifying..."
 		statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Checking ID bind, EXP & usage...")
 		statusSub.TextColor3 = WHITE
 		task.spawn(function()
@@ -7020,7 +6859,7 @@ local function buildHome()
 			if not ok then
 				statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(msg)
 				statusSub.TextColor3 = WHITE
-				redeemBtn.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Redeem VIP Key")
+				redeemBtn.Text = "Redeem VIP Key"
 				tween(redeemBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
 				redeemBtn.TextColor3 = WHITE
 			else
@@ -7084,7 +6923,6 @@ local HanxFullVisuals = {
 	TrapLastScan = 0,
 	Initialized  = false,
 }
-SharedEnv.HanxFullVisuals = HanxFullVisuals
 
 local _VisualConnections = {}
 local function trackVisualConn(conn)
@@ -7955,10 +7793,6 @@ end
 
 local function addSpectrumBoxColorControl(parentContainer, opts)
 	if not parentContainer then return end
-	-- [GUI] kotak + judul sendiri
-	if parentContainer.Parent then
-		parentContainer = sectionCard(parentContainer.Parent, safeToString(opts and opts.Title, "Box Color"))
-	end
 	local initCol = opts.Default or Color3.fromRGB(255, 255, 255)
 	local hInit, sInit, vInit = Color3.toHSV(initCol)
 	local hue = hInit or 0
@@ -7966,8 +7800,8 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	local val = safeClamp(vInit or 1, 0.08, 1)
 
 	local expanded = false
-	local collapsedHeight = 62
-	local expandedHeight = 172
+	local collapsedHeight = 34
+	local expandedHeight = 148
 
 	local function buildColor()
 		return Color3.fromHSV(hue, sat, val)
@@ -8007,7 +7841,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 
 	local swatch = make("Frame", {
 		Size = UDim2.fromOffset(16, 16),
-		Position = UDim2.fromOffset(9, 10),
+		Position = UDim2.fromOffset(9, 9),
 		BackgroundColor3 = buildColor(),
 		BorderSizePixel = 0,
 		ZIndex = 13,
@@ -8015,46 +7849,40 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	corner(swatch, 5)
 	stroke(swatch, Color3.new(1, 1, 1), 1, 0.25)
 
-	local colTitle = make("TextLabel", {
-		Size = UDim2.new(1, -64, 0, 0),
-		Position = UDim2.fromOffset(31, 5),
-		AutomaticSize = Enum.AutomaticSize.Y,
+	make("TextLabel", {
+		Size = UDim2.new(1, -96, 0, 18),
+		Position = UDim2.fromOffset(31, 8),
 		BackgroundTransparency = 1,
 		Text = safeToString(opts.Title, "Box Color"),
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(13),
+		TextSize = fsz(9.5),
 		ZIndex = 13,
 	}, headerBtn)
-	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, colTitle)
 
 	local hexLbl = make("TextLabel", {
-		Size = UDim2.new(1, -64, 0, 0),
-		Position = UDim2.fromOffset(31, 38),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromOffset(56, 18),
+		Position = UDim2.new(1, -78, 0, 8),
 		BackgroundTransparency = 1,
 		Text = formatHex(buildColor()),
 		TextColor3 = mutedCol,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(12),
+		TextSize = fsz(8.8),
 		ZIndex = 13,
 	}, headerBtn)
 
 	local arrowLbl = make("TextLabel", {
 		Size = UDim2.fromOffset(16, 18),
-		Position = UDim2.new(1, -20, 0, 22),
+		Position = UDim2.new(1, -21, 0, 8),
 		BackgroundTransparency = 1,
 		Text = "▾",
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(14),
+		TextSize = fsz(11),
 		ZIndex = 13,
 	}, headerBtn)
 
@@ -8246,7 +8074,6 @@ end
 
 local function addVisualSliderControl(parentContainer, opts)
 	if not parentContainer then return end
-
 	local minVal = tonumber(opts.Min) or 0
 	local maxVal = tonumber(opts.Max) or 100
 	if minVal > maxVal then minVal, maxVal = maxVal, minVal end
@@ -8270,111 +8097,61 @@ local function addVisualSliderControl(parentContainer, opts)
 	local ctrlBg = Theme.Control
 	local strokeCol = Theme.Stroke
 	local textCol = Theme.Text
-	local accentCol = Color3.fromRGB(206, 190, 255)
+	local accentCol = Theme.Accent
 
 	local card = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 54),
+		Size = UDim2.new(1, 0, 0, 44),
 		BackgroundColor3 = ctrlBg,
-		BackgroundTransparency = 0.42,
+		BackgroundTransparency = 0.56,
 		Visible = true,
 		ZIndex = 10,
 	}, parentContainer)
-	corner(card, 12)
-	stroke(card, Color3.fromRGB(120, 84, 220), 1, 0.55)
+	corner(card, 10)
+	stroke(card, strokeCol, 1, 0.42)
 
-	local slTitle = make("TextLabel", {
-		Size = UDim2.new(0.64, -10, 0, 0),
+	make("TextLabel", {
+		Size = UDim2.new(0.65, -8, 0, 16),
 		Position = UDim2.fromOffset(10, 5),
-		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Text = safeToString(opts.Title, "Slider"),
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(13),
+		TextSize = fsz(9.5),
 		ZIndex = 11,
 	}, card)
-	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, slTitle)
 
 	local valLbl = make("TextLabel", {
-		Size = UDim2.new(0.36, -10, 0, 0),
-		Position = UDim2.new(0.64, 0, 0, 5),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(0.35, -10, 0, 16),
+		Position = UDim2.new(0.65, 0, 0, 5),
 		BackgroundTransparency = 1,
 		Text = formatVal(curVal),
 		TextColor3 = accentCol,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		TextWrapped = true,
-		TextScaled = false,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(13),
+		TextSize = fsz(9.5),
 		ZIndex = 11,
 	}, card)
-	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, valLbl)
 
 	local track = make("TextButton", {
-		Size = UDim2.new(1, -20, 0, 18),
-		Position = UDim2.fromOffset(10, 28),
-		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -20, 0, 8),
+		Position = UDim2.fromOffset(10, 27),
+		BackgroundColor3 = Color3.fromRGB(20, 18, 30),
 		BorderSizePixel = 0,
 		Text = "",
 		AutoButtonColor = false,
 		ZIndex = 11,
 	}, card)
-	local trackBg = make("Frame", {
-		Size = UDim2.new(1, 0, 0, 6),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Color3.fromRGB(22, 12, 44),
-		BorderSizePixel = 0,
-		ZIndex = 11,
-	}, track)
-	corner(trackBg, 99)
+	corner(track, 4)
 
-	local startRatio = safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1)
 	local fill = make("Frame", {
-		Size = UDim2.new(startRatio, 0, 1, 0),
-		BackgroundColor3 = Color3.fromRGB(150, 110, 255),
+		Size = UDim2.fromScale(safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1), 1),
+		BackgroundColor3 = accentCol,
 		BorderSizePixel = 0,
 		ZIndex = 12,
-	}, trackBg)
-	corner(fill, 99)
-	local fillGrad = Instance.new("UIGradient")
-	fillGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
-	})
-	fillGrad.Parent = fill
-	local thumb = make("Frame", {
-		BackgroundColor3 = WHITE,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(startRatio, 0, 0.5, 0),
-		Size = UDim2.fromOffset(14, 14),
-		ZIndex = 13,
-	}, trackBg)
-	corner(thumb, 99)
-	local thumbStroke = stroke(thumb, Color3.fromRGB(150, 110, 255), 2, 0.1)
-	local function styleSlider(r)
-		if r >= 0.995 then
-			fillGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 38, 58)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 118, 96)),
-			})
-			thumbStroke.Color = Color3.fromRGB(255, 96, 96)
-			valLbl.TextColor3 = Color3.fromRGB(255, 130, 130)
-		else
-			fillGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 214)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 160, 255)),
-			})
-			thumbStroke.Color = Color3.fromRGB(150, 110, 255)
-			valLbl.TextColor3 = Color3.fromRGB(206, 190, 255)
-		end
-	end
-	styleSlider(startRatio)
+	}, track)
+	corner(fill, 4)
 
 	local dragging = false
 	local function setFromPos(px)
@@ -8382,9 +8159,7 @@ local function addVisualSliderControl(parentContainer, opts)
 		local ratio = safeClamp((px - track.AbsolutePosition.X) / w, 0, 1)
 		curVal = snapVal(minVal + ratio * (maxVal - minVal))
 		local fillRatio = safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1)
-		styleSlider(fillRatio)
-		fill.Size = UDim2.new(fillRatio, 0, 1, 0)
-		thumb.Position = UDim2.new(fillRatio, 0, 0.5, 0)
+		fill.Size = UDim2.fromScale(fillRatio, 1)
 		valLbl.Text = formatVal(curVal)
 		if type(opts.Callback) == "function" then
 			pcall(opts.Callback, curVal)
@@ -8411,13 +8186,6 @@ local function addVisualSliderControl(parentContainer, opts)
 	end))
 
 	return card
-end
-
-SharedEnv.HanxVisualEnsure = function()
-	pcall(ensureVisualRuntime)
-	local hv = SharedEnv.HanxFullVisuals
-	if type(hv) ~= "table" then return end
-	if hv.Pallet or hv.SCP or hv.BearTrap then pcall(ensureObjectCache) end
 end
 
 local function buildVisuals()
@@ -8457,7 +8225,7 @@ local function buildVisuals()
 
 	addFeatureRow(vKiller, {
 		Title = "Killer ESP",
-		Subtitle = "Killer + realtime distance",
+		Subtitle = "Killer + jarak real-time",
 		Icon = "flame",
 		Key = "Visuals / KillerESP",
 		Vip = false,
@@ -9717,10 +9485,19 @@ end)()
 --=====KILLER COMBAT & TRACKER VIP======----
 local function buildKiller()
 	local kLeft = sectionCard(GUIRefs.LeftColumn, "KILLER COMBAT")
+	addFeatureRow(kLeft, {
+		Title = "Auto Parry",
+		Subtitle = "Auto parry survivor",
+		Icon = "shield",
+		Key = "Killer / AutoParry",
+		Vip = true,
+		SyncKey = "AutoParry",
+		GetState = function() return FeatureState.AutoParry end,
+	})
 
 	addFeatureRow(kLeft, {
-		Title = "Butcher Aim",
-		Subtitle = "Chain auto aim • basic",
+		Title = "Silent Aim Butcher (Free)",
+		Subtitle = "Chain Throw auto aim • aim dasar",
 		Icon = "target",
 		Key = "Killer / ButcherFree",
 		Vip = false,
@@ -9728,10 +9505,24 @@ local function buildKiller()
 		GetState = function() return FeatureState.ButcherFreeEnabled == true end,
 	})
 
+	addFeatureRow(kLeft, {
+		Title = "Silent Veil (Free)",
+		Subtitle = "Lempar tombak auto aim • hanya dalam lingkaran FOV • anti zigzag",
+		Icon = "target",
+		Key = "Killer / VeilFree",
+		Vip = false,
+		SyncKey = "VeilFreeEnabled",
+		GetState = function() return FeatureState.VeilFreeEnabled == true end,
+		Controls = {
+			{ Type = "slider", Label = "FOV Circle", Key = "Killer / VeilFov", Min = 100, Max = 420, Default = 230, Suffix = "px",
+			  GetState = function() return FeatureState.VeilVipFov or 230 end },
+		},
+	})
+
 	-- Counter Parry FREE
 	addFeatureRow(kLeft, {
-		Title = "Counter Parry",
-		Subtitle = "Parry detect • FREE",
+		Title = "Counter Parry (Free)",
+		Subtitle = "Deteksi survivor parry + indicator + auto face",
 		Icon = "shield",
 		Key = "Killer / CounterParryFree",
 		Vip = false,
@@ -9755,7 +9546,7 @@ local function buildKiller()
 	local kRight = sectionCard(GUIRefs.RightColumn, "KILLER TRACKING")
 	addFeatureRow(kRight, {
 		Title = "Survivor Tracker",
-		Subtitle = "Track survivors on map",
+		Subtitle = "Lacak survivor di map",
 		Icon = "radar",
 		Key = "Killer / Tracker",
 		Vip = true,
@@ -9764,8 +9555,8 @@ local function buildKiller()
 	})
 
 	addFeatureRow(kRight, {
-		Title = "Butcher Aim",
-		Subtitle = "Pred • range • speed • aim",
+		Title = "Silent Aim Butcher (VIP)",
+		Subtitle = "Full: prediction • range • speed • aim height",
 		Icon = "crown",
 		Key = "Killer / ButcherVip",
 		Vip = true,
@@ -9782,17 +9573,41 @@ local function buildKiller()
 			  GetState = function() return FeatureState.ButcherSpeed or 140 end },
 			{ Type = "slider", Label = "Aim Height Offset", Key = "Killer / ButcherAimH", Min = -4, Max = 6, Default = 1, Suffix = "",
 			  GetState = function() return math.floor((tonumber(FeatureState.ButcherAimHeight) or 0.5) * 2 + 0.5) end },
-			{ Type = "toggle", Label = "Low HP Priority", Key = "Killer / ButcherLowHp", Default = false,
+			{ Type = "toggle", Label = "Prioritas HP Rendah", Key = "Killer / ButcherLowHp", Default = false,
 			  GetState = function() return FeatureState.ButcherLowHp == true end },
-			{ Type = "toggle", Label = "Aim Head", Key = "Killer / ButcherAimHead", Default = false,
+			{ Type = "toggle", Label = "Aim ke Kepala", Key = "Killer / ButcherAimHead", Default = false,
 			  GetState = function() return FeatureState.ButcherAimHead == true end },
+		},
+	})
+
+	addFeatureRow(kRight, {
+		Title = "Silent Veil (VIP)",
+		Subtitle = "Lock target melayang • jarak jauh bebas arah • anti zigzag",
+		Icon = "crown",
+		Key = "Killer / VeilVip",
+		Vip = true,
+		SyncKey = "VeilVipEnabled",
+		GetState = function() return isVipUnlocked() and FeatureState.VeilVipEnabled == true end,
+		Controls = {
+			{ Type = "toggle", Label = "Prediction", Key = "Killer / VeilPredict", Default = true,
+			  GetState = function() return FeatureState.VeilVipPredict ~= false end },
+			{ Type = "toggle", Label = "Zigzag Brutal", Key = "Killer / VeilZig", Default = true,
+			  GetState = function() return FeatureState.VeilVipZig ~= false end },
+			{ Type = "slider", Label = "Range", Key = "Killer / VeilRange", Min = 30, Max = 800, Default = 500, Suffix = "m",
+			  GetState = function() return FeatureState.VeilVipRange or 500 end },
+			{ Type = "slider", Label = "Speed", Key = "Killer / VeilSpeed", Min = 60, Max = 400, Default = 280, Suffix = "",
+			  GetState = function() return FeatureState.VeilVipSpeed or 280 end },
+			{ Type = "slider", Label = "Drop", Key = "Killer / VeilDrop", Min = 0, Max = 10, Default = 5, Suffix = "x",
+			  GetState = function() return math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5) end },
+			{ Type = "toggle", Label = "Target Box", Key = "Killer / VeilMarker", Default = true,
+			  GetState = function() return FeatureState.VeilVipMarker ~= false end },
 		},
 	})
 
 	-- Counter Parry VIP
 	addFeatureRow(kRight, {
-		Title = "Counter Parry",
-		Subtitle = "Max detect + glow • VIP",
+		Title = "Counter Parry (VIP)",
+		Subtitle = "Deteksi maximal + pulse glow + ring jarak + smooth face",
 		Icon = "crown",
 		Key = "Killer / CounterParryVIP",
 		Vip = true,
@@ -9876,97 +9691,49 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 	local btn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.22,
+		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 48),
 		Text = "",
 		LayoutOrder = nextOrder(parentSection),
 	}, parentSection)
-	corner(btn, 12)
-	local bStroke = stroke(btn, Theme.Stroke, 1.1, 0.42)
-	pad(btn, 8, 8, 6, 6)
-	listLayout(btn, Enum.FillDirection.Vertical, 0)
+	corner(btn, 14)
+	local bStroke = stroke(btn, Theme.Stroke, 1, 0.44)
 
-	local actionRow = make("Frame", {
+	addIcon(btn, iconName, 14, WHITE, UDim2.fromOffset(12, 24), Vector2.new(0, 0.5))
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-	}, btn)
-	local actionLayout = listLayout(actionRow, Enum.FillDirection.Horizontal, 7)
-	actionLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-
-	local iconBadge = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(62, 40, 136),
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(26, 26),
-		LayoutOrder = 0,
-	}, actionRow)
-	corner(iconBadge, 8)
-	stroke(iconBadge, Color3.fromRGB(170, 138, 255), 1.1, 0.35)
-	addIcon(iconBadge, iconName, 13, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-	local actionText = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -98, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 1,
-	}, actionRow)
-	listLayout(actionText, Enum.FillDirection.Vertical, 1)
-
-	local actionTitle = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(34, 7),
+		Size = UDim2.new(1, -92, 0, 17),
 		Text = titleText,
 		TextColor3 = WHITE,
-		TextSize = 13,
+		TextSize = fsz(11.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 0,
-	}, actionText)
-	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, actionTitle)
-
-	local actionSub = make("TextLabel", {
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, btn)
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(34, 26),
+		Size = UDim2.new(1, -92, 0, 15),
 		Text = subText,
 		TextColor3 = Theme.Muted,
-		TextSize = 12,
+		TextSize = fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		TextScaled = false,
-		LayoutOrder = 1,
-	}, actionText)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, actionSub)
-
-	local actionPill = make("Frame", {
-		BackgroundColor3 = Theme.AccentDeep,
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(58, 26),
-		LayoutOrder = 2,
-	}, actionRow)
-	corner(actionPill, 99)
-	stroke(actionPill, Color3.fromRGB(170, 138, 255), 1, 0.4)
-
-	local clickLbl = make("TextLabel", {
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, btn)
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Text = "CLICK",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(52, 16),
+		Text = "KLIK",
 		TextColor3 = WHITE,
-		TextSize = 10,
+		TextSize = fsz(9),
 		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		TextScaled = false,
-	}, actionPill)
-	make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, clickLbl)
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, btn)
 
 	addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
 	trackConn(btn.MouseButton1Click:Connect(function()
@@ -9976,18 +9743,78 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 end
 
 local function buildMisc()
-	-- Kiri: server & VIP. Kanan: performa & kamera. Dibagi rata supaya rapi.
-	local mServer = sectionCard(GUIRefs.LeftColumn, "SERVER")
-	addActionRow(mServer, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
+	local mLeft = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
+	addActionRow(mLeft, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
 		Callbacks["Misc / Rejoin"](true)
 	end)
-	addActionRow(mServer, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
+	addActionRow(mLeft, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
 		Callbacks["Misc / ServerHop"](true)
 	end)
-	addActionRow(mServer, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
+	addActionRow(mLeft, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
 		Callbacks["Misc / ServerLow"](true)
 	end)
-	addFeatureRow(mServer, {
+	addFeatureRow(mLeft, {
+		Title = "Anti Lag",
+		Subtitle = "Hapus lampu, efek, tekstur & pohon • FREE",
+		Icon = "zap",
+		Key = "Misc / AntiLag",
+		Vip = false,
+		SyncKey = "AntiLag",
+		GetState = function() return FeatureState.AntiLag == true end,
+	})
+	addFeatureRow(mLeft, {
+		Title = "Boost FPS",
+		Subtitle = "Extreme graphics low, FPS up • FREE",
+		Icon = "gauge",
+		Key = "Misc / BoostFPS",
+		Vip = false,
+		SyncKey = "BoostFPS",
+		GetState = function() return FeatureState.BoostFPS == true end,
+	})
+	addFeatureRow(mLeft, {
+		Title = "Ping Booster",
+		Subtitle = "Stabilize ping, less lag spike • FREE",
+		Icon = "activity",
+		Key = "Misc / PingBooster",
+		Vip = false,
+		SyncKey = "PingBooster",
+		GetState = function() return FeatureState.PingBooster == true end,
+	})
+	addFeatureRow(mLeft, {
+		Title = "Fullbright",
+		Subtitle = "Terang penuh, tanpa kabut & bayangan • FREE",
+		Icon = "sun",
+		Key = "Misc / Fullbright",
+		Vip = false,
+		SyncKey = "Fullbright",
+		GetState = function() return FeatureState.Fullbright == true end,
+	})
+	addFeatureRow(mLeft, {
+		Title = "Free Cursor",
+		Subtitle = "Kursor mouse bebas • tombol K • FREE",
+		Icon = "mouse-pointer",
+		Key = "Misc / CamDBDFreeCursor",
+		Vip = false,
+		SyncKey = "CamDBDFreeCursor",
+		GetState = function() return FeatureState.CamDBDFreeCursor == true end,
+	})
+	addFeatureRow(mLeft, {
+		Title = "Camera DBD",
+		Subtitle = "Kamera bahu ala DBD • FREE",
+		Icon = "camera",
+		Key = "Misc / CamDBD",
+		Vip = false,
+		SyncKey = "CamDBD",
+		GetState = function() return FeatureState.CamDBD == true end,
+		Controls = {
+			{ Type = "slider", Label = "Jarak", Min = 4, Max = 20, Default = FeatureState.CamDBDZoom or 9, Suffix = "m", Key = "Misc / CamDBDZoom", GetState = function() return FeatureState.CamDBDZoom end },
+			{ Type = "slider", Label = "Samping", Min = 0, Max = 6, Default = FeatureState.CamDBDSideOffset or 2.6, Suffix = "m", Key = "Misc / CamDBDSideOffset", GetState = function() return FeatureState.CamDBDSideOffset end },
+			{ Type = "slider", Label = "Tinggi", Min = -2, Max = 4, Default = FeatureState.CamDBDHeight or 1.2, Suffix = "m", Key = "Misc / CamDBDHeight", GetState = function() return FeatureState.CamDBDHeight end },
+			{ Type = "toggle", Label = "Sisi Kanan", Default = true, Key = "Misc / CamDBDSide", GetState = function() return FeatureState.CamDBDSide == 1 end },
+			{ Type = "slider", Label = "Miring", Min = 0, Max = 1, Default = FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return FeatureState.CamDBDLean end },
+		},
+	})
+	addFeatureRow(mLeft, {
 		Title = "Anti AFK",
 		Subtitle = "Anti kick idle • FREE",
 		Icon = "clock",
@@ -9997,84 +9824,19 @@ local function buildMisc()
 		GetState = function() return FeatureState.AntiAFK end,
 	})
 
-	local mPerf = sectionCard(GUIRefs.RightColumn, "PERFORMANCE")
-	addFeatureRow(mPerf, {
-		Title = "Anti Lag",
-		Subtitle = "Less lights, effects & trees",
-		Icon = "zap",
-		Key = "Misc / AntiLag",
-		Vip = false,
-		SyncKey = "AntiLag",
-		GetState = function() return FeatureState.AntiLag == true end,
-	})
-	addFeatureRow(mPerf, {
-		Title = "Boost FPS",
-		Subtitle = "Low graphics, FPS up",
-		Icon = "gauge",
-		Key = "Misc / BoostFPS",
-		Vip = false,
-		SyncKey = "BoostFPS",
-		GetState = function() return FeatureState.BoostFPS == true end,
-	})
-	addFeatureRow(mPerf, {
-		Title = "Ping Booster",
-		Subtitle = "Stabilize ping, less lag",
-		Icon = "activity",
-		Key = "Misc / PingBooster",
-		Vip = false,
-		SyncKey = "PingBooster",
-		GetState = function() return FeatureState.PingBooster == true end,
-	})
-	addFeatureRow(mPerf, {
-		Title = "Fullbright",
-		Subtitle = "No fog & shadows",
-		Icon = "sun",
-		Key = "Misc / Fullbright",
-		Vip = false,
-		SyncKey = "Fullbright",
-		GetState = function() return FeatureState.Fullbright == true end,
-	})
-
-	local mCam = sectionCard(GUIRefs.RightColumn, "CAMERA & CONTROLS")
-	addFeatureRow(mCam, {
-		Title = "Free Cursor",
-		Subtitle = "Free mouse • K key",
-		Icon = "mouse-pointer",
-		Key = "Misc / CamDBDFreeCursor",
-		Vip = false,
-		SyncKey = "CamDBDFreeCursor",
-		GetState = function() return FeatureState.CamDBDFreeCursor == true end,
-	})
-	addFeatureRow(mCam, {
-		Title = "Camera DBD",
-		Subtitle = "Shoulder camera DBD",
-		Icon = "camera",
-		Key = "Misc / CamDBD",
-		Vip = false,
-		SyncKey = "CamDBD",
-		GetState = function() return FeatureState.CamDBD == true end,
-		Controls = {
-			{ Type = "slider", Label = "Distance", Min = 4, Max = 20, Default = FeatureState.CamDBDZoom or 9, Suffix = "m", Key = "Misc / CamDBDZoom", GetState = function() return FeatureState.CamDBDZoom end },
-			{ Type = "slider", Label = "Side", Min = 0, Max = 6, Default = FeatureState.CamDBDSideOffset or 2.6, Suffix = "m", Key = "Misc / CamDBDSideOffset", GetState = function() return FeatureState.CamDBDSideOffset end },
-			{ Type = "slider", Label = "Height", Min = -2, Max = 4, Default = FeatureState.CamDBDHeight or 1.2, Suffix = "m", Key = "Misc / CamDBDHeight", GetState = function() return FeatureState.CamDBDHeight end },
-			{ Type = "toggle", Label = "Right Side", Default = true, Key = "Misc / CamDBDSide", GetState = function() return FeatureState.CamDBDSide == 1 end },
-			{ Type = "slider", Label = "Lean", Min = 0, Max = 1, Default = FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return FeatureState.CamDBDLean end },
-		},
-	})
-
-	local mVip = sectionCard(GUIRefs.LeftColumn, "SERVER VIP")
-	addFeatureRow(mVip, {
-		Title = "Skip Animation",
-		Subtitle = "Skip map intro camera • VIP",
+	local mRight = sectionCard(GUIRefs.RightColumn, "SERVER SETTING VIP")
+	addFeatureRow(mRight, {
+		Title = "Skip Animasi",
+		Subtitle = "Lewati animasi kamera saat masuk map • VIP",
 		Icon = "fast-forward",
 		Key = "Misc / SkipLoading",
 		Vip = true,
 		SyncKey = "SkipLoading",
 		GetState = function() return FeatureState.SkipLoading == true end,
 	})
-	addFeatureRow(mVip, {
+	addFeatureRow(mRight, {
 		Title = "HD Mode",
-		Subtitle = "Max graphics & shadows",
+		Subtitle = "Grafis, tekstur & bayangan maksimal • VIP",
 		Icon = "monitor",
 		Key = "Misc / HDMode",
 		Vip = true,
@@ -10088,655 +9850,168 @@ end
 -- ============================================================================
 --=====CONFIG PRESETS & AUTO LOAD FREE======----
 local function buildConfig()
-	local tr = SharedEnv.HanxLangTranslate or function(x) return x end
-	local cLeft = sectionCard(GUIRefs.LeftColumn, "CONFIG PRESETS")
+	local cLeft = sectionCard(GUIRefs.LeftColumn, "CONFIG PRESETS (SAVE & MULTI LOAD)")
 
 	local presetCard = make("Frame", {
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.16,
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.28,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 168),
 	}, cLeft)
 	corner(presetCard, 14)
-	stroke(presetCard, Theme.Stroke, 1.1, 0.38)
+	stroke(presetCard, Theme.Stroke, 1, 0.42)
 	pad(presetCard, 10, 10, 10, 10)
-	listLayout(presetCard, Enum.FillDirection.Vertical, 8)
 
-	local headRow = make("Frame", {
+	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 34),
-		LayoutOrder = 0,
-	}, presetCard)
-	local headBadge = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(62, 40, 136),
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(30, 30),
-		Position = UDim2.fromOffset(0, 2),
-	}, headRow)
-	corner(headBadge, 9)
-	stroke(headBadge, Color3.fromRGB(170, 138, 255), 1.1, 0.3)
-	addIcon(headBadge, "square-pen", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-	local headTitle = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(38, 1),
-		Size = UDim2.new(1, -38, 0, 15),
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(1, 0, 0, 16),
 		Text = "Config Slot Name",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextSize = fsz(11),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, headRow)
-	local headSub = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(38, 17),
-		Size = UDim2.new(1, -38, 0, 13),
-		Text = "Simpan & muat semua pengaturan fitur",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(10),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, headRow)
-
-	local slotLabel = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 12),
-		Text = "NAMA SLOT",
-		TextColor3 = Color3.fromRGB(198, 186, 236),
-		TextSize = fsz(9.5),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 1,
 	}, presetCard)
-
-	local inputWrap = make("Frame", {
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 36),
-		LayoutOrder = 2,
-	}, presetCard)
-	corner(inputWrap, 10)
-	local inputStroke = stroke(inputWrap, Theme.Stroke, 1, 0.38)
-	addIcon(inputWrap, "square-pen", 12, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(10, 12))
 
 	local slotInput = make("TextBox", {
 		ClearTextOnFocus = false,
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(29, 0),
-		Size = UDim2.new(1, -38, 1, 0),
+		BackgroundColor3 = Theme.Section,
+		BackgroundTransparency = 0.22,
+		Position = UDim2.fromOffset(0, 20),
+		Size = UDim2.new(1, 0, 0, 30),
 		PlaceholderText = "default / survivor / killer...",
 		PlaceholderColor3 = Theme.Muted,
 		Text = FeatureState.ActiveSlotName or "default",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = false,
-	}, inputWrap)
-	trackConn(slotInput.Focused:Connect(function()
-		inputStroke.Color = WHITE
-		inputStroke.Transparency = 0.2
-	end))
-	trackConn(slotInput.FocusLost:Connect(function()
-		inputStroke.Color = Theme.Stroke
-		inputStroke.Transparency = 0.38
-	end))
-
-	local presetBtnRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 38),
-		LayoutOrder = 3,
 	}, presetCard)
+	corner(slotInput, 9)
+	stroke(slotInput, Theme.Stroke, 1, 0.4)
 
 	local saveBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(0.49, -3, 1, 0),
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(0.49, -2, 0, 28),
 		Text = "Save Config",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-	}, presetBtnRow)
-	corner(saveBtn, 10)
-	stroke(saveBtn, Color3.fromRGB(198, 178, 255), 1, 0.4)
-	addHover(saveBtn, Theme.Accent, Theme.Hover, nil, nil)
+	}, presetCard)
+	corner(saveBtn, 9)
 
 	local loadBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.AccentDeep,
-		Position = UDim2.new(0.51, 3, 0, 0),
-		Size = UDim2.new(0.49, -3, 1, 0),
+		Position = UDim2.new(0.51, 2, 0, 56),
+		Size = UDim2.new(0.49, -2, 0, 28),
 		Text = "Load Config",
 		TextColor3 = WHITE,
-		TextSize = fsz(13),
-		Font = Enum.Font.GothamBold,
-		TextWrapped = true,
-		TextScaled = false,
-	}, presetBtnRow)
-	corner(loadBtn, 10)
-	stroke(loadBtn, Theme.Stroke, 1, 0.35)
-	addHover(loadBtn, Theme.AccentDeep, Theme.Hover, nil, nil)
-
-	local statusBox = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(20, 11, 46),
-		BackgroundTransparency = 0.1,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 26),
-		LayoutOrder = 4,
-	}, presetCard)
-	corner(statusBox, 8)
-	local statusStroke = stroke(statusBox, Theme.Stroke, 1, 0.6)
-	local statusIcon = addIcon(statusBox, "info", 11, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(8, 7.5))
-	local cfgStatusLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(24, 0),
-		Size = UDim2.new(1, -32, 1, 0),
-		Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default"),
-		TextColor3 = WHITE,
 		TextSize = fsz(10.5),
+		Font = Enum.Font.GothamBold,
+	}, presetCard)
+	corner(loadBtn, 9)
+	stroke(loadBtn, Theme.Stroke, 1, 0.35)
+
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 90),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "Multi Load Slots (tap to load):",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(9.5),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Center,
+	}, presetCard)
+
+	local slotChipsRow = make("ScrollingFrame", {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 106),
+		Size = UDim2.new(1, 0, 0, 26),
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Theme.Stroke,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+	}, presetCard)
+	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
+
+	local cfgStatusLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 134),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default"),
+		TextColor3 = WHITE,
+		TextSize = fsz(9),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, statusBox)
+	}, presetCard)
 
-	local function setStatus(msg, ok)
-		cfgStatusLbl.Text = tr(safeToString(msg, ""))
-		if ok == false then
-			statusStroke.Color = Color3.fromRGB(255, 120, 120)
-			setIconGlyph(statusIcon, "alert-triangle", 11, Color3.fromRGB(255, 150, 150))
-		else
-			statusStroke.Color = Theme.Stroke
-			setIconGlyph(statusIcon, "check", 11, Color3.fromRGB(140, 240, 190))
+	local function rebuildSlotChips()
+		for _, child in ipairs(slotChipsRow:GetChildren()) do
+			if child:IsA("GuiObject") then child:Destroy() end
 		end
-	end
-
-	-- ===== DAFTAR SLOT TERSIMPAN: Load / Rename / Delete =====
-	local slotsSection = sectionCard(GUIRefs.LeftColumn, "SAVED SLOTS")
-	local slotRowRefreshers = {}
-	local rebuildSlotList
-	local openRenamePopup
-
-	openRenamePopup = function(slotName)
-		local oldPopup = GUIRefs.ConfigRenamePopup
-		if oldPopup and oldPopup.Parent then oldPopup:Destroy() end
-
-		local overlay = make("Frame", {
-			Name = "ConfigRenamePopup",
-			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromScale(0, 0),
-			BackgroundColor3 = Color3.fromRGB(6, 3, 16),
-			BackgroundTransparency = 0.42,
-			BorderSizePixel = 0,
-			Active = true,
-			ZIndex = 60,
-		}, GUIRefs.Right)
-		GUIRefs.ConfigRenamePopup = overlay
-
-		local card = make("Frame", {
-			Name = "ConfigRenameCard",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(320, 168),
-			BackgroundColor3 = Color3.fromRGB(36, 21, 84),
-			BackgroundTransparency = 0.02,
-			BorderSizePixel = 0,
-			Active = true,
-			ZIndex = 61,
-		}, overlay)
-		corner(card, 16)
-		stroke(card, Color3.fromRGB(186, 158, 255), 1.2, 0.12)
-
-		local accentBar = make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(205, 180, 255),
-			BackgroundTransparency = 0.1,
-			BorderSizePixel = 0,
-			Size = UDim2.new(1, -36, 0, 2),
-			Position = UDim2.fromOffset(18, 0),
-			ZIndex = 62,
-		}, card)
-		corner(accentBar, 99)
-
-		local popupTitle = make("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(18, 12),
-			Size = UDim2.new(1, -64, 0, 18),
-			Text = "Rename Slot",
-			TextColor3 = WHITE,
-			TextSize = fsz(15),
-			Font = Enum.Font.GothamBold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 62,
-		}, card)
-		make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 13 }, popupTitle)
-
-		local popupSub = make("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(18, 33),
-			Size = UDim2.new(1, -36, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Text = "Slot lama: " .. slotName,
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(10),
-			Font = Enum.Font.Gotham,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			ZIndex = 62,
-		}, card)
-		make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, popupSub)
-
-		local closeBtn = make("TextButton", {
-			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
-			BackgroundTransparency = 0.2,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12, 0, 12),
-			Size = UDim2.fromOffset(24, 24),
-			Text = "",
-			ZIndex = 63,
-		}, card)
-		corner(closeBtn, 8)
-		stroke(closeBtn, Theme.Stroke, 1, 0.35)
-		addIcon(closeBtn, "x", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-		local inputWrap = make("Frame", {
-			BackgroundColor3 = Theme.Control,
-			BackgroundTransparency = 0.05,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(18, 58),
-			Size = UDim2.new(1, -36, 0, 36),
-			ZIndex = 62,
-		}, card)
-		corner(inputWrap, 10)
-		stroke(inputWrap, Theme.Stroke, 1, 0.35)
-		addIcon(inputWrap, "square-pen", 12, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(10, 12))
-
-		local box = make("TextBox", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(30, 0),
-			Size = UDim2.new(1, -40, 1, 0),
-			Text = slotName,
-			PlaceholderText = "Nama slot baru...",
-			PlaceholderColor3 = Theme.Muted,
-			TextColor3 = WHITE,
-			TextSize = fsz(13),
-			Font = Enum.Font.GothamBold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ClearTextOnFocus = false,
-			TextWrapped = false,
-			TextScaled = false,
-			ZIndex = 63,
-		}, inputWrap)
-
-		local function closeIt()
-			if overlay and overlay.Parent then overlay:Destroy() end
-			if GUIRefs.ConfigRenamePopup == overlay then GUIRefs.ConfigRenamePopup = nil end
-		end
-
-		local function doRename()
-			local newName = string.gsub(safeToString(box.Text, ""), "^%s*(.-)%s*$", "%1")
-			if newName == "" then newName = slotName end
-			local ok, msg = ConfigManager.RenameSlot(slotName, newName)
-			closeIt()
-			setStatus(msg, ok)
-			if ok then
-				slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotInput.Text)
-				rebuildSlotList()
-				if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
-			end
-		end
-
-		local renameSaveBtn = make("TextButton", {
-			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Accent,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -18, 0, 116),
-			Size = UDim2.fromOffset(96, 34),
-			Text = "Rename",
-			TextColor3 = WHITE,
-			TextSize = fsz(13),
-			Font = Enum.Font.GothamBold,
-			TextWrapped = true,
-			ZIndex = 62,
-		}, card)
-		corner(renameSaveBtn, 10)
-		stroke(renameSaveBtn, Color3.fromRGB(198, 178, 255), 1, 0.4)
-
-		local renameCancelBtn = make("TextButton", {
-			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
-			BackgroundTransparency = 0.05,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -122, 0, 116),
-			Size = UDim2.fromOffset(96, 34),
-			Text = "Cancel",
-			TextColor3 = WHITE,
-			TextSize = fsz(13),
-			Font = Enum.Font.GothamBold,
-			TextWrapped = true,
-			ZIndex = 62,
-		}, card)
-		corner(renameCancelBtn, 10)
-		stroke(renameCancelBtn, Theme.Stroke, 1, 0.35)
-
-		trackConn(renameSaveBtn.MouseButton1Click:Connect(doRename))
-		trackConn(renameCancelBtn.MouseButton1Click:Connect(closeIt))
-		trackConn(closeBtn.MouseButton1Click:Connect(closeIt))
-		trackConn(box.FocusLost:Connect(function(enterPressed)
-			if enterPressed then doRename() end
-		end))
-
-		if type(GUIRefs.applyTextPolicy) == "function" then pcall(GUIRefs.applyTextPolicy, card) end
-		task.defer(function()
-			if box and box.Parent then pcall(function() box:CaptureFocus() end) end
-		end)
-	end
-
-	rebuildSlotList = function()
-		table.clear(slotRowRefreshers)
-		for _, child in ipairs(slotsSection:GetChildren()) do
-			if child:IsA("GuiObject") and child.Name ~= "SectionHeader" then child:Destroy() end
-		end
-		local slots = ConfigManager.ListSavedSlots()
-		if #slots == 0 then
-			local emptyLbl = make("TextLabel", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				Text = "Belum ada slot tersimpan. Tulis nama slot lalu tekan Save Config.",
-				TextColor3 = Theme.Muted,
-				TextSize = fsz(10.5),
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				LayoutOrder = nextOrder(slotsSection),
-			}, slotsSection)
-			make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 9 }, emptyLbl)
-			return
-		end
-		for _, slotName in ipairs(slots) do
-			local row = make("Frame", {
-				Name = "SlotRow_" .. slotName,
-				BackgroundColor3 = Theme.Control,
-				BackgroundTransparency = 0.22,
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				LayoutOrder = nextOrder(slotsSection),
-			}, slotsSection)
-			corner(row, 12)
-			local rowStroke = stroke(row, Theme.Stroke, 1.1, 0.45)
-			pad(row, 7, 7, 6, 6)
-
-			local content = make("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-			}, row)
-			local contentLayout = listLayout(content, Enum.FillDirection.Horizontal, 6)
-			contentLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-
-			local badge = make("Frame", {
-				BackgroundColor3 = Color3.fromRGB(62, 40, 136),
-				BackgroundTransparency = 0.05,
-				BorderSizePixel = 0,
-				Size = UDim2.fromOffset(26, 26),
-				LayoutOrder = 0,
-			}, content)
-			corner(badge, 8)
-			stroke(badge, Color3.fromRGB(170, 138, 255), 1.1, 0.35)
-			local badgeIcon = addIcon(badge, "check", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-			local textBlock = make("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -152, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				LayoutOrder = 1,
-			}, content)
-			listLayout(textBlock, Enum.FillDirection.Vertical, 1)
-
-			local nameLbl = make("TextLabel", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
+		for _, slotName in ipairs(ConfigManager.ListSlots()) do
+			local isSelected = (slotName == FeatureState.ActiveSlotName)
+			local chip = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = isSelected and Theme.Accent or Theme.Section,
+				Size = UDim2.fromOffset(78, 22),
 				Text = slotName,
 				TextColor3 = WHITE,
-				TextSize = 12,
+				TextSize = fsz(9.5),
 				Font = Enum.Font.GothamBold,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				TextScaled = false,
-				LayoutOrder = 0,
-			}, textBlock)
-			make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, nameLbl)
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, slotChipsRow)
+			corner(chip, 7)
+			stroke(chip, Theme.Stroke, 1, isSelected and 0.15 or 0.45)
 
-			local subLbl = make("TextLabel", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				Text = "Tersimpan",
-				TextColor3 = Theme.Muted,
-				TextSize = 10,
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				TextScaled = false,
-				LayoutOrder = 1,
-			}, textBlock)
-			make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, subLbl)
-
-			local controls = make("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(108, 26),
-				LayoutOrder = 2,
-			}, content)
-
-			local loadBtnRow = make("TextButton", {
-				AutoButtonColor = false,
-				BackgroundColor3 = Theme.AccentDeep,
-				Position = UDim2.fromOffset(0, 0),
-				Size = UDim2.fromOffset(48, 26),
-				Text = "Load",
-				TextColor3 = WHITE,
-				TextSize = 10,
-				Font = Enum.Font.GothamBold,
-				TextWrapped = true,
-				TextScaled = false,
-			}, controls)
-			corner(loadBtnRow, 99)
-			stroke(loadBtnRow, Color3.fromRGB(170, 138, 255), 1, 0.4)
-
-			local renameBtn = make("TextButton", {
-				AutoButtonColor = false,
-				BackgroundColor3 = Theme.Control,
-				BackgroundTransparency = 0.1,
-				Position = UDim2.fromOffset(52, 0),
-				Size = UDim2.fromOffset(26, 26),
-				Text = "",
-			}, controls)
-			corner(renameBtn, 8)
-			stroke(renameBtn, Theme.Stroke, 1, 0.4)
-			addIcon(renameBtn, "square-pen", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-			local delBtn = make("TextButton", {
-				AutoButtonColor = false,
-				BackgroundColor3 = Theme.Control,
-				BackgroundTransparency = 0.1,
-				Position = UDim2.fromOffset(82, 0),
-				Size = UDim2.fromOffset(26, 26),
-				Text = "",
-			}, controls)
-			corner(delBtn, 8)
-			local delStroke = stroke(delBtn, Theme.Stroke, 1, 0.4)
-			local delIcon = addIcon(delBtn, "x", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-			local delArmed = false
-			local resetToken = 0
-
-			local function refreshRow()
-				local isActive = (FeatureState.ActiveSlotName == slotName)
-				local isAuto = (FeatureState.AutoLoadEnabled == true) and (FeatureState.AutoLoadSlotName == slotName)
-				local parts = {}
-				if isActive then table.insert(parts, "Aktif") end
-				if isAuto then table.insert(parts, "Auto Load") end
-				if #parts == 0 then table.insert(parts, "Tersimpan") end
-				subLbl.Text = table.concat(parts, " • ")
-				subLbl.TextColor3 = (isActive or isAuto) and Color3.fromRGB(160, 240, 200) or Theme.Muted
-				rowStroke.Color = isActive and Color3.fromRGB(214, 198, 255) or Theme.Stroke
-				rowStroke.Transparency = isActive and 0.2 or 0.45
-				setIconGlyph(badgeIcon, isAuto and "zap" or (isActive and "check" or "square-pen"), 12, WHITE)
-				badge.BackgroundColor3 = isActive and Theme.AccentDeep or Color3.fromRGB(62, 40, 136)
-			end
-			table.insert(slotRowRefreshers, refreshRow)
-			refreshRow()
-
-			trackConn(loadBtnRow.MouseButton1Click:Connect(function()
-				setStatus("Memuat slot '" .. slotName .. "'...", true)
-				task.defer(function()
-					local ok, msg = ConfigManager.LoadSlot(slotName)
-					slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotName)
-					setStatus(msg, ok)
-					if ok then
-						rebuildSlotList()
-						if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
-					end
-				end)
-			end))
-
-			trackConn(renameBtn.MouseButton1Click:Connect(function()
-				openRenamePopup(slotName)
-			end))
-
-			trackConn(delBtn.MouseButton1Click:Connect(function()
-				if not delArmed then
-					delArmed = true
-					resetToken += 1
-					local token = resetToken
-					delBtn.BackgroundColor3 = Color3.fromRGB(150, 32, 46)
-					delStroke.Color = Color3.fromRGB(255, 130, 130)
-					setIconGlyph(delIcon, "alert-triangle", 11, WHITE)
-					setStatus("Tap hapus lagi untuk membuang slot '" .. slotName .. "'", true)
-					task.delay(2.5, function()
-						if resetToken == token and delBtn and delBtn.Parent then
-							delArmed = false
-							delBtn.BackgroundColor3 = Theme.Control
-							delStroke.Color = Theme.Stroke
-							setIconGlyph(delIcon, "x", 11, WHITE)
-						end
-					end)
-					return
-				end
-				local ok, msg = ConfigManager.DeleteSlot(slotName)
-				setStatus(msg, ok)
-				if ok then
-					rebuildSlotList()
-					if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
-				end
+			trackConn(chip.MouseButton1Click:Connect(function()
+				slotInput.Text = slotName
+				local ok, msg = ConfigManager.LoadSlot(slotName)
+				cfgStatusLbl.Text = safeToString(msg, "")
+				if ok then rebuildSlotChips() end
 			end))
 		end
 	end
-
-	table.insert(PageSyncHooks, function()
-		for _, fn in ipairs(slotRowRefreshers) do pcall(fn) end
-	end)
 
 	trackConn(saveBtn.MouseButton1Click:Connect(function()
 		local ok, msg = ConfigManager.SaveSlot(slotInput.Text)
-		slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotInput.Text)
-		setStatus(msg, ok)
-		if ok then
-			rebuildSlotList()
-			if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
-		end
+		cfgStatusLbl.Text = safeToString(msg, "")
+		if ok then rebuildSlotChips() end
 	end))
 
 	trackConn(loadBtn.MouseButton1Click:Connect(function()
-		local target = slotInput.Text
-		setStatus("Memuat slot '" .. safeToString(target, "") .. "'...", true)
-		task.defer(function()
-			local ok, msg = ConfigManager.LoadSlot(target)
-			slotInput.Text = safeToString(FeatureState.ActiveSlotName, slotInput.Text)
-			setStatus(msg, ok)
-			if ok then
-				rebuildSlotList()
-				if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
-			end
-		end)
+		local ok, msg = ConfigManager.LoadSlot(slotInput.Text)
+		cfgStatusLbl.Text = safeToString(msg, "")
+		if ok then rebuildSlotChips() end
 	end))
 
-	rebuildSlotList()
+	rebuildSlotChips()
 
-	local cRight = sectionCard(GUIRefs.RightColumn, "AUTO LOAD")
+	local cRight = sectionCard(GUIRefs.RightColumn, "AUTO LOAD & WINDOW")
+
 	addFeatureRow(cRight, {
 		Title = "Auto Load Config",
-		Subtitle = "Otomatis muat slot saat game dibuka",
+		Subtitle = "Auto load slot",
 		Icon = "zap",
 		Key = "Config / AutoLoadToggle",
 		Vip = false,
 		SyncKey = "AutoLoadEnabled",
 		GetState = function() return FeatureState.AutoLoadEnabled == true end,
-		OnToggle = function()
-			-- Tunggu callback AutoLoad selesai (callback dijalankan async).
-			task.delay(0.15, function()
-				if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
-			end)
-		end,
 	})
 
-	local autoInfo = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(20, 11, 46),
-		BackgroundTransparency = 0.1,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 28),
-		LayoutOrder = nextOrder(cRight),
-	}, cRight)
-	corner(autoInfo, 9)
-	local autoStroke = stroke(autoInfo, Theme.Stroke, 1, 0.55)
-	local autoIcon = addIcon(autoInfo, "zap", 11, Color3.fromRGB(198, 186, 236), UDim2.fromOffset(9, 8.5))
-	local autoLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(26, 0),
-		Size = UDim2.new(1, -34, 1, 0),
-		Text = "Auto Load: OFF",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, autoInfo)
-
-	local function refreshAutoLabel()
-		local on = FeatureState.AutoLoadEnabled == true
-		local slot = safeToString(FeatureState.AutoLoadSlotName or FeatureState.ActiveSlotName, "default")
-		autoLbl.Text = "Auto Load: " .. (on and "ON" or "OFF") .. " • Slot: " .. slot
-		if on then
-			autoStroke.Color = Color3.fromRGB(120, 230, 180)
-			setIconGlyph(autoIcon, "check", 11, Color3.fromRGB(140, 240, 190))
-		else
-			autoStroke.Color = Theme.Stroke
-			setIconGlyph(autoIcon, "zap", 11, Color3.fromRGB(198, 186, 236))
-		end
-	end
-	refreshAutoLabel()
-	table.insert(PageSyncHooks, refreshAutoLabel)
-
-	local cWin = sectionCard(GUIRefs.RightColumn, "WINDOW & UTILITY")
-	addFeatureRow(cWin, {
+	addFeatureRow(cRight, {
 		Title = "Reset Position",
 		Subtitle = "GUI ke tengah layar",
 		Icon = "rotate-ccw",
 		Key = "Config / ResetPos",
 		Vip = false,
 	})
-	addFeatureRow(cWin, {
+
+	addFeatureRow(cRight, {
 		Title = "Copy User ID",
 		Subtitle = "Copy UserId • FREE",
 		Icon = "copy",
@@ -10747,7 +10022,7 @@ end
 
 Callbacks["Config / AutoLoadToggle"] = function(v)
 	local slotName = FeatureState.ActiveSlotName or FeatureState.AutoLoadSlotName or "default"
-	if v == true and not (ConfigManager.HasSlot and ConfigManager.HasSlot(slotName)) then
+	if v == true and not SharedEnv.HanxHubV4_ConfigSlots[slotName] then
 		ConfigManager.SaveSlot(slotName)
 	end
 	ConfigManager.SetAutoLoad(v == true, slotName)
@@ -10764,11 +10039,11 @@ local function buildSurvivor()
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local rawSpawn = task.spawn
 
-	-- MOONWALK (Hanx) - di tab Survivor
+	-- MOONWALK (Hanx) - di tab Survivor, kaya auto parry
 	local moveSec = sectionCard(GUIRefs.LeftColumn, "MOVEMENT")
 	addFeatureRow(moveSec, {
 		Title = "Moonwalk V2",
-		Subtitle = "Glitch + floating button",
+		Subtitle = "Moonwalk glitch V2 + floating button • FREE",
 		Icon = "fast-forward",
 		Key = "Survivor / MoonwalkV2",
 		Vip = false,
@@ -10784,7 +10059,7 @@ local function buildSurvivor()
 	})
 	addFeatureRow(moveSec, {
 		Title = "Moonwalk V1",
-		Subtitle = "Classic moonwalk • B key",
+		Subtitle = "Moonwalk klasik (tombol B) • FREE",
 		Icon = "rotate-ccw",
 		Key = "Survivor / MoonwalkV1",
 		Vip = false,
@@ -10950,6 +10225,29 @@ local function buildSurvivor()
 		FeatureState.TofVipTargetBox = false
 		FeatureState.TofVipHitText = false
 
+		-- Default state Auto Parry (FREE & VIP)
+		FeatureState.ParryFreeEnable = false
+		FeatureState.ParryFreeRing = false
+		FeatureState.ParryFreeRange = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35)
+		FeatureState.ParryFreeFace = safeClamp(tonumber(FeatureState.ParryFreeFace) or 8, 0, 10)
+		FeatureState.ParryFreeFaceOn = true
+		FeatureState.ParryFreeAggr = safeClamp(tonumber(FeatureState.ParryFreeAggr) or 0, 0, 100)
+
+		FeatureState.ParryVipEnable = false
+		FeatureState.ParryVipRange = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45)
+		FeatureState.ParryVipDelayMs = safeClamp(tonumber(FeatureState.ParryVipDelayMs) or 0, 0, 350)
+		FeatureState.ParryVipExtend = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25)
+		FeatureState.ParryVipFace = safeClamp(tonumber(FeatureState.ParryVipFace) or 9, 0, 10)
+		FeatureState.ParryVipPingComp = safeClamp(tonumber(FeatureState.ParryVipPingComp) or 75, 0, 200)
+		FeatureState.ParryVipOffset = safeClamp(tonumber(FeatureState.ParryVipOffset) or 0, -80, 80)
+		FeatureState.ParryVipRing = false
+		FeatureState.ParryVipWarn = false
+		FeatureState.ParryVipAntiFake = false
+		FeatureState.ParryVipAntiMiss = false
+		FeatureState.ParryVipPing = false
+		FeatureState.ParryVipHighPing = false
+		FeatureState.ParryVipNewAnim = false
+		FeatureState.ParryVipAggr = false
 	end
 
 	local lastReloadAt = 0
@@ -11445,7 +10743,7 @@ local function buildSurvivor()
 				distTxt = string.format(" [%dm]", math.floor((hitPos - myRoot.Position).Magnitude))
 			end
 
-			entry.label.Text = ((type(SharedEnv.HanxTr) == "function") and SharedEnv.HanxTr("HIT!") or "HIT!") .. distTxt
+			entry.label.Text = "HIT!" .. distTxt
 			entry.label.TextTransparency = 0
 			entry.label.TextStrokeTransparency = 0.15
 			entry.gui.StudsOffset = Vector3.new(0, 3.2, 0)
@@ -11691,6 +10989,1418 @@ local function buildSurvivor()
 		end)
 	end
 
+	-- ========================================================================
+	-- -- AUTO PARRY (FREE RING + VIP ANTI-FAKE / ANTI-DELAY / ANTI-MISS / WARN) --
+	-- ========================================================================
+	local PARRY_LUNGE_IDS = {}
+	for _, id in ipairs({
+		"71008020992570","72742711718023","72908958549833","73923929500477","74968262036854",
+		"75857500533792","76385865186777","76503974441748","77081789642514","78432063483146",
+		"78935059863801","79935565590141","79965656177566","80411309607666","82666958311998",
+		"83873880822918","84525330720658","85030641905220","89185525343404","92125118598365",
+		"92362656727126","92554564590253","96839438835309","99472251587670","102055678391920",
+		"104689417033027","105374834496520","109402730355822","111920872708571","112166042383605",
+		"112633191985365","112840768179724","113255068724446","115244153053858","117042998468241",
+		"117207742458428","118907603246885","119752564209631","121216847022485","121571390309073",
+		"122812055447896","123047897844134","123812278891591","124706657239027","124735239320776",
+		"125224839697689","126081405469607","126497551689502","126527634689050","126626340093785",
+		"126751859125353","128241974219045","129784271201071","130012819736632","130585295123651",
+		"130593238885843","132817836308238","133002120549396","133881825716964","133963973694098",
+		"134838390519433","135002183282873","135403091566760","135727476735024","136365031119137",
+		"137504605181913","137688077908355","137795837089724","137846825408335","138045669415653",
+		"138720291317243","117187218825161","105221485497534","86868198964957","134758728973154",
+		"132636403911470","125350153877085","2874840706","110850539331763","72042024",
+		"139369275981139","129626174716003","75618342544502","93902163029544",
+		"79310600168078","104540716539347","101636125032002","125430111937587","81963230963908",
+		"84926129581106","83333467665074","127417297154354",
+		"139845102938471","139912847561029","140028374651920","140192837465102","140384756192837",
+		"140519283746512","140692837461523","140847561928340","141029384756192","141283746519284",
+		"106871536134254","117070354890871","73681849513551","100014992013740",
+	}) do PARRY_LUNGE_IDS[id] = true end
+
+	local PARRY_SKIP_IDS = {}
+	for _, id in ipairs({
+		"86266790353635","84093948968516","102746205979822","99210996402874","121108316060822",
+		"109928123357793","110466971021611","110355011987939","135181748009911","77210283630654",
+		"108211560927158","104192089592095","109257644640676","98163597193511","111223305405046",
+		"75258958842388","93136435416899","92098503722633","117886494230451",
+		"101443662521580","127622545856523","76744850905644","71001061734896","129669521834246",
+	}) do PARRY_SKIP_IDS[id] = true end
+
+	local PARRY_ACTION_KW = { "repair","generator","unhook","hooking","rescu","gate","vault","pallet","dropping","interact","opening" }
+	local PARRY_ANIM_KW   = { "repair","generator","unhook","rescue","hook","gate","exit","vault","window","pallet","drop" }
+	local PARRY_ATK_KW    = { "attack","slash","swing","lunge","stab","strike","hit","combo","chop","cleave","swipe","bite","claw" }
+	local PARRY_FAKE_KW   = { "fake","feint","cancel","abort","windup_cancel","stop","bait","pretend","dummy","interrupt","false","miss" }
+	local PARRY_NOTATK_KW = { "taunt","laugh","emote","dance","idle","walking","running","sprint","jog","crouch","carry","grabbing","grab","pickup","throw","stun","hurt","flinch","hitreact","stagger","knockback","vault","climb","jumping","falling","landing","hook","heal","wiggle","struggle","skill","ability","power","spell","scan","detect","teleport","roar","scream","shout","breath","fear","cast","channel","ritual","summon","curse","hex","aura","mark","blink","special","ultimate","shoot","pull","chain","spirit","lift" }
+	local PARRY_BODY_PARTS = { "HumanoidRootPart", "UpperTorso", "Torso", "LowerTorso", "Head", "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightUpperArm", "LeftUpperArm", "RightLowerArm", "LeftLowerArm" }
+	local PARRY_BODY_EXPAND = Vector3.new(2.4, 2.6, 2.4)
+
+	local function getParryMode()
+		if unloaded or not isTokenValid() then return nil end
+		if isVipUnlocked() and (isOn(FeatureState.ParryVipEnable) or isOn(FeatureState.AutoParry)) then return "vip" end
+		if isOn(FeatureState.ParryFreeEnable) then return "free" end
+		return nil
+	end
+
+	local parryPingCache, parryPingAt = 0, 0
+	local parryPingSamples, parryPingIdx = {}, 0
+	local parryTouch = false
+	pcall(function() parryTouch = UserInputService.TouchEnabled == true and not UserInputService.KeyboardEnabled end)
+	local parryFrameSec, parryFrameAt = 0, 0
+	local function getParryPingMs()
+		local t = os.clock()
+		if t - parryPingAt > 0.20 then
+			parryPingAt = t
+			local ms = 0
+			pcall(function()
+				local dp = Stats:FindFirstChild("Network") and Stats.Network:FindFirstChild("ServerStatsItem") and Stats.Network.ServerStatsItem:FindFirstChild("Data Ping")
+				if dp then ms = tonumber(dp:GetValue()) or 0 end
+			end)
+			if ms <= 0 then pcall(function() ms = (LP:GetNetworkPing() or 0) * 1000 end) end
+			parryPingCache = safeClamp(ms, 0, 999)
+			parryPingIdx = (parryPingIdx % 8) + 1
+			parryPingSamples[parryPingIdx] = parryPingCache
+		end
+		return parryPingCache
+	end
+	-- Ping HP naik-turun dan beda dari PC. Pakai nilai puncak beberapa detik terakhir supaya tidak telat.
+	local function getParryPingSafeMs()
+		getParryPingMs()
+		local mx = parryPingCache
+		for i = 1, 8 do
+			local v = tonumber(parryPingSamples[i]) or 0
+			if v > mx then mx = v end
+		end
+		return mx
+	end
+	local parryGapByTrack = setmetatable({}, { __mode = "k" })
+
+	local parryState = {
+		LastAttempt = 0, LastSuccess = 0, BusyUntil = 0, RotUntil = 0,
+		FiredTrack = setmetatable({}, { __mode = "k" }),
+		SeenAnim = setmetatable({}, { __mode = "k" }),
+		SeenModel = setmetatable({}, { __mode = "k" }),
+		LastFireByKiller = setmetatable({}, { __mode = "k" }),
+		Client = nil, ClientMod = nil, ClientHooked = false, LastGc = 0,
+	}
+	local parryTrackCache = setmetatable({}, { __mode = "k" })
+	local parryPrompt = { Holding = false, Since = 0, UntilT = 0 }
+	trackConn(ProximityPromptService.PromptButtonHoldBegan:Connect(function(_, plr)
+		if plr == LP then parryPrompt.Holding = true; parryPrompt.Since = os.clock() end
+	end))
+	trackConn(ProximityPromptService.PromptButtonHoldEnded:Connect(function(_, plr)
+		if plr == LP then parryPrompt.Holding = false; parryPrompt.UntilT = math.max(parryPrompt.UntilT, os.clock() + 0.35) end
+	end))
+	trackConn(ProximityPromptService.PromptTriggered:Connect(function(_, plr)
+		if plr == LP then parryPrompt.Holding = false; parryPrompt.UntilT = os.clock() + 1.2 end
+	end))
+
+	local function isParryKillerChar(char)
+		if not char or not char:IsA("Model") or char == LP.Character then return false end
+		local hum, hrp = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+		if not hum or not hrp or hum.Health <= 0 then return false end
+		local plr = Players:GetPlayerFromCharacter(char)
+		if plr == LP then return false end
+		if isKillerModel(plr, char) then return true end
+		local K = workspace:FindFirstChild("Killers")
+		if K and char:IsDescendantOf(K) then return true end
+		local n = string.lower(safeToString(char.Name, ""))
+		for _, kw in ipairs({ "zombie","slasher","monster","killer","veil","stalker","masked","abysswalker","hunter" }) do
+			if string.find(n, kw, 1, true) then return true end
+		end
+		return false
+	end
+
+	local function getParryKillers()
+		local list, seen = {}, {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			local c = p.Character
+			if c and not seen[c] and isParryKillerChar(c) then seen[c] = true; list[#list + 1] = c end
+		end
+		local K = workspace:FindFirstChild("Killers")
+		if K then
+			for _, d in ipairs(K:GetDescendants()) do
+				if d:IsA("Model") and not seen[d] and isParryKillerChar(d) then seen[d] = true; list[#list + 1] = d end
+			end
+		end
+		for _, c in ipairs(workspace:GetChildren()) do
+			if c:IsA("Model") and not seen[c] and isParryKillerChar(c) then seen[c] = true; list[#list + 1] = c end
+		end
+		return list
+	end
+
+	local function parryBodyDist(myChar, pt)
+		local best = math.huge
+		for _, name in ipairs(PARRY_BODY_PARTS) do
+			local part = myChar:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				local half = (part.Size + PARRY_BODY_EXPAND) * 0.5
+				local lp = part.CFrame:PointToObjectSpace(pt)
+				local cl = Vector3.new(safeClamp(lp.X, -half.X, half.X), safeClamp(lp.Y, -half.Y, half.Y), safeClamp(lp.Z, -half.Z, half.Z))
+				local d = (pt - part.CFrame:PointToWorldSpace(cl)).Magnitude
+				if d < best then best = d end
+			end
+		end
+		return best
+	end
+
+	local function parrySegHitsBody(myChar, a, b, radius)
+		for i = 0, 6 do
+			if parryBodyDist(myChar, a:Lerp(b, i / 6)) <= radius then return true end
+		end
+		return false
+	end
+
+	local function parryBodyGap(myChar, pt, pad)
+		local best = math.huge
+		local expand = Vector3.new(pad, pad, pad)
+		for _, name in ipairs(PARRY_BODY_PARTS) do
+			local part = myChar:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				local half = (part.Size + expand) * 0.5
+				local lp = part.CFrame:PointToObjectSpace(pt)
+				local cl = Vector3.new(safeClamp(lp.X, -half.X, half.X), safeClamp(lp.Y, -half.Y, half.Y), safeClamp(lp.Z, -half.Z, half.Z))
+				local d = (pt - part.CFrame:PointToWorldSpace(cl)).Magnitude
+				if d < best then best = d end
+			end
+		end
+		return best
+	end
+
+	-- Bagian serang killer: tangan, lengan, dan senjata yang sedang dipegang.
+	local parryWeaponCache = setmetatable({}, { __mode = "k" })
+	local function parryWeaponParts(kChar)
+		if not kChar then return {} end
+		local nowW = os.clock()
+		local cc = parryWeaponCache[kChar]
+		if cc and (nowW - cc.t) < 0.25 and cc.parts[1] and cc.parts[1].Parent then return cc.parts end
+		local list = {}
+		for _, nm in ipairs({ "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm" }) do
+			local p = kChar:FindFirstChild(nm)
+			if p and p:IsA("BasePart") then list[#list + 1] = p end
+		end
+		for _, c in ipairs(kChar:GetChildren()) do
+			if c:IsA("Tool") then
+				for _, b in ipairs(c:GetDescendants()) do
+					if b:IsA("BasePart") then list[#list + 1] = b end
+				end
+			end
+		end
+		parryWeaponCache[kChar] = { t = nowW, parts = list }
+		return list
+	end
+
+	-- Kalau game menandai target lain, jangan parry. Tidak ada tanda = anggap kita.
+	local function parryKillerTargetOk(kChar, myChar)
+		if not kChar then return true end
+		local ok, val = pcall(function()
+			local hum = kChar:FindFirstChildOfClass("Humanoid")
+			for _, key in ipairs({ "TargetCharacter", "Target", "TargetPlayer", "AttackTarget", "CurrentTarget" }) do
+				local v = kChar:GetAttribute(key)
+				if v ~= nil then return v end
+				v = hum and hum:GetAttribute(key) or nil
+				if v ~= nil then return v end
+			end
+			return nil
+		end)
+		if not ok or val == nil then return true end
+		if val == LP or val == myChar then return true end
+		if typeof(val) == "Instance" then
+			return val == myChar or val == LP or (val.Parent ~= nil and val.Parent == myChar)
+		end
+		local s = string.lower(tostring(val))
+		if s == string.lower(tostring(LP.Name)) then return true end
+		if myChar and s == string.lower(tostring(myChar.Name)) then return true end
+		return false
+	end
+
+	local function parryFaceOk(kHRP, myHRP, sens, aggrFactor)
+		if not kHRP or not myHRP then return false end
+		local toMe = myHRP.Position - kHRP.Position
+		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
+		local flatLook = Vector3.new(kHRP.CFrame.LookVector.X, 0, kHRP.CFrame.LookVector.Z)
+		if flatToMe.Magnitude <= 0.05 or flatLook.Magnitude <= 0.01 then return true end
+		local dot = flatLook.Unit:Dot(flatToMe.Unit)
+		local s = safeClamp(tonumber(sens) or 8, 0, 10)
+		local baseMin = 0.66 - (s / 10) * 0.36
+		local aggrShift = safeClamp((tonumber(aggrFactor) or 0) / 100, 0, 1) * 0.45
+		return dot >= (baseMin - aggrShift)
+	end
+
+	-- Arah hadap killer ke kita. Dipakai untuk menolak ayunan saat killer membelakangi kita.
+	local function parryFacingDot(kChar, kHRP, myHRP)
+		if not (kHRP and myHRP) then return 0 end
+		local toMe = myHRP.Position - kHRP.Position
+		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
+		if flatToMe.Magnitude <= 0.05 then return 1 end
+		local dirTo = flatToMe.Unit
+		local best = -2
+		local head = kChar and kChar:FindFirstChild("Head")
+		local upper = kChar and kChar:FindFirstChild("UpperTorso")
+		local torso = kChar and kChar:FindFirstChild("Torso")
+		for _, src in ipairs({ kHRP, head, upper, torso }) do
+			if src and src:IsA("BasePart") then
+				local lv = src.CFrame.LookVector
+				local flat = Vector3.new(lv.X, 0, lv.Z)
+				if flat.Magnitude > 0.05 then
+					local d = flat.Unit:Dot(dirTo)
+					if d > best then best = d end
+				end
+			end
+		end
+		if best < -1.5 then best = 0 end
+		return best
+	end
+
+	local function parryTrackIsKnownLunge(track)
+		if not track then return false end
+		local ok, known = pcall(function()
+			local id = tostring(track.Animation and track.Animation.AnimationId or ""):match("%d+") or ""
+			return id ~= "" and PARRY_LUNGE_IDS[id] == true
+		end)
+		return ok and known == true
+	end
+
+	local PARRY_FAKE_ATTR_KW = { "fake", "feint", "cancel", "abort", "bait", "pretend", "dummy", "false", "stun", "frozen", "rooted", "parried", "blocked", "dodged" }
+	local function parryIsFakeAnim(track, kChar)
+		if kChar then
+			local hum = kChar:FindFirstChildOfClass("Humanoid")
+			for _, inst in ipairs({ kChar, hum }) do
+				if inst then
+					for _, attr in ipairs({ "IsFaking", "FakeAttack", "Feint", "IsFeinting", "AttackCanceled", "Canceling", "AttackAborted", "IsBaiting" }) do
+						local ok, v = pcall(function() return inst:GetAttribute(attr) end)
+						if ok and v == true then return true end
+					end
+					local okA, attrs = pcall(function() return inst:GetAttributes() end)
+					if okA and type(attrs) == "table" then
+						for k, v in pairs(attrs) do
+							if v == true then
+								local kn = string.lower(tostring(k))
+								for _, kw in ipairs(PARRY_FAKE_ATTR_KW) do
+									if string.find(kn, kw, 1, true) then return true end
+								end
+							elseif v == false then
+								local kn = string.lower(tostring(k))
+								if string.find(kn, "attacking", 1, true) or string.find(kn, "isattack", 1, true) then return true end
+							end
+						end
+					end
+					local okC, kids = pcall(function() return inst:GetChildren() end)
+					if okC and type(kids) == "table" then
+						for _, c in ipairs(kids) do
+							if c:IsA("BoolValue") and c.Value == true then
+								local cn = string.lower(c.Name)
+								for _, kw in ipairs(PARRY_FAKE_ATTR_KW) do
+									if string.find(cn, kw, 1, true) then return true end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		if track and not parryTrackIsKnownLunge(track) then
+			local s = ""
+			pcall(function() s = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or "")) end)
+			if s ~= "" then
+				for _, kw in ipairs(PARRY_FAKE_KW) do if string.find(s, kw, 1, true) then return true end end
+				-- [ANTI MISS] serangan sambil lari/kejar (mis. "SprintAttack"/"RunAttack"/"GrabAttack")
+				-- dulu ikut ditolak karena ada kata running/sprint/grab. Kalau jelas serangan, izinkan.
+				local hasAtkKw = false
+				for _, kw in ipairs(PARRY_ATK_KW) do if string.find(s, kw, 1, true) then hasAtkKw = true; break end end
+				if not hasAtkKw then
+					for _, kw in ipairs(PARRY_NOTATK_KW) do if string.find(s, kw, 1, true) then return true end end
+				end
+			end
+		end
+		return false
+	end
+
+	-- Satu sumber titik serang: tangan, lengan, dan senjata killer.
+	local function parryScanStrike(kChar, kHRP, contactPad, lookDir, velEst)
+		local myChar = LP.Character
+		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		if not (myChar and myHRP and kHRP) then return nil end
+
+		local nowT = os.clock()
+		local prevCache = parryTrackCache[kChar]
+		local dtPrev = 0
+		if prevCache and prevCache.t and nowT > prevCache.t then dtPrev = safeClamp(nowT - prevCache.t, 0, 0.4) end
+
+		local partsCache = {}
+		local candidates = parryWeaponParts(kChar)
+		if #candidates == 0 then candidates = { kHRP } end
+
+		local attackPos, attackGap, attackVel = nil, math.huge, Vector3.zero
+		local bestScore = math.huge
+		for _, wp in ipairs(candidates) do
+			local p = wp.Position
+			local g = parryBodyGap(myChar, p, 0)
+			local toB = myHRP.Position - p
+			local dirB = toB.Magnitude > 0.05 and toB.Unit or Vector3.zero
+			local v = Vector3.zero
+			if dtPrev > 0 and prevCache and prevCache.parts and prevCache.parts[wp] then
+				v = (p - prevCache.parts[wp]) / dtPrev
+			end
+			partsCache[wp] = p
+			local toward = v.Magnitude > 0.3 and v:Dot(dirB) or 0
+			local score = g - safeClamp(toward * 0.20, -1.2, 1.2)
+			if score < bestScore then bestScore, attackPos, attackGap, attackVel = score, p, g, v end
+		end
+		if not attackPos then return nil end
+
+		local gapRate = 0
+		if prevCache and prevCache.gap and dtPrev > 0 then gapRate = (prevCache.gap - attackGap) / dtPrev end
+		local prevGapRate = (prevCache and tonumber(prevCache.gapRate)) or 0
+		parryTrackCache[kChar] = { t = nowT, parts = partsCache, gap = attackGap, gapRate = gapRate }
+
+		local toBody = myHRP.Position - attackPos
+		local toBodyDir = toBody.Magnitude > 0.05 and toBody.Unit or Vector3.zero
+		local closing = attackVel.Magnitude > 0.4 and attackVel:Dot(toBodyDir) or 0
+		local killerClosing = 0
+		if velEst and velEst.Magnitude > 0.5 then killerClosing = velEst:Dot(toBodyDir) end
+		if killerClosing ~= killerClosing then killerClosing = 0 end
+
+		local reach = 3.0 + safeClamp(attackVel.Magnitude * 0.25, 0, 6)
+		local segDir = (attackVel.Magnitude > 1.2 and attackVel.Unit) or lookDir or toBodyDir
+		local pathHit = parrySegHitsBody(myChar, attackPos, attackPos + segDir * reach, contactPad)
+		if not pathHit and attackGap <= (contactPad + 0.9) then
+			pathHit = parrySegHitsBody(myChar, attackPos, myHRP.Position, contactPad)
+		end
+
+		return { pos = attackPos, gap = attackGap, vel = attackVel, gapRate = gapRate, prevGapRate = prevGapRate, closing = closing, killerClosing = killerClosing, pathHit = pathHit }
+	end
+
+	local function parryLineOfSight(kChar, myChar, fromPos, toPos)
+		local ok, hit = pcall(function()
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { kChar, myChar }
+			params.IgnoreWater = true
+			return workspace:Raycast(fromPos, toPos - fromPos, params)
+		end)
+		if not ok then return true end
+		return hit == nil
+	end
+
+	local function evaluateParryVerdict(m, kChar, kHRP, myHRP, velEst, track)
+		if not kHRP or not myHRP then return "no" end
+		local myChar = LP.Character
+		if not myChar then return "no" end
+
+		local tp, spd, len = 0, 1, 0
+		if track then pcall(function() tp = track.TimePosition or 0; spd = track.Speed or 1; len = track.Length or 0 end) end
+		if spd <= 0.15 then return "no" end
+		local lenNow = (len > 0) and len or 0.55
+
+		local highPing = isOn(FeatureState.ParryVipHighPing)
+		local pingOn = highPing or isOn(FeatureState.ParryVipPing)
+		-- [GABUNG PC + HP] selalu pakai ping nyata yang diukur, jadi timing ikut ping HP.
+		local pingMs = getParryPingSafeMs()
+		if highPing and pingMs < 120 then pingMs = 120 end
+		local pingSec = pingMs / 1000
+		local compScale = safeClamp((tonumber(FeatureState.ParryVipPingComp) or 75) / 100, 0, 2)
+		if pingMs >= 60 or pingOn then compScale = math.max(compScale, 0.75) end
+		if highPing then compScale = math.max(compScale, 1.15) end
+		-- [AUTO HP 120ms+] ping tinggi otomatis dikompensasi lebih besar, tanpa perlu toggle.
+		-- [KONSISTEN] histeresis: nyala di >=110ms, baru mati kalau turun di bawah 95ms,
+		-- supaya tidak bolak-balik nyala-mati saat ping goyang di sekitar 110ms.
+		if parryTouch then
+			if pingMs >= 110 then FeatureState.ParryHPingLatch = true
+			elseif pingMs < 95 then FeatureState.ParryHPingLatch = false end
+		end
+		local autoHighPing = (parryTouch and FeatureState.ParryHPingLatch == true) or ((not parryTouch) and pingMs >= 110)
+		if autoHighPing then compScale = math.max(compScale, parryTouch and 1.15 or 1.0) end
+		local frameSec = math.max(parryFrameSec, tonumber(FeatureState.ParryFrameSec) or 0)
+		local lowFps = (FeatureState.ParryLowFps == true) or (pingMs >= 90) or (frameSec > 0.045) or (parryTouch and frameSec > 0.030)
+		if lowFps then compScale = math.max(compScale, 1.0) end
+		local pad = 0.55 + safeClamp((pingSec + frameSec * 1.5) * 3.0 * compScale, 0, 1.9)
+		local contactPad = 0.75 + pad * 0.6
+		local hardCap = contactPad + 1.1
+		local lungeCap = hardCap + 1.5
+
+		local flatLook = Vector3.new(kHRP.CFrame.LookVector.X, 0, kHRP.CFrame.LookVector.Z)
+		local lookDir = flatLook.Magnitude > 0.01 and flatLook.Unit or nil
+		local aggr = isOn(FeatureState.ParryVipAggr)
+		local antiMiss = isOn(FeatureState.ParryVipAntiMiss)
+
+		-- [ANTI FAKE HIT] selalu aktif (free & vip)
+		if parryIsFakeAnim(track, kChar) then return "no" end
+		if not parryKillerTargetOk(kChar, myChar) then return "no" end
+
+		if m == "free" then
+			local baseR = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35)
+			if (kHRP.Position - myHRP.Position).Magnitude > baseR then return "wait" end
+			local aggrPct = safeClamp(tonumber(FeatureState.ParryFreeAggr) or 0, 0, 100)
+			if isOn(FeatureState.ParryFreeFaceOn) and not parryFaceOk(kHRP, myHRP, FeatureState.ParryFreeFace, aggrPct) then return "wait" end
+			if (tp / lenNow) < 0.10 then return "wait" end
+			local strike = parryScanStrike(kChar, kHRP, contactPad, lookDir, velEst)
+			if not strike then return "no" end
+			if not parryLineOfSight(kChar, myChar, strike.pos, myHRP.Position) then return "wait" end
+			if not strike.pathHit then return "wait" end
+			local fwdRate = tonumber(strike.gapRate) or 0
+			local fwdPrev = tonumber(strike.prevGapRate) or 0
+			local prevMin = lowFps and 0.2 or 0.5
+			if strike.gap <= contactPad and fwdRate >= 1.0 and (fwdPrev >= prevMin or fwdRate >= 2.2) then return "fire" end
+			local incoming = math.max(strike.closing, strike.killerClosing)
+			if strike.gap <= lungeCap and incoming >= 5.0 and fwdRate >= 1.2 and (fwdPrev >= prevMin or fwdRate >= 2.5) then return "fire" end
+			return "wait"
+		end
+
+		if lenNow > 0 and tp > lenNow then return "no" end
+		-- [ANTI FAKE] ayunan yang dibatalkan di awal belum sampai fase serangan
+		local prog = tp / lenNow
+		if prog < (lowFps and 0.06 or 0.10) then return "wait" end
+
+		local baseRange = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45)
+		local extendRange = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25)
+		local effRange = baseRange + extendRange
+		local toMeDist = (myHRP.Position - kHRP.Position).Magnitude
+		if toMeDist > (effRange + 3.0) then return "wait" end
+
+		local strike = parryScanStrike(kChar, kHRP, contactPad, lookDir, velEst)
+		if not strike then return "no" end
+		if track then parryGapByTrack[track] = strike.gap end
+		-- [ANTI FAKE] serangan lewat tembok/palet tidak dihitung
+		if not parryLineOfSight(kChar, myChar, strike.pos, myHRP.Position) then return "wait" end
+		if not strike.pathHit then return "wait" end
+		if strike.gap > lungeCap then return "wait" end
+
+		local toward = math.max(strike.closing, strike.killerClosing, 0)
+		local gapRate = tonumber(strike.gapRate) or 0
+		local prevGapRate = tonumber(strike.prevGapRate) or 0
+		local swingSpd = strike.vel and strike.vel.Magnitude or 0
+
+		-- [ANTI FAKE HIT] killer harus menghadap ke arah kita. Kalau membelakangi / ayun ke arah lain, jangan parry.
+		local faceDot = parryFacingDot(kChar, kHRP, myHRP)
+		local strongIncoming = (strike.closing >= 5.0 and gapRate >= 1.6) or (strike.gap <= contactPad * 0.85 and toward >= 4.0)
+		if faceDot < -0.55 then return "no" end
+		if faceDot < (aggr and -0.25 or -0.05) and not strongIncoming then return "no" end
+
+		-- [ANTI FAKE HIT VIP] ayunan harus nyata: senjata melaju cepat ke arah badan kita.
+		local minSwing = lowFps and 2.2 or 3.0
+		local rateMin = lowFps and 0.7 or 1.0
+		local prevRateMin = lowFps and 0.12 or 0.40
+		local rateFastMin = lowFps and 1.5 or 2.0
+		local towardMin = lowFps and 2.0 or 2.5
+		-- [AUTO HP 120ms+] di HP + ping tinggi, sample antar frame lebih jarang.
+		-- Ambang dilonggarkan supaya dagger tidak telat menunggu data.
+		local hpTouch = parryTouch and autoHighPing
+		if hpTouch then
+			minSwing = math.min(minSwing, 1.8)
+			rateMin = math.min(rateMin, 0.55)
+			prevRateMin = math.min(prevRateMin, 0.08)
+			rateFastMin = math.min(rateFastMin, 1.1)
+			towardMin = math.min(towardMin, 1.8)
+		end
+		-- [HP 110ms+ TANPA DELAY] kalau killer jelas melaju ke kita dengan senjata
+		-- mengarah ke badan dan animasi sudah masuk fase serangan, jangan tunggu sample kedua.
+		local quickHp = hpTouch and prog >= 0.10 and strike.gap <= lungeCap and toward >= 2.5
+		if not quickHp then
+			if swingSpd < minSwing and toward < minSwing then return "wait" end
+			if gapRate < rateMin then return "wait" end
+			-- butuh 2 sample yang menutup jarak (bukan lonjakan 1 frame)
+			if prevGapRate < prevRateMin and gapRate < rateFastMin then return "wait" end
+			if toward < towardMin then return "wait" end
+		end
+
+		-- [ANTI MISS DAGGER] jangan tembak kalau senjata masih jauh dari badan.
+		if strike.gap > hardCap and toward < (hpTouch and 2.2 or 4.0) then return "wait" end
+
+		-- Presisi: hitung waktu sampai kontak (TTI), tembak lebih awal saat serangan valid.
+		local closingSpeed = math.max(gapRate, toward, 1.0)
+		local tti = (strike.gap - contactPad) / closingSpeed
+		-- [ANTI MISS DAGGER] react = perkiraan waktu tempuh ke server (ping) + 1 frame + margin kecil.
+		-- Kalau react kegedean, dagger habis sebelum hit (miss). Kalau kekecilan, telat.
+		local netLead = pingSec * compScale
+		local react
+		if antiMiss then
+			react = safeClamp(netLead + frameSec * 1.0 + 0.045, 0.06, 0.34)
+		else
+			react = safeClamp(netLead + frameSec * 0.9 + 0.075, 0.06, 0.36)
+		end
+		if aggr then react = react + 0.02 end
+		if lowFps then react = react + 0.02 end
+		-- [AUTO HP 110ms+] ping tinggi di HP: tambah sedikit supaya tidak telat.
+		if autoHighPing then react = react + (parryTouch and (antiMiss and 0.02 or 0.04) or 0.01) end
+		-- [OFFSET PARRY] tuning manual: plus = parry lebih lambat, minus = parry lebih awal.
+		local offSec = safeClamp(tonumber(FeatureState.ParryVipOffset) or 0, -80, 80) / 1000
+		react = react - offSec
+		if react < 0.02 then react = 0.02 end
+		react = math.min(react, 0.45)
+		-- Sample pertama (belum ada gapRate) di HP ping tinggi: kalau senjata sudah nempel
+		-- dan killer melaju ke kita, langsung tembak. Kalau offset plus, ikut aturan TTI.
+		if hpTouch and prevGapRate == 0 and strike.gap <= contactPad * 0.9 and toward >= towardMin and (offSec <= 0 or tti <= react) then return "fire" end
+		-- [HP 120ms+ ANTI TELAT] jarak tembak diperlebar. Dulu nunggu senjata sampai
+		-- ~2 stud dari badan; di ping tinggi itu artinya server sudah kena duluan.
+		-- Sekarang tembak saat TTI (perkiraan waktu kontak) masih cukup untuk ping.
+		if hpTouch then
+			-- Anti miss: jarak tembak dirapatkan supaya dagger tidak habis sebelum hit.
+			if quickHp and strike.gap <= contactPad + (antiMiss and 2.4 or 3.2) and toward >= 2.2 and tti <= react then return "fire" end
+			if strike.gap <= contactPad + (antiMiss and 3.0 or 3.8) and toward >= 4.0 and tti <= (react + (antiMiss and 0.03 or 0.06)) then return "fire" end
+			if strike.gap <= contactPad + 2.0 and toward >= towardMin and gapRate >= rateMin and tti <= react then return "fire" end
+		end
+		if strike.gap <= contactPad * 0.85 and toward >= towardMin and gapRate >= rateMin then return "fire" end
+		if strike.gap <= contactPad + 0.6 and toward >= towardMin and gapRate >= rateMin and tti <= react then return "fire" end
+		if strike.gap <= contactPad + 1.2 and toward >= (lowFps and 4.5 or 5.5) and gapRate >= (lowFps and 1.8 or 2.2) and tti <= (react + 0.04) then return "fire" end
+		return "wait"
+	end
+
+	local function getParryTool()
+		local char, bp = LP.Character, LP:FindFirstChildOfClass("Backpack")
+		for _, c in ipairs({ char, bp }) do
+			if c then
+				for _, child in ipairs(c:GetChildren()) do
+					if child:IsA("Tool") then
+						local n = string.lower(safeToString(child.Name, ""))
+						if string.find(n, "parry", 1, true) or string.find(n, "dagger", 1, true) then return child end
+					end
+				end
+			end
+		end
+		local eq = string.lower(safeToString(LP:GetAttribute("EquippedItem"), ""))
+		if string.find(eq, "parry", 1, true) or string.find(eq, "dagger", 1, true) then return true end
+		return nil
+	end
+
+	local function isParryClientValid(c)
+		return type(c) == "table" and type(c.Parry) == "function" and c.tool and c.tool.Parent ~= nil
+	end
+
+	local function getParryClient(forceRescan)
+		if not forceRescan and isParryClientValid(parryState.Client) then return parryState.Client end
+		if not parryState.ClientMod then
+			pcall(function()
+				local PC = ReplicatedStorageRef:FindFirstChild("Modules") and ReplicatedStorageRef.Modules:FindFirstChild("Items")
+					and ReplicatedStorageRef.Modules.Items:FindFirstChild("ParryingDagger")
+					and ReplicatedStorageRef.Modules.Items.ParryingDagger:FindFirstChild("ParryClient")
+				if PC then parryState.ClientMod = require(PC) end
+			end)
+		end
+		if type(parryState.ClientMod) == "table" and not parryState.ClientHooked then
+			parryState.ClientHooked = true
+			pcall(function()
+				local origNew = parryState.ClientMod.new
+				if type(origNew) == "function" then
+					parryState.ClientMod.new = function(...) local c = origNew(...); parryState.Client = c; return c end
+				end
+			end)
+		end
+		-- [HP ANTI FREEZE] getgc itu scan seluruh memori Lua dan berat banget di HP.
+		-- Dulu ini jalan tiap 0.7 dtk dan tiap kali dagger gagal -> game beku.
+		-- Sekarang hanya scan kalau client belum ketemu, maksimal sekali tiap 2 dtk.
+		local needScan = not isParryClientValid(parryState.Client)
+		if needScan and type(getgc) == "function" then
+			local nowGc = os.clock()
+			if (nowGc - parryState.LastGc) > 2.0 then
+				parryState.LastGc = nowGc
+				local ok, gc = pcall(getgc, true)
+				if ok and type(gc) == "table" then
+					for _, c in ipairs(gc) do
+						if isParryClientValid(c) and (getmetatable(c) == parryState.ClientMod or rawget(c, "parryEvent") or rawget(c, "daggerFolder") or rawget(c, "tool")) then
+							if (LP.Character and c.tool:IsDescendantOf(LP.Character)) or c.tool:IsDescendantOf(LP) then
+								parryState.Client = c; return c
+							end
+						end
+					end
+				end
+			end
+		end
+		return isParryClientValid(parryState.Client) and parryState.Client or nil
+	end
+
+	local parryBtnCache, parryBtnAt = nil, 0
+	local function findParryButton()
+		local nowBtn = os.clock()
+		if parryBtnCache and parryBtnCache.Parent and (nowBtn - parryBtnAt) < 3 then return parryBtnCache end
+		parryBtnCache, parryBtnAt = nil, nowBtn
+		local pg = LP:FindFirstChildOfClass("PlayerGui")
+		if not pg then return nil end
+		local mob = pg:FindFirstChild("Survivor-mob") or pg:FindFirstChild("Survivor")
+		local ctrl = mob and mob:FindFirstChild("Controls")
+		local btn = ctrl and (ctrl:FindFirstChild("Gui-mob") or ctrl:FindFirstChild("action"))
+		if btn then parryBtnCache = btn; return btn end
+		-- Scan PlayerGui hanya sesekali (berat di HP kalau dipanggil tiap percobaan parry).
+		if (nowBtn - parryBtnAt) >= 2.5 then
+			parryBtnAt = nowBtn
+			local ok, descs = pcall(function() return pg:GetDescendants() end)
+			if ok and type(descs) == "table" then
+				for _, d in ipairs(descs) do
+					if d:IsA("GuiButton") then
+						local n = string.lower(d.Name)
+						if string.find(n, "parry", 1, true) or string.find(n, "dagger", 1, true) then parryBtnCache = d; parryBtnAt = nowBtn; return d end
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function doParryFallback()
+		local fired = false
+		local btn = findParryButton()
+		if btn then
+			if type(firesignal) == "function" then
+				pcall(function() firesignal(btn.MouseButton1Down) end)
+				task.defer(function() pcall(function() firesignal(btn.MouseButton1Up) end) end)
+				fired = true
+			end
+			if type(getconnections) == "function" then
+				for _, ev in ipairs({ btn.MouseButton1Down, btn.MouseButton1Up }) do
+					local ok, conns = pcall(function() return getconnections(ev) end)
+					if ok and type(conns) == "table" then
+						for _, c in ipairs(conns) do pcall(function() c:Fire(); fired = true end) end
+					end
+				end
+			end
+		end
+		local tool = getParryTool()
+		if typeof(tool) == "Instance" and tool:IsA("Tool") then pcall(function() tool:Activate(); fired = true end) end
+		return fired
+	end
+
+	local function isParryDoingAction()
+		local t = os.clock()
+		if t < parryPrompt.UntilT or (parryPrompt.Holding and (t - parryPrompt.Since) < 15) then return true end
+		local char = LP.Character
+		if not char then return false end
+		for _, inst in ipairs({ char, LP }) do
+			local ok, attrs = pcall(function() return inst:GetAttributes() end)
+			if ok and type(attrs) == "table" then
+				for k, v in pairs(attrs) do
+					if v == true then
+						local n = string.lower(tostring(k))
+						if not (string.find(n, "^can") or string.find(n, "^has") or string.find(n, "^allow")) then
+							for _, kw in ipairs(PARRY_ACTION_KW) do
+								if string.find(n, kw, 1, true) then return true end
+							end
+						end
+					end
+				end
+			end
+		end
+		local animator = char:FindFirstChildOfClass("Humanoid") and char.Humanoid:FindFirstChildOfClass("Animator")
+		if animator then
+			local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
+			if ok and tracks then
+				for _, tr in ipairs(tracks) do
+					local s = ""
+					pcall(function()
+						local p = tr.Priority
+						if p == Enum.AnimationPriority.Action or p == Enum.AnimationPriority.Action2 or p == Enum.AnimationPriority.Action3 or p == Enum.AnimationPriority.Action4 then
+							s = string.lower(tostring(tr.Name or "") .. " " .. tostring(tr.Animation and tr.Animation.Name or ""))
+						end
+					end)
+					if s ~= "" and not string.find(s, "parry", 1, true) and not string.find(s, "dagger", 1, true) then
+						for _, kw in ipairs(PARRY_ANIM_KW) do
+							if string.find(s, kw, 1, true) then return true end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local function faceKillerForParry(kChar, m)
+		local char = LP.Character
+		local hum, hrp = char and char:FindFirstChildOfClass("Humanoid"), char and char:FindFirstChild("HumanoidRootPart")
+		local kh = kChar and kChar:FindFirstChild("HumanoidRootPart")
+		if not (hum and hrp and kh) then return end
+		local dur = (m == "vip") and 0.08 or 0.04
+		parryState.RotUntil = os.clock() + dur
+		pcall(function() hum.AutoRotate = false end)
+		if m == "vip" then
+			local lookPos = Vector3.new(kh.Position.X, hrp.Position.Y, kh.Position.Z)
+			if (lookPos - hrp.Position).Magnitude > 0.2 then pcall(function() hrp.CFrame = CFrame.lookAt(hrp.Position, lookPos) end) end
+		end
+		task.delay(dur + 0.01, function()
+			if not unloaded and os.clock() >= parryState.RotUntil and hum and hum.Parent and char == LP.Character then
+				pcall(function() hum.AutoRotate = true end)
+			end
+		end)
+	end
+
+	local function executeParryAction(m, kChar)
+		local curMode = getParryMode()
+		if not curMode or (m and curMode ~= m) then return false end
+		local t = os.clock()
+		local minGap = (isOn(FeatureState.ParryVipAntiMiss) or isOn(FeatureState.ParryVipHighPing)) and 0.12 or 0.075
+		if t < parryState.BusyUntil or (t - parryState.LastAttempt) < 0.008 or (t - parryState.LastSuccess) < minGap then return false end
+		if isParryDoingAction() then return false end
+		local char = LP.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not char or not hum or hum.Health <= 0 then return false end
+		local ptool = getParryTool()
+		if not ptool then return false end
+		if typeof(ptool) == "Instance" and ptool.Parent ~= char then
+			pcall(function() hum:EquipTool(ptool) end)
+			local tw = os.clock()
+			repeat RunService.Heartbeat:Wait() until ptool.Parent == char or (os.clock() - tw) > 0.10
+			if ptool.Parent ~= char then return false end
+		end
+		for _, a in ipairs({ "Knocked", "IsHooked", "IsCarried", "IsDead" }) do
+			if char:GetAttribute(a) or LP:GetAttribute(a) then return false end
+		end
+		local client = getParryClient(false)
+		if client and (client.isParryOnCooldown or client.isParryResolving) then return false end
+
+		parryState.LastAttempt = t
+		parryState.BusyUntil = t + 0.085
+		faceKillerForParry(kChar, curMode)
+
+		if client then
+			local ok, res = pcall(function()
+				if client.character ~= char and type(client._bindCharacter) == "function" then pcall(function() client:_bindCharacter(char) end) end
+				return client:Parry()
+			end)
+			if ok and res ~= false then parryState.LastSuccess = os.clock(); return true end
+			if curMode == "vip" then
+				local fresh = getParryClient(true)
+				if fresh and fresh ~= client then
+					local ok2, res2 = pcall(function()
+						if fresh.character ~= char and type(fresh._bindCharacter) == "function" then pcall(function() fresh:_bindCharacter(char) end) end
+						return fresh:Parry()
+					end)
+					if ok2 and res2 ~= false then parryState.LastSuccess = os.clock(); return true end
+				end
+			end
+			-- [MOBILE] client gagal dipanggil: coba tombol / tool langsung
+			local okFb2, resFb2 = pcall(doParryFallback)
+			if okFb2 and resFb2 then parryState.LastSuccess = os.clock(); return true end
+			return false
+		end
+
+		local okFb, resFb = pcall(doParryFallback)
+		if okFb and resFb then parryState.LastSuccess = os.clock(); return true end
+		return false
+	end
+
+	local function scheduleParry(m, kChar, velEst, track)
+		local curMode = getParryMode()
+		if not curMode or (m and curMode ~= m) then return false end
+		if curMode == "vip" then
+			local delayMs = safeClamp(tonumber(FeatureState.ParryVipDelayMs) or 0, 0, 350)
+			local highPing = isOn(FeatureState.ParryVipHighPing)
+			local pingSec = (highPing or isOn(FeatureState.ParryVipPing) or parryPingCache >= 60 or parryTouch) and (getParryPingSafeMs() / 1000) or 0
+			if highPing and pingSec < 0.12 then pingSec = 0.12 end
+			-- [KONSISTEN] pakai sinyal ping tinggi yang sama dengan evaluateParryVerdict.
+			if parryTouch then
+				local rawPing = getParryPingSafeMs()
+				if rawPing >= 110 then FeatureState.ParryHPingLatch = true
+				elseif rawPing < 95 then FeatureState.ParryHPingLatch = false end
+			end
+			-- [AUTO HP 120ms+] anggap ping minimal 120ms di HP, kompensasi lebih besar.
+			local hpHigh = parryTouch and FeatureState.ParryHPingLatch == true
+			if hpHigh and pingSec < 0.12 then pingSec = 0.12 end
+			local compScale2 = safeClamp((tonumber(FeatureState.ParryVipPingComp) or 75) / 100, 0, 2)
+			if highPing or hpHigh then compScale2 = math.max(compScale2, 1.15) end
+			-- [DELAY TIMING HP 120ms+] di HP dengan ping tinggi, Delay Timing dipotong penuh
+			-- sebesar ping (bukan setengah), jadi dagger tetap keluar tepat waktu.
+			local compFactor = 0.5
+			if parryTouch then compFactor = hpHigh and 1.0 or 0.65 end
+			local compSec = pingSec * compScale2 * compFactor
+			if hpHigh then compSec = math.max(compSec, 0.14) end
+			local delaySec = math.max(0, (delayMs / 1000) - compSec)
+			-- Di HP ping tinggi: tanpa delay. Langsung tembak saat timing serangan masuk.
+			if hpHigh then delaySec = 0 end
+			if delaySec <= 0.003 then return executeParryAction("vip", kChar) end
+			task.delay(delaySec, function()
+				if unloaded or not isTokenValid() or getParryMode() ~= "vip" then return end
+				if track and not track.IsPlaying then return end
+				local myHRP = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+				local kHRP = kChar and kChar:FindFirstChild("HumanoidRootPart")
+				if myHRP and kHRP and evaluateParryVerdict("vip", kChar, kHRP, myHRP, velEst, track) == "fire" then
+					executeParryAction("vip", kChar)
+				end
+			end)
+			return true
+		end
+		return executeParryAction("free", kChar)
+	end
+
+	local function looksLikeNewParryAnim(track)
+		local ok, pr = pcall(function() return track.Priority end)
+		if not ok or not (pr == Enum.AnimationPriority.Action or pr == Enum.AnimationPriority.Action2 or pr == Enum.AnimationPriority.Action3 or pr == Enum.AnimationPriority.Action4) then return false end
+		local s = ""
+		pcall(function() s = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or "")) end)
+		if s == "" then return false end
+		for _, kw in ipairs(PARRY_ANIM_KW) do if string.find(s, kw, 1, true) then return false end end
+		for _, kw in ipairs(PARRY_ATK_KW) do if string.find(s, kw, 1, true) then return true end end
+		return false
+	end
+
+	local function handleParryTrack(track, kChar)
+		local m = getParryMode()
+		if not m or not track or not kChar or not kChar.Parent then return end
+		if parryIsFakeAnim(track, kChar) then return end
+		local id = ""
+		pcall(function() id = tostring(track.Animation.AnimationId):match("%d+") or "" end)
+		if id == "" or PARRY_SKIP_IDS[id] then return end
+		if string.find(string.lower(safeToString(kChar.Name, "")), "veil", 1, true) then
+			local s = ""
+			pcall(function() s = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or "")) end)
+			if string.find(s, "spear", 1, true) or string.find(s, "throw", 1, true) or string.find(s, "charge", 1, true) then return end
+		end
+		local known = (PARRY_LUNGE_IDS[id] == true)
+		local function looksLikeAnyAttack(tr, trackLen)
+			local ok, pr = pcall(function() return tr.Priority end)
+			if not ok or not (pr == Enum.AnimationPriority.Action or pr == Enum.AnimationPriority.Action2 or pr == Enum.AnimationPriority.Action3 or pr == Enum.AnimationPriority.Action4) then return false end
+			local s = ""
+			pcall(function() s = string.lower(tostring(tr.Name or "") .. " " .. tostring(tr.Animation and tr.Animation.Name or "")) end)
+			for _, kw in ipairs(PARRY_ANIM_KW) do if string.find(s, kw, 1, true) then return false end end
+			for _, kw in ipairs(PARRY_FAKE_KW) do if string.find(s, kw, 1, true) then return false end end
+			local hasAtkKw = false
+			for _, kw in ipairs(PARRY_ATK_KW) do if string.find(s, kw, 1, true) then hasAtkKw = true; break end end
+			-- Serangan sambil lari/kejar (kejar dari belakang) tetap dihitung serangan.
+			if not hasAtkKw then
+				for _, kw in ipairs(PARRY_NOTATK_KW) do if string.find(s, kw, 1, true) then return false end end
+			end
+			-- Anim serangan cepat saat mengejar bisa < 0,30 dtk; VIP pakai batas lebih longgar.
+			if trackLen > 0 and trackLen < (m == "vip" and 0.18 or 0.30) then return false end
+			return true
+		end
+		local trackLen = 0
+		pcall(function() trackLen = tonumber(track.Length) or 0 end)
+		local allowNew = (m == "vip") and ((isOn(FeatureState.ParryVipNewAnim) and looksLikeNewParryAnim(track)) or looksLikeAnyAttack(track, trackLen))
+		if not known and not allowNew then return end
+
+		local maxTp = (m == "vip") and math.max(1.0, trackLen > 0 and (trackLen * 1.25 + 0.15) or 1.0) or 0.60
+		local timeCap = (m == "vip") and math.max(1.5, trackLen * 1.6 + 0.4) or 1.0
+		local tp0 = 0
+		pcall(function() tp0 = track.TimePosition or 0 end)
+		if tp0 > maxTp then return end
+
+		if parryState.FiredTrack[track] then return end -- satu animasi cukup satu dagger
+		rawSpawn(function()
+			local startT = os.clock()
+			local lastPos, lastT, velEst, confirms = nil, nil, nil, 0
+			local lastTp, stallCount = -1, 0
+			local lastLoopT, lowFps = os.clock(), false
+			local firedHits, armed, lastFireT = 0, true, 0
+			while not unloaded and isTokenValid() and track.IsPlaying do
+				local curM = getParryMode()
+				if not curM or parryIsFakeAnim(track, kChar) then return end
+				local tp = 0
+				pcall(function() tp = track.TimePosition or 0 end)
+				if tp > maxTp or (os.clock() - startT) > timeCap then return end
+				-- [ANTI FAKE] animasi yang dihentikan/diperlambat/dibekukan di tengah tidak diproses
+				local spdT = 1
+				pcall(function() spdT = tonumber(track.Speed) or 1 end)
+				if spdT <= 0.15 then return end
+				local loopNow = os.clock()
+				local dtLoop = loopNow - lastLoopT
+				if dtLoop > 0.045 then lowFps = true end
+				if dtLoop > 0 and dtLoop < 0.5 then
+					parryFrameAt = parryFrameAt == 0 and dtLoop or (parryFrameAt * 0.8 + dtLoop * 0.2)
+					parryFrameSec = parryFrameAt
+					FeatureState.ParryFrameSec = parryFrameSec
+				end
+				lastLoopT = loopNow
+				FeatureState.ParryLowFps = lowFps
+				if tp <= lastTp + 0.0005 then
+					stallCount += 1
+					if stallCount >= (lowFps and 8 or 4) then return end
+				else
+					stallCount = 0
+				end
+				lastTp = tp
+
+				local myHRP = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+				local kHRP = kChar:FindFirstChild("HumanoidRootPart")
+				if myHRP and kHRP then
+					local nowT, pos = os.clock(), kHRP.Position
+					if lastPos and nowT > lastT then
+						local v = (pos - lastPos) / (nowT - lastT)
+						velEst = velEst and (velEst * 0.5 + v * 0.5) or v
+					else
+						velEst = kHRP.AssemblyLinearVelocity
+					end
+					lastPos, lastT = pos, nowT
+
+					local verdict = evaluateParryVerdict(curM, kChar, kHRP, myHRP, velEst, track)
+					if verdict == "fire" then
+						confirms += 1
+						-- [KONSISTEN] 1 frame "fire" langsung tembak. Anti fake sudah disaring
+						-- di evaluateParryVerdict (anim palsu = "no"), jadi tidak perlu nunggu frame kedua.
+						local needConf = 1
+						if confirms >= needConf and armed then
+							local lastK = parryState.LastFireByKiller[kChar] or 0
+							local kGap = firedHits > 0 and 0.08 or 0.12
+							if (os.clock() - lastK) >= kGap and scheduleParry(curM, kChar, velEst, track) then
+								parryState.FiredTrack[track] = true
+								parryState.LastFireByKiller[kChar] = os.clock()
+								firedHits += 1
+								lastFireT = os.clock()
+								confirms = 0
+								if curM ~= "vip" or firedHits >= 4 then return end
+								-- [COMBO] tunggu senjata mundur dulu, baru parry ayunan combo berikutnya
+								armed = false
+							end
+						end
+					elseif verdict == "no" then
+						if firedHits == 0 then return end
+						confirms = 0
+						if curM == "vip" and not armed and (os.clock() - lastFireT) > 0.05 then armed = true end
+					else
+						confirms = 0
+						if firedHits > 0 and not armed and (os.clock() - lastFireT) > 0.05 and (parryGapByTrack[track] or 0) > 2.4 then
+							-- [COMBO] senjata sudah ditarik/mundur, siap untuk hit combo berikutnya
+							armed = true
+						end
+					end
+				end
+				RunService.RenderStepped:Wait()
+			end
+		end)
+	end
+
+	local function hookParryAnimator(animator, kChar)
+		if not animator or parryState.SeenAnim[animator] then return end
+		parryState.SeenAnim[animator] = true
+		trackConn(animator.AnimationPlayed:Connect(function(tr) pcall(handleParryTrack, tr, kChar) end))
+		pcall(function()
+			for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do rawSpawn(handleParryTrack, tr, kChar) end
+		end)
+	end
+
+	local function hookParryKillerModel(kChar)
+		if not kChar or parryState.SeenModel[kChar] then return end
+		parryState.SeenModel[kChar] = true
+		local function bindHum(inst)
+			if inst:IsA("Humanoid") then
+				local an = inst:FindFirstChildOfClass("Animator")
+				if an then hookParryAnimator(an, kChar) end
+				trackConn(inst.ChildAdded:Connect(function(c) if c:IsA("Animator") then hookParryAnimator(c, kChar) end end))
+			end
+		end
+		for _, c in ipairs(kChar:GetChildren()) do pcall(bindHum, c) end
+		trackConn(kChar.ChildAdded:Connect(function(c) pcall(bindHum, c) end))
+	end
+
+	trackConn(task.spawn(function()
+		while not unloaded do
+			if getParryMode() then
+				for _, k in ipairs(getParryKillers()) do pcall(hookParryKillerModel, k) end
+				if getParryTool() then pcall(getParryClient, false) end
+				task.wait(0.25)
+			else
+				task.wait(0.60)
+			end
+		end
+	end))
+
+	local parryRingFolder, parryRingMode, parryHub, parryDashes, parrySparks, parryGlowList, parryHairline = nil, nil, nil, nil, nil, nil, nil
+	local parryBuiltR, parryBuiltExt, lastGlowT = 0, 0, 0
+	local function clearParryRing()
+		parryHub, parryDashes, parrySparks, parryGlowList, parryHairline, parryBuiltR, parryBuiltExt, lastGlowT = nil, nil, nil, nil, nil, 0, 0, 0
+		if parryRingFolder then pcall(function() parryRingFolder:Destroy() end); parryRingFolder = nil end
+		parryRingMode = nil
+	end
+
+	local function mkParrySeg(color, thick, alpha, folder)
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Material, p.Color, p.Transparency = Enum.Material.Neon, color, alpha
+		p.Size = Vector3.new(thick, 0.10, 1)
+		p.Parent = folder
+		return p
+	end
+
+	-- [PARRY RING V5] double ring ala versi lama, dirapikan:
+	-- inti + glow halo + (VIP) cincin dash putih di luar yang muter.
+	-- Ring/glow di-weld ke 1 hub (ringan di mobile); update tiap frame cuma dash VIP + nafas glow 10Hz.
+	local function aroundPos(theta, R)
+		return Vector3.new(math.sin(theta) * R, 0, -math.cos(theta) * R)
+	end
+	local function tangentRot(theta)
+		return CFrame.Angles(0, math.pi * 0.5 - theta, 0)
+	end
+
+	local ringCore_N, ringGlow_N, dash_N = 88, 44, 48
+
+	local function weldToHub(p, hub)
+		p.Anchored = false
+		p.Massless = true
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1, w.Parent = hub, p, p
+	end
+
+	local function buildParryRing(m, radius, ext)
+		clearParryRing()
+		parryRingMode, parryBuiltR, parryBuiltExt = m, radius, ext or 0
+		local folder = Instance.new("Folder")
+		folder.Name = "HanxHubV4_ParryRing_" .. m
+		folder.Parent = workspace
+		parryRingFolder = folder
+		local hub = Instance.new("Part")
+		hub.Name = "Hub"
+		hub.Anchored = true
+		hub.CanCollide, hub.CanTouch, hub.CanQuery, hub.CastShadow = false, false, false, false
+		hub.Transparency = 1
+		hub.Size = Vector3.new(0.2, 0.2, 0.2)
+		hub.CFrame = CFrame.new(0, 0, 0)
+		hub.Parent = folder
+		parryHub = hub
+		local isVip = (m == "vip")
+		-- VIP premium: zona killer = emas, dash animasi = putih-emas, spark = cyan
+		local coreCol = isVip and Color3.fromRGB(255, 196, 84) or Color3.fromRGB(178, 100, 255)
+		local glowCol = isVip and Color3.fromRGB(255, 140, 24) or Color3.fromRGB(140, 60, 240)
+		-- [ZONA KILLER] ring inti+glow = batas masuk killer = range + extend (VIP)
+		local zoneR = isVip and (radius + (ext or 0)) or radius
+		radius = zoneR
+
+		local coreLen = (2 * math.pi * radius / ringCore_N) * 1.55
+		for i = 1, ringCore_N do
+			local th = ((i - 1) / ringCore_N) * math.pi * 2
+			local p = mkParrySeg(coreCol, isVip and 0.12 or 0.14, isVip and 0.04 or 0.10, folder)
+			p.Name = "Ring"
+			p.Size = Vector3.new(p.Size.X, 0.08, coreLen)
+			p.CFrame = CFrame.new(aroundPos(th, radius)) * tangentRot(th)
+			weldToHub(p, hub)
+		end
+		local glowLen = (2 * math.pi * radius / ringGlow_N) * 1.75
+		local glowList = {}
+		for i = 1, ringGlow_N do
+			local th = ((i - 1) / ringGlow_N) * math.pi * 2
+			local p = mkParrySeg(glowCol, isVip and 0.42 or 0.48, 0.80, folder)
+			p.Name = "RingGlow"
+			p.Size = Vector3.new(p.Size.X, 0.06, glowLen)
+			p.CFrame = CFrame.new(aroundPos(th, radius)) * tangentRot(th)
+			weldToHub(p, hub)
+			glowList[i] = p
+		end
+		parryGlowList = glowList
+
+		if isVip then
+			-- [PIVOT SPIN] semua hiasan bergerak di-weld ke pivot yang diputar tiap frame.
+			-- Cuma 4 pivot yang di-CFrame per frame -> dijamin muter mulus dan ringan.
+			local dashR = math.max(2, radius - 1.8)
+			local function mkPivot(name)
+				local pv = Instance.new("Part")
+				pv.Name = name
+				pv.Anchored, pv.CanCollide, pv.CanTouch, pv.CanQuery, pv.CastShadow = true, false, false, false, false
+				pv.Transparency = 1
+				pv.Size = Vector3.new(0.2, 0.2, 0.2)
+				pv.CFrame = CFrame.new(0, 0, 0)
+				pv.Parent = folder
+				return pv
+			end
+			-- 3 ekor comet putih-emas, tiap ekor 12 segmen, ekor makin pudar ke belakang
+			local cometPivots, cometHalos, cometHeads = {}, {}, {}
+			local perArc = 12
+			local arcSpan = math.rad(38)
+			for a = 0, 2 do
+				local pv = mkPivot("Comet" .. a)
+				local startTh = a * (math.pi * 2 / 3)
+				for j = 1, perArc do
+					local f = (j - 1) / (perArc - 1)
+					local th = startTh + arcSpan * f
+					local thick = 0.20 - 0.10 * f
+					local plen = (2 * math.pi * dashR / 72) * (1.7 - 0.8 * f)
+					local p = mkParrySeg(Color3.fromRGB(255, 238, 190), thick, 0.06 + 0.72 * (f ^ 1.4), folder)
+					p.Name = "CometSeg"
+					p.Size = Vector3.new(thick, 0.07, plen)
+					p.CFrame = CFrame.new(aroundPos(th, dashR)) * tangentRot(th)
+					weldToHub(p, pv)
+				end
+				-- kepala comet: kilau emas + inti putih panas berbentuk wajik
+				local thHead = startTh + arcSpan + 0.05
+				local glowHead = mkParrySeg(Color3.fromRGB(255, 200, 90), 0.56, 0.62, folder)
+				glowHead.Name = "CometHalo"
+				glowHead.Size = Vector3.new(0.56, 0.05, 0.56)
+				glowHead.CFrame = CFrame.new(aroundPos(thHead, dashR)) * CFrame.Angles(0, math.rad(45), 0)
+				weldToHub(glowHead, pv)
+				local head = mkParrySeg(Color3.fromRGB(255, 252, 235), 0.30, 0.0, folder)
+				head.Name = "CometHead"
+				head.Size = Vector3.new(0.30, 0.06, 0.30)
+				head.CFrame = CFrame.new(aroundPos(thHead, dashR)) * CFrame.Angles(0, math.rad(45), 0)
+				weldToHub(head, pv)
+				cometPivots[#cometPivots + 1] = pv
+				cometHalos[#cometHalos + 1] = glowHead
+				cometHeads[#cometHeads + 1] = head
+			end
+			parryDashes = { pivots = cometPivots, halos = cometHalos, heads = cometHeads }
+			-- spark cyan muter berlawanan arah
+			local sparkPv = mkPivot("Sparks")
+			local sparkN = 16
+			for i = 1, sparkN do
+				local th = ((i - 1) / sparkN) * math.pi * 2
+				local bright = (i % 2 == 0)
+				local sz = bright and 0.26 or 0.16
+				local p = mkParrySeg(Color3.fromRGB(140, 245, 255), sz, bright and 0.04 or 0.40, folder)
+				p.Name = "Spark"
+				p.Size = Vector3.new(sz, 0.07, sz)
+				p.CFrame = CFrame.new(aroundPos(th, math.max(2, radius - 0.9))) * CFrame.Angles(0, math.rad(45), 0)
+				weldToHub(p, sparkPv)
+			end
+			parrySparks = { pivot = sparkPv }
+			-- garis tipis cyan di sisi dalam comet (hairline mewah), kedip pelan
+			local hairR = math.max(2, radius - 2.8)
+			local hairList = {}
+			local hairN = 24
+			for i = 1, hairN do
+				local th = ((i - 1) / hairN) * math.pi * 2
+				local p = mkParrySeg(Color3.fromRGB(150, 235, 255), 0.07, 0.34, folder)
+				p.Name = "Hairline"
+				p.Size = Vector3.new(0.07, 0.05, (2 * math.pi * hairR / hairN) * 1.6)
+				p.CFrame = CFrame.new(aroundPos(th, hairR)) * tangentRot(th)
+				weldToHub(p, hub)
+				hairList[i] = p
+			end
+			parryHairline = hairList
+		end
+	end
+
+	local function updateParryClock(pm, center)
+		local ext = (pm == "vip") and safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25) or 0
+		local R = (pm == "vip") and safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45) or safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35)
+		if parryRingMode ~= pm or not (parryHub and parryHub.Parent) or math.abs(R - parryBuiltR) > 0.2 or math.abs(ext - parryBuiltExt) > 0.2 then
+			buildParryRing(pm, R, ext)
+		end
+		if not parryHub then return end
+		parryHub.CFrame = CFrame.new(center)
+		local tNow = os.clock()
+		if parryGlowList and (tNow - lastGlowT) >= 0.2 and ((GUIRefs and GUIRefs.currentFps or 60) >= 20) then
+			lastGlowT = tNow
+			local a = 0.80 + 0.08 * math.sin(tNow * 2.4)
+			for _, p in ipairs(parryGlowList) do p.Transparency = a end
+			if parryHairline then
+				local ha = 0.36 + 0.20 * math.sin(tNow * 2.4 + 1.0)
+				for _, p in ipairs(parryHairline) do p.Transparency = ha end
+			end
+		end
+		if parryDashes then
+			-- [PIVOT SPIN] muter terus, kecepatan tetap, halus tiap frame
+			local baseCF = parryHub.CFrame
+			local ang = tNow * 1.35
+			local pvs = parryDashes.pivots
+			local halos, heads = parryDashes.halos, parryDashes.heads
+			for i = 1, #pvs do
+				pvs[i].CFrame = baseCF * CFrame.Angles(0, ang, 0)
+				local ph = tNow * 3.2 + i * 2.1
+				if halos and halos[i] then halos[i].Transparency = 0.52 + 0.26 * math.sin(ph) end
+				if heads and heads[i] then heads[i].Transparency = 0.16 - 0.16 * math.sin(ph) end
+			end
+		end
+		if parrySparks then
+			parrySparks.pivot.CFrame = parryHub.CFrame * CFrame.Angles(0, -tNow * 0.85, 0)
+		end
+	end
+
+	local parryWarnMap = setmetatable({}, { __mode = "k" })
+	local function buildParryWarningGui()
+		local bb = Instance.new("BillboardGui")
+		bb.Name, bb.AlwaysOnTop, bb.ResetOnSpawn, bb.Enabled = "HanxHubV4_ParryWarn", true, false, false
+		bb.Size, bb.StudsOffset, bb.MaxDistance = UDim2.fromOffset(62, 76), Vector3.new(0, 3.8, 0), 350
+
+		local diamond = Instance.new("Frame")
+		diamond.Name, diamond.AnchorPoint, diamond.Rotation, diamond.BorderSizePixel = "Diamond", Vector2.new(0.5, 0.5), 45, 0
+		diamond.Position, diamond.Size, diamond.BackgroundColor3 = UDim2.fromOffset(31, 26), UDim2.fromOffset(34, 34), Color3.fromRGB(235, 55, 55)
+		diamond.Parent = bb
+		corner(diamond, 7); stroke(diamond, WHITE, 2.2, 0.05)
+
+		local bangBar = Instance.new("Frame")
+		bangBar.Name, bangBar.AnchorPoint, bangBar.BorderSizePixel = "BangBar", Vector2.new(0.5, 0.5), 0
+		bangBar.Position, bangBar.Size, bangBar.BackgroundColor3 = UDim2.fromOffset(31, 21), UDim2.fromOffset(5, 15), WHITE
+		bangBar.Parent = bb; corner(bangBar, 2)
+
+		local bangDot = Instance.new("Frame")
+		bangDot.Name, bangDot.AnchorPoint, bangDot.BorderSizePixel = "BangDot", Vector2.new(0.5, 0.5), 0
+		bangDot.Position, bangDot.Size, bangDot.BackgroundColor3 = UDim2.fromOffset(31, 34), UDim2.fromOffset(5, 5), WHITE
+		bangDot.Parent = bb; corner(bangDot, 99)
+
+		local distLbl = Instance.new("TextLabel")
+		distLbl.Name, distLbl.BackgroundTransparency, distLbl.Text = "DistTag", 1, ""
+		distLbl.Position, distLbl.Size = UDim2.fromOffset(0, 52), UDim2.fromOffset(62, 16)
+		distLbl.Font, distLbl.TextSize, distLbl.TextColor3, distLbl.TextStrokeTransparency = Enum.Font.GothamBold, fsz(11.5), WHITE, 0.25
+		distLbl.Parent = bb
+
+		local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+		if parent then pcall(function() bb.Parent = parent end) end
+		return bb
+	end
+
+	local function hideAllParryWarn()
+		for _, bb in pairs(parryWarnMap) do if bb then pcall(function() bb.Enabled = false end) end end
+	end
+	local function destroyAllParryWarn()
+		for k, bb in pairs(parryWarnMap) do if bb then pcall(function() bb:Destroy() end) end; parryWarnMap[k] = nil end
+	end
+
+	-- [RELEASE PARRY] kalau survivor lepas dari gendongan killer (waktu angkat habis / diturunkan),
+	-- auto parry langsung ke killer terdekat.
+	local function parryAttrFlag(inst, keys)
+		if not inst then return false end
+		local ok, attrs = pcall(function() return inst:GetAttributes() end)
+		if not ok or type(attrs) ~= "table" then return false end
+		for k, v in pairs(attrs) do
+			if v == true then
+				local n = string.lower(tostring(k))
+				if not (string.find(n, "can", 1, true) or string.find(n, "has", 1, true) or string.find(n, "was", 1, true)) then
+					for _, kw in ipairs(keys) do
+						if string.find(n, kw, 1, true) then return true end
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local function isParryHooked(char)
+		if not char then return false end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		for _, inst in ipairs({ char, LP, hum }) do
+			if parryAttrFlag(inst, { "hooked", "onhook", "isdead" }) then return true end
+		end
+		return false
+	end
+
+	local function isParryCarried(char, killers)
+		if not char then return false end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		for _, inst in ipairs({ char, LP, hum }) do
+			if parryAttrFlag(inst, { "carried", "carrying", "grabbed", "grabbing", "pickedup", "beingheld" }) then return true end
+		end
+		if hum then
+			local okSt, st = pcall(function() return hum:GetState() end)
+			if okSt and (st == Enum.HumanoidStateType.Physics or st == Enum.HumanoidStateType.PlatformStanding) then return true end
+			if hum.PlatformStand == true then return true end
+		end
+		if killers then
+			for _, k in ipairs(killers) do
+				local kh = k:FindFirstChildOfClass("Humanoid")
+				for _, inst in ipairs({ k, kh }) do
+					if inst then
+						local ok, attrs = pcall(function() return inst:GetAttributes() end)
+						if ok and type(attrs) == "table" then
+							for key, v in pairs(attrs) do
+								local n = string.lower(tostring(key))
+								if string.find(n, "carr", 1, true) or string.find(n, "grab", 1, true) or string.find(n, "hold", 1, true) or string.find(n, "pick", 1, true) then
+									if v == char or v == LP or v == hum then return true end
+									if typeof(v) == "Instance" and (v == char or v == hum or (v.Parent and v.Parent == char)) then return true end
+									if type(v) == "string" and (string.lower(v) == string.lower(safeToString(LP.Name, "")) or string.lower(v) == string.lower(safeToString(char.Name, ""))) then return true end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local function nearestParryKiller(myHRP, killers)
+		local best, bestD = nil, math.huge
+		for _, k in ipairs(killers) do
+			local kh = k:FindFirstChild("HumanoidRootPart")
+			if kh then
+				local d = (kh.Position - myHRP.Position).Magnitude
+				if d < bestD then bestD, best = d, k end
+			end
+		end
+		return best, bestD
+	end
+
+	local parryCarryWas, parryCarrySince, parryReleaseUntil, parryReleaseNext, parryHookedWas = false, 0, 0, 0, false
+	trackConn(task.spawn(function()
+		while not unloaded do
+			pcall(function()
+				local m = getParryMode()
+				local char = LP.Character
+				local myHRP = char and char:FindFirstChild("HumanoidRootPart")
+				if not (m and char and myHRP and isTokenValid()) then
+					parryCarryWas, parryReleaseUntil, parryHookedWas = false, 0, false
+					return
+				end
+				local nowT = os.clock()
+				local killers = getParryKillers()
+				local hooked = isParryHooked(char)
+				-- [UNHOOK PARRY] baru lepas dari hook -> buka jendela parry langsung ke killer terdekat
+				if hooked then
+					parryHookedWas = true
+				elseif parryHookedWas then
+					parryHookedWas = false
+					parryReleaseUntil = math.max(parryReleaseUntil, nowT + 0.9)
+					parryReleaseNext = 0
+				end
+				local carried = (not hooked) and isParryCarried(char, killers)
+				if carried then
+					if not parryCarryWas then parryCarrySince = nowT end
+					parryCarryWas = true
+				else
+					if parryCarryWas then
+						parryCarryWas = false
+						if (nowT - parryCarrySince) >= 0.12 then
+							parryReleaseUntil = nowT + 0.7
+							parryReleaseNext = 0
+						end
+					end
+					-- [ANTI DAGGER SIA-SIA] saat lepas gendongan / unhook: JANGAN tembak parry ke killer terdekat.
+					-- Parry hanya keluar kalau killer benar-benar memulai ayunan serangan yang valid
+					-- (diproses monitor animasi + evaluateParryVerdict yang ketat).
+				end
+			end)
+			task.wait(0.15)
+		end
+	end))
+
+	local lastParryWarnAt = 0
+	trackConn(RunService.Heartbeat:Connect(function()
+		if unloaded or not isTokenValid() then clearParryRing(); hideAllParryWarn(); return end
+		local ch = LP.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		if hum and hum.AutoRotate == false and os.clock() > parryState.RotUntil then pcall(function() hum.AutoRotate = true end) end
+		local pm = getParryMode()
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not pm or not hrp then clearParryRing(); hideAllParryWarn(); return end
+
+		local wantRing = (pm == "vip" and isOn(FeatureState.ParryVipRing)) or (pm == "free" and isOn(FeatureState.ParryFreeRing))
+		if wantRing then
+			updateParryClock(pm, hrp.Position + Vector3.new(0, -2.8, 0))
+		else
+			clearParryRing()
+		end
+
+		if pm == "vip" and isOn(FeatureState.ParryVipWarn) then
+			local nowT = os.clock()
+			if (nowT - lastParryWarnAt) >= 0.12 then
+				lastParryWarnAt = nowT
+				local baseV = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45)
+				local extV = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25)
+				local highPing = isOn(FeatureState.ParryVipHighPing)
+				local pingSec = (highPing or isOn(FeatureState.ParryVipPing)) and (getParryPingMs() / 1000) or 0
+				if highPing and pingSec < 0.12 then pingSec = 0.12 end
+				local compScale = safeClamp((tonumber(FeatureState.ParryVipPingComp) or 75) / 100, 0, 2)
+				if highPing then compScale = math.max(compScale, 1.15) end
+				local warnRadius = baseV + extV + safeClamp(pingSec * 14.0 * compScale, 0, 6.0)
+				local activeKillers = {}
+				for _, k in ipairs(getParryKillers()) do
+					local kh = k:FindFirstChild("HumanoidRootPart")
+					if kh then
+						local d = (kh.Position - hrp.Position).Magnitude
+						if d <= warnRadius then
+							activeKillers[k] = true
+							local bb = parryWarnMap[k]
+							if not bb or not bb.Parent then bb = buildParryWarningGui(); parryWarnMap[k] = bb end
+							if bb and bb.Parent then
+								bb.Adornee = k:FindFirstChild("Head") or kh
+								bb.Enabled = true
+								local dia = bb:FindFirstChild("Diamond")
+								if dia then local sz = 34 + math.sin(nowT * 12) * 3; dia.Size = UDim2.fromOffset(sz, sz) end
+								local lb = bb:FindFirstChild("DistTag")
+								if lb then lb.Text = string.format("%dm", math.floor(d + 0.5)) end
+							end
+						end
+					end
+				end
+				for k, bb in pairs(parryWarnMap) do if bb and not activeKillers[k] then pcall(function() bb.Enabled = false end) end end
+			end
+		else
+			hideAllParryWarn()
+		end
+	end))
+
 	-- ====== Tracker kecepatan killer: disampling TIAP FRAME (bukan cuma saat menembak) ======
 	local velHist = setmetatable({}, { __mode = "k" })
 	local freeSmoothOffset = Vector3.zero
@@ -11740,48 +12450,21 @@ local function buildSurvivor()
 	end
 
 	-- [VIP FIX] Kecepatan reaktif (jendela ~0.10 detik) untuk killer yang zigzag / berhenti / banting arah mendadak.
-	local function getReactiveVel(kc, window)
+	local function getReactiveVel(kc)
 		local list = velHist[kc]
 		if not list or #list < 2 then return Vector3.zero end
 		local now = os.clock()
 		local last = list[#list]
 		if now - last.t > 0.25 then return Vector3.zero end
 		local first = list[1]
-		local win = window or 0.10
 		for i = #list, 1, -1 do
-			if last.t - list[i].t >= win then first = list[i]; break end
+			if last.t - list[i].t >= 0.10 then first = list[i]; break end
 		end
 		local dt = last.t - first.t
 		if dt < 0.03 then return Vector3.zero end
 		local v = (last.p - first.p) / dt
 		if v.Magnitude > 150 then return Vector3.zero end
 		return Vector3.new(v.X, v.Y * 0.35, v.Z)
-	end
-
-	-- [HANX FIX] ZIGZAG BRUTAL: hitung berapa kali arah gerak berbalik tajam
-	-- dalam waktu singkat. Dipakai untuk mematikan prediksi (lead) sementara.
-	local function zigzagFlips(kc, window)
-		local list = velHist[kc]
-		if not list or #list < 3 then return 0 end
-		local now = os.clock()
-		local last = list[#list]
-		if now - last.t > 0.25 then return 0 end
-		local win = window or 0.28
-		local flips, prev = 0, nil
-		for i = #list, 2, -1 do
-			local b = list[i]
-			if last.t - b.t > win then break end
-			local a = list[i - 1]
-			local dt = b.t - a.t
-			if dt > 0.004 then
-				local v = Vector3.new((b.p.X - a.p.X) / dt, 0, (b.p.Z - a.p.Z) / dt)
-				if v.Magnitude > 2.5 then
-					if prev and v.Unit:Dot(prev.Unit) < 0.7 then flips = flips + 1 end
-					prev = v
-				end
-			end
-		end
-		return flips
 	end
 
 	local lastTrackSample = 0
@@ -11820,7 +12503,7 @@ local function buildSurvivor()
 	end
 	
 	-- Titik temu peluru (kecepatan tetap) dengan target bergerak lurus; waktu terbang dihitung ulang tiap iterasi
-	local function predictPoint(origin, anchorPos, vel, leadScale, maxLeadCap)
+	local function predictPoint(origin, anchorPos, vel, leadScale)
 		local speed = getBulletSpeed()
 		local latency = getLatency()
 		local t = latency + (anchorPos - origin).Magnitude / speed
@@ -11831,7 +12514,7 @@ local function buildSurvivor()
 		end
 		local offset = pos - anchorPos
 		-- [HANX PATCH] ANTI MISS: batasi lead maksimal 18 stud supaya tidak menembak ke depan target
-		local maxLead = math.min(maxLeadCap or 14, math.max(2.5, (anchorPos - origin).Magnitude * 0.22))
+		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -11890,35 +12573,13 @@ local function buildSurvivor()
 			vel = fast
 			leadF = 0.6
 		end
-		-- [HANX FIX] Toggle Zig-Zag ON: pakai kecepatan reaktif 0.06 detik (reaksi belokan
-		-- killer lebih cepat), lead dikurangi 15%, dan lead dibatasi 12 stud.
-		local zigFree = isOn(FeatureState.TofFreeZigZag)
-		local freeLeadCap = zigFree and 6 or nil
-		if zigFree then
-			leadF = leadF * 0.6
-			local zzVel = getReactiveVel(kc, 0.06)
-			if zzVel.Magnitude >= 1.5 then vel = zzVel end
-		end
-		-- [HANX FIX] ZIGZAG BRUTAL: arah bolak-balik dalam 0,28 detik.
-		-- 1x balik: lead dikecilkan. 2x atau lebih: lead hampir nol (maks 1,5 stud).
-		local fFlips = zigzagFlips(kc)
-		if fFlips >= 1 then
-			local bVel = getReactiveVel(kc, 0.05)
-			if bVel.Magnitude >= 1.5 then vel = bVel end
-			if fFlips >= 2 then
-				leadF = 0.08
-				freeLeadCap = 1.5
-			else
-				leadF = leadF * 0.4
-				freeLeadCap = math.min(freeLeadCap or 6, 4)
-			end
-		end
+		if isOn(FeatureState.TofFreeZigZag) then leadF = leadF * 0.85 end
 		-- [HANX] Sama seperti VIP: jarak dekat bidik langsung, tanpa lead.
 		local aimPos
 		if dist and dist < 35 then
 			aimPos = anchorPos
 		else
-			aimPos = predictPoint(origin, anchorPos, vel, leadF, freeLeadCap)
+			aimPos = predictPoint(origin, anchorPos, vel, leadF)
 		end
 	
 		if false then -- [FREE FIX] offset zigzag lama dimatikan (penyebab miss)
@@ -12013,36 +12674,14 @@ local function buildSurvivor()
 			vel = fast
 			leadScale = leadScale * 0.6
 		end
-		-- [HANX FIX] Toggle Zig-Zag ON: kecepatan reaktif 0.06 detik, lead dikurangi 15%,
-		-- dan lead dibatasi 12 stud supaya tidak menembak jauh di depan killer yang belok.
-		local zigVip = isOn(FeatureState.TofVipZigZag)
-		local vipLeadCap = zigVip and 6 or nil
-		if zigVip then
-			leadScale = leadScale * 0.6
-			local zzVel = getReactiveVel(kc, 0.06)
-			if zzVel.Magnitude >= 1.5 then vel = zzVel end
-		end
-		-- [HANX FIX] ZIGZAG BRUTAL: arah bolak-balik dalam 0,28 detik.
-		-- 1x balik: lead dikecilkan. 2x atau lebih: lead hampir nol (maks 1,5 stud).
-		local vFlips = zigzagFlips(kc)
-		if vFlips >= 1 then
-			local bVel = getReactiveVel(kc, 0.05)
-			if bVel.Magnitude >= 1.5 then vel = bVel end
-			if vFlips >= 2 then
-				leadScale = leadScale * 0.08
-				vipLeadCap = 1.5
-			else
-				leadScale = leadScale * 0.4
-				vipLeadCap = math.min(vipLeadCap or 6, 4)
-			end
-		end
+		if isOn(FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
 		-- [HANX] Jarak dekat: bidik langsung ke target. Lead bikin peluru lewat di jarak dekat.
 		local lockedPos
 		if dist and dist < 35 then
 			lockedPos = anchorPos
 		else
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale, vipLeadCap)
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
 
 		-- Bidik pusat tubuh (bukan pure head-only), biarkan Y mengikuti target + lead (boleh beda jauh saat target loncat)
@@ -12468,6 +13107,8 @@ local function buildSurvivor()
 
 	local function destroyVisuals()
 		cleanupVisuals()
+		clearParryRing()
+		destroyAllParryWarn()
 		if laserPart then pcall(function() laserPart:Destroy() end); laserPart = nil end
 		if boxGui then pcall(function() boxGui:Destroy() end); boxGui = nil end
 		if fovGui then pcall(function() fovGui:Destroy() end); fovGui = nil end
@@ -12568,13 +13209,18 @@ local function buildSurvivor()
 
 	table.insert(TOFDowngradeHooks, function()
 		FeatureState.TofVipEnable = false
+		FeatureState.ParryVipEnable = false
 		hideBoxGui()
 		hideLaser()
+		hideAllParryWarn()
+		if parryRingMode == "vip" then clearParryRing() end
 	end)
 
 	table.insert(TOFCleanupHooks, function()
 		FeatureState.TofFreeEnable = false
 		FeatureState.TofVipEnable = false
+		FeatureState.ParryFreeEnable = false
+		FeatureState.ParryVipEnable = false
 		destroyVisuals()
 	end)
 
@@ -12666,6 +13312,91 @@ local function buildSurvivor()
 		FeatureState.TofVipHitText = isOn(v)
 	end
 
+	-- Callbacks Auto Parry (FREE & VIP)
+	Callbacks["Parry / FreeEnable"] = function(v)
+		FeatureState.ParryFreeEnable = isOn(v)
+		if isOn(v) then
+			pcall(getParryClient, true)
+		elseif not getParryMode() then
+			clearParryRing()
+			hideAllParryWarn()
+		end
+	end
+	Callbacks["Parry / FreeRange"] = function(v)
+		FeatureState.ParryFreeRange = safeClamp(tonumber(v) or 14, 5, 35)
+	end
+	Callbacks["Parry / FreeFace"] = function(v)
+		FeatureState.ParryFreeFace = safeClamp(tonumber(v) or 8, 0, 10)
+	end
+	Callbacks["Parry / FreeFaceOn"] = function(v)
+		FeatureState.ParryFreeFaceOn = isOn(v)
+	end
+	Callbacks["Parry / FreeAggr"] = function(v)
+		FeatureState.ParryFreeAggr = safeClamp(tonumber(v) or 0, 0, 100)
+	end
+	Callbacks["Parry / FreeRing"] = function(v)
+		FeatureState.ParryFreeRing = isOn(v)
+		if not isOn(v) and parryRingMode == "free" then clearParryRing() end
+	end
+
+	Callbacks["Parry / VipEnable"] = function(v)
+		if not isVipUnlocked() then
+			FeatureState.ParryVipEnable = false
+			return
+		end
+		FeatureState.ParryVipEnable = isOn(v)
+		if isOn(v) then
+			pcall(getParryClient, true)
+		else
+			hideAllParryWarn()
+			if parryRingMode == "vip" then clearParryRing() end
+		end
+	end
+	Callbacks["Parry / VipRange"] = function(v)
+		FeatureState.ParryVipRange = safeClamp(tonumber(v) or 16, 8, 45)
+	end
+	Callbacks["Parry / VipDelayMs"] = function(v)
+		FeatureState.ParryVipDelayMs = safeClamp(tonumber(v) or 0, 0, 350)
+	end
+	Callbacks["Parry / VipExtend"] = function(v)
+		FeatureState.ParryVipExtend = safeClamp(tonumber(v) or 6, 0, 25)
+	end
+	Callbacks["Parry / VipFace"] = function(v)
+		FeatureState.ParryVipFace = safeClamp(tonumber(v) or 9, 0, 10)
+	end
+	Callbacks["Parry / VipPingComp"] = function(v)
+		FeatureState.ParryVipPingComp = safeClamp(tonumber(v) or 75, 0, 200)
+	end
+	Callbacks["Parry / VipOffset"] = function(v)
+		FeatureState.ParryVipOffset = safeClamp(tonumber(v) or 0, -80, 80)
+	end
+	Callbacks["Parry / VipRing"] = function(v)
+		FeatureState.ParryVipRing = isOn(v)
+		if not isOn(v) and parryRingMode == "vip" then clearParryRing() end
+	end
+	Callbacks["Parry / VipWarn"] = function(v)
+		FeatureState.ParryVipWarn = isOn(v)
+		if not isOn(v) then hideAllParryWarn() end
+	end
+	Callbacks["Parry / VipAntiFake"] = function(v)
+		FeatureState.ParryVipAntiFake = isOn(v)
+	end
+	Callbacks["Parry / VipAntiMiss"] = function(v)
+		FeatureState.ParryVipAntiMiss = isOn(v)
+	end
+	Callbacks["Parry / VipPing"] = function(v)
+		FeatureState.ParryVipPing = isOn(v)
+	end
+	Callbacks["Parry / VipPingHigh"] = function(v)
+		FeatureState.ParryVipHighPing = isOn(v)
+	end
+	Callbacks["Parry / VipNewAnim"] = function(v)
+		FeatureState.ParryVipNewAnim = isOn(v)
+	end
+	Callbacks["Parry / VipAggr"] = function(v)
+		FeatureState.ParryVipAggr = isOn(v)
+	end
+
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
 	local freeSec = sectionCard(GUIRefs.LeftColumn, "TWIST OF FATE (FREE)")
 	addFeatureRow(freeSec, {
@@ -12707,6 +13438,63 @@ local function buildSurvivor()
 				Default = false,
 				Key = "TOF / FreeShowLaser",
 				GetState = function() return isOn(FeatureState.TofFreeShowLaser) end,
+			},
+		},
+	})
+
+	local parryFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
+	addFeatureRow(parryFreeSec, {
+		Title = "Auto Parry Ring",
+		Subtitle = "Cincin parry • FREE",
+		Icon = "shield",
+		Key = "Parry / FreeEnable",
+		Vip = false,
+		SyncKey = "ParryFreeEnable",
+		GetState = function() return isOn(FeatureState.ParryFreeEnable) end,
+		Controls = {
+			{
+				Type = "slider",
+				Label = "Ring Size",
+				Min = 5,
+				Max = 35,
+				Default = FeatureState.ParryFreeRange or 14,
+				Suffix = "m",
+				Key = "Parry / FreeRange",
+				GetState = function() return FeatureState.ParryFreeRange end,
+			},
+			{
+				Type = "toggle",
+				Label = "Face Killer",
+				Default = true,
+				Key = "Parry / FreeFaceOn",
+				GetState = function() return FeatureState.ParryFreeFaceOn ~= false end,
+			},
+			{
+				Type = "slider",
+				Label = "Face Sensitivity",
+				Min = 0,
+				Max = 10,
+				Default = FeatureState.ParryFreeFace or 8,
+				Suffix = "",
+				Key = "Parry / FreeFace",
+				GetState = function() return FeatureState.ParryFreeFace end,
+			},
+			{
+				Type = "slider",
+				Label = "Aggressive Slider",
+				Min = 0,
+				Max = 100,
+				Default = FeatureState.ParryFreeAggr or 0,
+				Suffix = "%",
+				Key = "Parry / FreeAggr",
+				GetState = function() return FeatureState.ParryFreeAggr end,
+			},
+			{
+				Type = "toggle",
+				Label = "Show Ring",
+				Default = false,
+				Key = "Parry / FreeRing",
+				GetState = function() return isOn(FeatureState.ParryFreeRing) end,
 			},
 		},
 	})
@@ -12801,7 +13589,7 @@ local function buildSurvivor()
 		Controls = {
 			{
 				Type = "toggle",
-				Label = "Camera Lock (Optional)",
+				Label = "Camera Lock (Opsional)",
 				Default = false,
 				Key = "TOF / VipCamLock",
 				GetState = function() return isOn(FeatureState.TofVipCamLock) end,
@@ -12931,6 +13719,7 @@ local function buildSurvivor()
 		},
 	})
 
+	local parryVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
 
 	local trapSec = sectionCard(GUIRefs.RightColumn, "SKILL CHECK TRAPS")
 	addFeatureRow(trapSec, {
@@ -12958,16 +13747,134 @@ local function buildSurvivor()
 			},
 		},
 	})
-
-	local farmSec = sectionCard(GUIRefs.RightColumn, "AUTO FARM (VIP)")
-	addFeatureRow(farmSec, {
-		Title = "Auto Farm Gen",
-		Subtitle = "Auto repair generator • VIP",
-		Icon = "repeat",
-		Key = "Survivor / FarmEnable",
+	addFeatureRow(parryVipSec, {
+		Title = "Auto Parry VIP",
+		Subtitle = "Cincin ganda • anti fake • anti miss",
+		Icon = "shield-check",
+		Key = "Parry / VipEnable",
 		Vip = true,
-		SyncKey = "FarmEnabled",
-		GetState = function() return isVipUnlocked() and FeatureState.FarmEnabled == true end,
+		SyncKey = "ParryVipEnable",
+		GetState = function() return isOn(FeatureState.ParryVipEnable) and isVipUnlocked() end,
+		Controls = {
+			{
+				Type = "slider",
+				Label = "Parry Range",
+				Min = 8,
+				Max = 45,
+				Default = FeatureState.ParryVipRange or 16,
+				Suffix = "m",
+				Key = "Parry / VipRange",
+				GetState = function() return FeatureState.ParryVipRange end,
+			},
+			{
+				Type = "slider",
+				Label = "Delay Timing",
+				Min = 0,
+				Max = 350,
+				Default = FeatureState.ParryVipDelayMs or 0,
+				Suffix = "ms",
+				Key = "Parry / VipDelayMs",
+				GetState = function() return FeatureState.ParryVipDelayMs end,
+			},
+			{
+				Type = "slider",
+				Label = "Offset Parry",
+				Min = -80,
+				Max = 80,
+				Default = FeatureState.ParryVipOffset or 0,
+				Suffix = "ms",
+				Key = "Parry / VipOffset",
+				StepButtons = true,
+				Step = 5,
+				GetState = function() return FeatureState.ParryVipOffset end,
+			},
+			{
+				Type = "slider",
+				Label = "Reach Extend",
+				Min = 0,
+				Max = 25,
+				Default = FeatureState.ParryVipExtend or 6,
+				Suffix = "m",
+				Key = "Parry / VipExtend",
+				GetState = function() return FeatureState.ParryVipExtend end,
+			},
+			{
+				Type = "slider",
+				Label = "Face Sensitivity",
+				Min = 0,
+				Max = 10,
+				Default = FeatureState.ParryVipFace or 9,
+				Suffix = "",
+				Key = "Parry / VipFace",
+				GetState = function() return FeatureState.ParryVipFace end,
+			},
+			{
+				Type = "slider",
+				Label = "Ping Compensation",
+				Min = 0,
+				Max = 200,
+				Default = FeatureState.ParryVipPingComp or 75,
+				Suffix = "%",
+				Key = "Parry / VipPingComp",
+				GetState = function() return FeatureState.ParryVipPingComp end,
+			},
+			{
+				Type = "toggle",
+				Label = "Show VIP Dual Ring",
+				Default = false,
+				Key = "Parry / VipRing",
+				GetState = function() return isOn(FeatureState.ParryVipRing) end,
+			},
+			{
+				Type = "toggle",
+				Label = "Killer Warning Icon",
+				Default = false,
+				Key = "Parry / VipWarn",
+				GetState = function() return isOn(FeatureState.ParryVipWarn) end,
+			},
+			{
+				Type = "toggle",
+				Label = "Anti Fake Hit",
+				Default = false,
+				Key = "Parry / VipAntiFake",
+				GetState = function() return isOn(FeatureState.ParryVipAntiFake) end,
+			},
+			{
+				Type = "toggle",
+				Label = "Anti Miss Dagger",
+				Default = false,
+				Key = "Parry / VipAntiMiss",
+				GetState = function() return isOn(FeatureState.ParryVipAntiMiss) end,
+			},
+			{
+				Type = "toggle",
+				Label = "Anti Delay Timing",
+				Default = false,
+				Key = "Parry / VipPing",
+				GetState = function() return isOn(FeatureState.ParryVipPing) end,
+			},
+			{
+				Type = "toggle",
+				Label = "High Ping Mode (100ms+)",
+				Default = false,
+				Key = "Parry / VipPingHigh",
+				GetState = function() return isOn(FeatureState.ParryVipHighPing) end,
+			},
+			{
+				Type = "toggle",
+				Label = "Detect New Anim",
+				Default = false,
+				Key = "Parry / VipNewAnim",
+				GetState = function() return isOn(FeatureState.ParryVipNewAnim) end,
+			},
+			{
+				Type = "toggle",
+				Label = "Aggressive Mode",
+				Default = false,
+				Key = "Parry / VipAggr",
+				GetState = function() return isOn(FeatureState.ParryVipAggr) end,
+			},
+		},
 	})
 end
 
@@ -12991,28 +13898,17 @@ GUIRefs.activePageName = nil
 local function selectPage(page)
 	if not page or GUIRefs.activePageName == page.Name then return end
 	GUIRefs.activePageName = page.Name
-	if SharedEnv.HanxSetText then
-		SharedEnv.HanxSetText(GUIRefs.PageTitle, page.Name)
-		SharedEnv.HanxSetText(GUIRefs.PageSubTitle, page.Subtitle)
-	else
-		GUIRefs.PageTitle.Text = page.Name
-		GUIRefs.PageSubTitle.Text = page.Subtitle
-	end
+	GUIRefs.PageTitle.Text = page.Name
+	GUIRefs.PageSubTitle.Text = page.Subtitle
 	GUIRefs.pageColor = page.Color or Color3.fromRGB(234, 236, 242)
 	clearColumns()
 	local ok, err = pcall(page.Build)
 	if not ok then
 		warn("Page build failed [" .. safeToString(page.Name, "?") .. "]:", safeToString(err, "unknown"))
 	end
-	if type(GUIRefs.reflowColumns) == "function" then GUIRefs.reflowColumns(GUIRefs.compactMode) end
-	removeEmptySections()
-	if type(GUIRefs.applyTextPolicy) == "function" then GUIRefs.applyTextPolicy(GUIRefs.Root) end
-	if type(GUIRefs.applyResponsiveLayout) == "function" then GUIRefs.applyResponsiveLayout() end
 	for _, fn in ipairs(PageSyncHooks) do
 		pcall(fn)
 	end
-	if SharedEnv.HanxLangApplyAll then pcall(SharedEnv.HanxLangApplyAll) end
-	if type(GUIRefs.applyResponsiveLayout) == "function" then GUIRefs.applyResponsiveLayout() end
 	tickVipState()
 
 	for name, entry in pairs(GUIRefs.navButtons) do
@@ -13029,8 +13925,8 @@ local function selectPage(page)
 	GUIRefs.PageSubTitle.TextColor3 = NAV_TEXT
 end
 
-local navGap = 8
-local navRowHeight = UDim2.new(1, 0, 0, 38)
+local navGap = 10
+local navRowHeight = UDim2.new(1, 0, 1 / #GUIRefs.Pages, -((#GUIRefs.Pages - 1) * navGap + navGap) / #GUIRefs.Pages)
 
 for idx, page in ipairs(GUIRefs.Pages) do
 	local navBtn = make("TextButton", {
@@ -13181,10 +14077,12 @@ local function toggleExpand()
 	local cam = workspace.CurrentCamera
 	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 	local sc = math.max(GUIRefs.UIScale.Scale or 1, 0.05)
+
 	if not GUIRefs.isExpanded then
 		GUIRefs.savedPreExpandSize = GUIRefs.Root.Size
 		GUIRefs.savedPreExpandPos = GUIRefs.Root.Position
 		GUIRefs.isExpanded = true
+
 		local targetW = math.floor(((vp.X - GUIRefs.screenMargin * 2) / sc))
 		local targetH = math.floor(((vp.Y - GUIRefs.screenMargin * 2) / sc))
 		GUIRefs.Root.Size = UDim2.fromOffset(math.max(420, targetW), math.max(300, targetH))
@@ -13194,8 +14092,6 @@ local function toggleExpand()
 		GUIRefs.isExpanded = false
 		GUIRefs.Root.Size = GUIRefs.savedPreExpandSize
 		GUIRefs.Root.Position = GUIRefs.savedPreExpandPos
-		GUIRefs.savedPreExpandSize = nil
-		GUIRefs.savedPreExpandPos = nil
 		lockRootInsideScreen()
 	end
 end
@@ -13309,7 +14205,7 @@ GUIRefs.ConfirmBox = make("Frame", {
 	Name = "CloseConfirmBox",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(310, 150),
+	Size = UDim2.fromOffset(310, 148),
 	BackgroundColor3 = Theme.Sidebar,
 	BackgroundTransparency = 0.14,
 	BorderSizePixel = 0,
@@ -13321,48 +14217,40 @@ attachStaticRoundedBg(GUIRefs.ConfirmBox, 0.58, 18)
 
 addIcon(GUIRefs.ConfirmBox, "alert-triangle", 18, WHITE, UDim2.fromOffset(16, 16))
 
-local confirmTitle = make("TextLabel", {
+make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(42, 12),
-	Size = UDim2.new(1, -56, 0, 0),
-	AutomaticSize = Enum.AutomaticSize.Y,
+	Position = UDim2.fromOffset(42, 14),
+	Size = UDim2.new(1, -56, 0, 22),
 	Text = "Close HANX HUB?",
 	TextColor3 = WHITE,
-	TextSize = fsz(18),
+	TextSize = fsz(13.5),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextWrapped = true,
-	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
-make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 16 }, confirmTitle)
 
-local confirmDesc = make("TextLabel", {
+make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(16, 42),
-	Size = UDim2.new(1, -32, 0, 40),
+	Size = UDim2.new(1, -32, 0, 38),
 	Text = "All active features and GUI will be unloaded.",
 	TextColor3 = Theme.Muted,
-	TextSize = fsz(12),
+	TextSize = fsz(10.5),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
-	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
-make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, confirmDesc)
 
 GUIRefs.YesCloseBtn = make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundColor3 = Theme.Accent,
-	Position = UDim2.fromOffset(16, 96),
-	Size = UDim2.new(0.5, -22, 0, 36),
+	Position = UDim2.fromOffset(16, 94),
+	Size = UDim2.new(0.5, -22, 0, 34),
 	Text = "Yes, Close",
 	TextColor3 = WHITE,
-	TextSize = fsz(14),
+	TextSize = fsz(11),
 	Font = Enum.Font.GothamBold,
-	TextWrapped = true,
-	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
 corner(GUIRefs.YesCloseBtn, 10)
@@ -13371,14 +14259,12 @@ stroke(GUIRefs.YesCloseBtn, WHITE, 1, 0.3)
 GUIRefs.NoKeepBtn = make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundColor3 = Theme.Control,
-	Position = UDim2.new(0.5, 6, 0, 96),
-	Size = UDim2.new(0.5, -22, 0, 36),
+	Position = UDim2.new(0.5, 6, 0, 94),
+	Size = UDim2.new(0.5, -22, 0, 34),
 	Text = "No, Keep",
 	TextColor3 = WHITE,
-	TextSize = fsz(14),
+	TextSize = fsz(11),
 	Font = Enum.Font.GothamBold,
-	TextWrapped = true,
-	TextScaled = false,
 	ZIndex = 42,
 }, GUIRefs.ConfirmBox)
 corner(GUIRefs.NoKeepBtn, 10)
@@ -13427,11 +14313,7 @@ end)
 -- ============================================================================
 -- -- INISIALISASI & LOOP REALTIME --
 -- ============================================================================
-if type(GUIRefs.applyResponsiveLayout) == "function" then
-	GUIRefs.applyResponsiveLayout()
-else
-	lockRootInsideScreen()
-end
+lockRootInsideScreen()
 lockFloatInsideScreen()
 selectPage(GUIRefs.Pages[1])
 -- GUI baru ditampilkan setelah halaman pertama siap, baru splash loading ditutup.
@@ -13441,12 +14323,11 @@ if HanxSplashGui then pcall(function() HanxSplashGui:Destroy() end); HanxSplashG
 local autoLoadSlot
 GUIRefs.autoLoadOn, autoLoadSlot = ConfigManager.ReadAutoLoadState()
 if GUIRefs.autoLoadOn then
-	-- Ditunda 1.5 detik supaya fitur tersimpan tidak menyala bersamaan dengan load game.
-	task.delay(1.5, function()
+	-- Ditunda 2 detik supaya semua fitur tersimpan tidak dinyalakan bersamaan dengan load game.
+	task.delay(2, function()
 		if unloaded then return end
-		local callOk, ok, msg = pcall(ConfigManager.LoadSlot, autoLoadSlot)
-		if callOk and ok then
-			if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+		local ok, msg = ConfigManager.LoadSlot(autoLoadSlot)
+		if ok then
 			State.StatusMsg = safeToString(msg, State.StatusMsg)
 			task.defer(function()
 				local t = SharedEnv.HanxLangTranslate
@@ -13488,23 +14369,22 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	end
 
 	local now = os.clock()
-	if GUIRefs.ProfileGlowGrads and GUIRefs.Root and GUIRefs.Root.Visible then
+	if GUIRefs.ProfileGlowGrads and (not GUIRefs.ScreenGui or GUIRefs.ScreenGui.Enabled) then
 		-- warna cincin ganti real time, cahayanya muter mengelilingi kartu profil
 		local hue = (now * 0.16) % 1
 		local ringCol = Color3.fromHSV(hue, 0.55, 1)
 		if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
 		if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
 	end
-	if GUIRefs.Root == nil or GUIRefs.Root.Visible then
+	if GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled then
 		-- kilau teks HANX HUB jalan maju mundur
 		local shine = math.sin(now * 1.9) * 0.55
 		if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
 		if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
 	end
-	local statsEvery = FeatureState.SlowMode and 0.9 or 0.45
-	if not (GUIRefs.Root and GUIRefs.Root.Visible) then statsEvery = 1.5 end
-	if now - GUIRefs.lastStatsUpdate >= statsEvery then
+	if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 0.9 or 0.45) then
 		GUIRefs.lastStatsUpdate = now
+		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
 
 		local pingMs = 0
 		pcall(function()
@@ -13513,13 +14393,7 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 				pingMs = math.max(0, math.floor(netItem:GetValue() + 0.5))
 			end
 		end)
-		GUIRefs.currentPingMs = pingMs
-		if GUIRefs.syncFooterLabels then
-			GUIRefs.syncFooterLabels()
-		else
-			GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
-			GUIRefs.PingLabel.Text = "PING: " .. tostring(pingMs) .. "ms"
-		end
+		GUIRefs.PingLabel.Text = "PING: " .. tostring(pingMs) .. "ms"
 
 		tickVipState()
 	end
