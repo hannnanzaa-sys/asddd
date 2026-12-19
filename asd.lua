@@ -286,7 +286,6 @@ local FeatureState = {
 	CamDBDFov          = 75,
 	CamDBDLean         = 0.35,
 	CamDBDDelay        = 20,
-	CamDBDSens         = 10,
 	CamDBDFreeCursor   = false,
 	HDMode             = false,
 	TofFreeEnable      = false,
@@ -352,16 +351,19 @@ local FeatureState = {
 	AutoParryV2FreeDelay   = 0,
 	AutoParryV2FreeRing    = true,
 	AutoParryV2FreePing    = true,
-	AutoParryV2VipEnable   = false,
-	AutoParryV2VipRange    = 8,
-	AutoParryV2VipDelay    = 0,
-	AutoParryV2VipRing     = true,
-	AutoParryV2VipPing     = true,
-	AutoParryV2VipDagger   = true,
-	AutoParryV2VipBehind   = true,
-	AutoParryV2VipLine     = false,
-	AutoParryV2VipSensor   = false,
-	AutoParryV2VipTraceLen = 50,
+	AutoParryV2FreeDagger  = true,
+	AutoParryV2FreeBehind  = true,
+	AutoParryV2FreeLine    = false,
+	AutoParryV2FreeSensor  = false,
+	AutoParryV2FreeTraceLen = 50,
+	AutoParryV2VipEnable    = false,
+	AutoParryV2VipRange     = 6,
+	AutoParryV2VipDelay     = 0,
+	AutoParryV2VipRing      = true,
+	AutoParryV2VipPing      = true,
+	AutoParryV2VipLine      = false,
+	AutoParryV2VipSensor    = false,
+	AutoParryV2VipTraceLen  = 50,
 	ActiveSlotName     = "default",
 	AutoLoadEnabled    = false,
 	AutoLoadSlotName   = "default",
@@ -868,7 +870,6 @@ do
 			CamDBDFov = FeatureState.CamDBDFov or 75,
 			CamDBDLean = FeatureState.CamDBDLean or 0.35,
 			CamDBDDelay = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60),
-			CamDBDSens = safeClamp(tonumber(FeatureState.CamDBDSens) or 10, 1, 30),
 			CamDBDFreeCursor = FeatureState.CamDBDFreeCursor == true,
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
@@ -885,17 +886,20 @@ do
 			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipPing = safeClamp(tonumber(FeatureState.AutoParryVipPing) or 0, 0, 150),
 			AutoParryV2FreeEnable = FeatureState.AutoParryV2FreeEnable == true,
-			AutoParryV2FreeRange = safeClamp(tonumber(FeatureState.AutoParryV2FreeRange) or 8, 4, 15),
+			AutoParryV2FreeRange = safeClamp(tonumber(FeatureState.AutoParryV2FreeRange) or 8, 4, 30),
 			AutoParryV2FreeDelay = safeClamp(tonumber(FeatureState.AutoParryV2FreeDelay) or 0, 0, 350),
 			AutoParryV2FreeRing = FeatureState.AutoParryV2FreeRing ~= false,
 			AutoParryV2FreePing = FeatureState.AutoParryV2FreePing ~= false,
+			AutoParryV2FreeDagger = FeatureState.AutoParryV2FreeDagger ~= false,
+			AutoParryV2FreeBehind = FeatureState.AutoParryV2FreeBehind ~= false,
+			AutoParryV2FreeLine = FeatureState.AutoParryV2FreeLine == true,
+			AutoParryV2FreeSensor = FeatureState.AutoParryV2FreeSensor == true,
+			AutoParryV2FreeTraceLen = safeClamp(tonumber(FeatureState.AutoParryV2FreeTraceLen) or 50, 10, 100),
 			AutoParryV2VipEnable = FeatureState.AutoParryV2VipEnable == true,
-			AutoParryV2VipRange = safeClamp(tonumber(FeatureState.AutoParryV2VipRange) or 8, 4, 30),
+			AutoParryV2VipRange = safeClamp(tonumber(FeatureState.AutoParryV2VipRange) or 6, 4, 12),
 			AutoParryV2VipDelay = safeClamp(tonumber(FeatureState.AutoParryV2VipDelay) or 0, 0, 350),
 			AutoParryV2VipRing = FeatureState.AutoParryV2VipRing ~= false,
 			AutoParryV2VipPing = FeatureState.AutoParryV2VipPing ~= false,
-			AutoParryV2VipDagger = FeatureState.AutoParryV2VipDagger ~= false,
-			AutoParryV2VipBehind = FeatureState.AutoParryV2VipBehind ~= false,
 			AutoParryV2VipLine = FeatureState.AutoParryV2VipLine == true,
 			AutoParryV2VipSensor = FeatureState.AutoParryV2VipSensor == true,
 			AutoParryV2VipTraceLen = safeClamp(tonumber(FeatureState.AutoParryV2VipTraceLen) or 50, 10, 100),
@@ -1048,7 +1052,6 @@ do
 		FeatureState.CamDBDFov = tonumber(data.CamDBDFov) or 75
 		FeatureState.CamDBDLean = tonumber(data.CamDBDLean) or 0.35
 		FeatureState.CamDBDDelay = safeClamp(tonumber(data.CamDBDDelay) or 20, 5, 60)
-		FeatureState.CamDBDSens = safeClamp(tonumber(data.CamDBDSens) or 10, 1, 30)
 		FeatureState.CamDBDFreeCursor = (data.CamDBDFreeCursor == true)
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
@@ -1065,17 +1068,20 @@ do
 		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		FeatureState.AutoParryVipPing = safeClamp(tonumber(data.AutoParryVipPing) or 0, 0, 150)
 		FeatureState.AutoParryV2FreeEnable = (data.AutoParryV2FreeEnable == true)
-		FeatureState.AutoParryV2FreeRange = safeClamp(tonumber(data.AutoParryV2FreeRange) or 8, 4, 15)
+		FeatureState.AutoParryV2FreeRange = safeClamp(tonumber(data.AutoParryV2FreeRange) or 8, 4, 30)
 		FeatureState.AutoParryV2FreeDelay = safeClamp(tonumber(data.AutoParryV2FreeDelay) or 0, 0, 350)
 		FeatureState.AutoParryV2FreeRing = (data.AutoParryV2FreeRing ~= false)
 		FeatureState.AutoParryV2FreePing = (data.AutoParryV2FreePing ~= false)
+		FeatureState.AutoParryV2FreeDagger = (data.AutoParryV2FreeDagger ~= false)
+		FeatureState.AutoParryV2FreeBehind = (data.AutoParryV2FreeBehind ~= false)
+		FeatureState.AutoParryV2FreeLine = (data.AutoParryV2FreeLine == true)
+		FeatureState.AutoParryV2FreeSensor = (data.AutoParryV2FreeSensor == true)
+		FeatureState.AutoParryV2FreeTraceLen = safeClamp(tonumber(data.AutoParryV2FreeTraceLen) or 50, 10, 100)
 		FeatureState.AutoParryV2VipEnable = vip and (data.AutoParryV2VipEnable == true) or false
-		FeatureState.AutoParryV2VipRange = safeClamp(tonumber(data.AutoParryV2VipRange) or 8, 4, 30)
+		FeatureState.AutoParryV2VipRange = safeClamp(tonumber(data.AutoParryV2VipRange) or 6, 4, 12)
 		FeatureState.AutoParryV2VipDelay = safeClamp(tonumber(data.AutoParryV2VipDelay) or 0, 0, 350)
 		FeatureState.AutoParryV2VipRing = (data.AutoParryV2VipRing ~= false)
 		FeatureState.AutoParryV2VipPing = (data.AutoParryV2VipPing ~= false)
-		FeatureState.AutoParryV2VipDagger = (data.AutoParryV2VipDagger ~= false)
-		FeatureState.AutoParryV2VipBehind = (data.AutoParryV2VipBehind ~= false)
 		FeatureState.AutoParryV2VipLine = (data.AutoParryV2VipLine == true)
 		FeatureState.AutoParryV2VipSensor = (data.AutoParryV2VipSensor == true)
 		FeatureState.AutoParryV2VipTraceLen = safeClamp(tonumber(data.AutoParryV2VipTraceLen) or 50, 10, 100)
@@ -1119,7 +1125,6 @@ do
 		invokeCallback("Misc / CamDBDFov", FeatureState.CamDBDFov)
 		invokeCallback("Misc / CamDBDLean", FeatureState.CamDBDLean)
 		invokeCallback("Misc / CamDBDDelay", FeatureState.CamDBDDelay)
-		invokeCallback("Misc / CamDBDSens", FeatureState.CamDBDSens)
 		invokeCallback("Misc / CamDBDFreeCursor", FeatureState.CamDBDFreeCursor)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
@@ -1151,16 +1156,19 @@ do
 		invokeCallback("Survivor / AutoParryVipPing", FeatureState.AutoParryVipPing)
 		invokeCallback("Survivor / AutoParryVip", vip and FeatureState.AutoParryVipEnable == true)
 		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
-		invokeCallback("Survivor / AutoParryV2FreeRange", FeatureState.AutoParryV2FreeRange)
+		invokeCallback("Survivor / AutoParryV2FreeRange", safeClamp(tonumber(FeatureState.AutoParryV2FreeRange) or 8, 4, 30))
 		invokeCallback("Survivor / AutoParryV2FreeDelay", FeatureState.AutoParryV2FreeDelay)
 		invokeCallback("Survivor / AutoParryV2FreeRing", FeatureState.AutoParryV2FreeRing ~= false)
 		invokeCallback("Survivor / AutoParryV2FreePing", FeatureState.AutoParryV2FreePing ~= false)
-		invokeCallback("Survivor / AutoParryV2VipRange", FeatureState.AutoParryV2VipRange)
+		invokeCallback("Survivor / AutoParryV2FreeDagger", FeatureState.AutoParryV2FreeDagger ~= false)
+		invokeCallback("Survivor / AutoParryV2FreeBehind", FeatureState.AutoParryV2FreeBehind ~= false)
+		invokeCallback("Survivor / AutoParryV2FreeLine", FeatureState.AutoParryV2FreeLine == true)
+		invokeCallback("Survivor / AutoParryV2FreeSensor", FeatureState.AutoParryV2FreeSensor == true)
+		invokeCallback("Survivor / AutoParryV2FreeTraceLen", FeatureState.AutoParryV2FreeTraceLen)
+		invokeCallback("Survivor / AutoParryV2VipRange", safeClamp(tonumber(FeatureState.AutoParryV2VipRange) or 6, 4, 12))
 		invokeCallback("Survivor / AutoParryV2VipDelay", FeatureState.AutoParryV2VipDelay)
 		invokeCallback("Survivor / AutoParryV2VipRing", FeatureState.AutoParryV2VipRing ~= false)
 		invokeCallback("Survivor / AutoParryV2VipPing", FeatureState.AutoParryV2VipPing ~= false)
-		invokeCallback("Survivor / AutoParryV2VipDagger", FeatureState.AutoParryV2VipDagger ~= false)
-		invokeCallback("Survivor / AutoParryV2VipBehind", FeatureState.AutoParryV2VipBehind ~= false)
 		invokeCallback("Survivor / AutoParryV2VipLine", FeatureState.AutoParryV2VipLine == true)
 		invokeCallback("Survivor / AutoParryV2VipSensor", FeatureState.AutoParryV2VipSensor == true)
 		invokeCallback("Survivor / AutoParryV2VipTraceLen", FeatureState.AutoParryV2VipTraceLen)
@@ -3987,9 +3995,6 @@ end
 Callbacks["Misc / CamDBDDelay"] = function(v)
 	FeatureState.CamDBDDelay = safeClamp(tonumber(v) or 20, 5, 60)
 end
-Callbacks["Misc / CamDBDSens"] = function(v)
-	FeatureState.CamDBDSens = safeClamp(tonumber(v) or 10, 1, 30)
-end
 Callbacks["Misc / CamDBDFreeCursor"] = function(v)
 	FeatureState.CamDBDFreeCursor = (v == true)
 	pcall(function()
@@ -4015,6 +4020,9 @@ local function camDBDCapture()
 	camDBDState.lean, camDBDState.lastYaw = 0, nil
 	camDBDState.smoothCF = nil
 	camDBDState.smoothPos = nil
+	camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
+	camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
+	camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
 end
 local function camDBDRestore()
 	pcall(function()
@@ -4028,6 +4036,11 @@ end
 Callbacks["Misc / CamDBD"] = function(v)
 	FeatureState.CamDBD = (v == true)
 	if not FeatureState.CamDBD then
+		camDBDState.smoothPos = nil
+		camDBDState.smoothCF = nil
+		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
+		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
+		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
 		camDBDRestore()
 	else
 		camDBDCapture()
@@ -4059,7 +4072,8 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		local alpha = math.clamp((dt or 0.016) * delayMul, 0, 1)
 		camDBDState.smoothFov = camDBDState.smoothFov + (playerFov - camDBDState.smoothFov) * alpha
 		cam.FieldOfView = safeClamp(camDBDState.smoothFov, 30, 120)
-		local lookVector = cam.CFrame.LookVector
+		local baseCF = cam.CFrame
+		local lookVector = baseCF.LookVector
 		local yaw = math.atan2(lookVector.X, lookVector.Z)
 		if camDBDState.lastYaw then
 			local delta = yaw - camDBDState.lastYaw
@@ -4068,30 +4082,19 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 			camDBDState.lean = camDBDState.lean * 0.85 + delta * 6
 		end
 		camDBDState.lastYaw = yaw
-		local rightVec = cam.CFrame.RightVector
-		local upVec = cam.CFrame.UpVector
+		local rightVec = baseCF.RightVector
+		local upVec = baseCF.UpVector
 		local side = (FeatureState.CamDBDSide == 1) and 1 or -1
 		local offset = rightVec * (safeClamp(tonumber(FeatureState.CamDBDSideOffset) or 2.6, 0, 6) * side) + upVec * safeClamp(tonumber(FeatureState.CamDBDHeight) or 1.2, -2, 4)
 		local leanRoll = math.clamp(camDBDState.lean, -1, 1) * math.rad(safeClamp(tonumber(FeatureState.CamDBDLean) or 0.35, 0, 1) * 4 * side)
 		-- Delay hanya untuk POSISI kamera (kamera menyusul pelan).
 		-- Arah pandang/geser layar tetap normal & mulus, tidak ikut delay.
-		local baseCF = cam.CFrame
 		local targetPos = baseCF.Position + offset
 		if not camDBDState.smoothPos then camDBDState.smoothPos = targetPos end
 		local delayVal = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60)
 		local smoothAlpha = 1 - math.exp(-(dt or 0.016) * (delayVal / 4))
 		camDBDState.smoothPos = camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
 		local finalCF = CFrame.new(camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
-		-- Sensi extra: langsung diputar tiap frame ke arah kamera, tanpa smoothing.
-		local sensMul = safeClamp(tonumber(FeatureState.CamDBDSens) or 10, 1, 30) / 10
-		if sensMul ~= 1 then
-			local md = Vector2.zero
-			pcall(function() md = UserInputService:GetMouseDelta() end)
-			if md.X ~= 0 or md.Y ~= 0 then
-				local k = 0.0033 * (sensMul - 1)
-				finalCF = finalCF * CFrame.Angles(-md.Y * k, -md.X * k, 0)
-			end
-		end
 		cam.CFrame = finalCF
 	end)
 end))
@@ -9092,7 +9095,6 @@ local function buildMisc()
 			{ Type = "toggle", Label = "Sisi Kanan", Default = true, Key = "Misc / CamDBDSide", GetState = function() return FeatureState.CamDBDSide == 1 end },
 			{ Type = "slider", Label = "Miring", Min = 0, Max = 1, Default = FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return FeatureState.CamDBDLean end },
 			{ Type = "slider", Label = "Delay Kamera", Min = 5, Max = 60, Default = FeatureState.CamDBDDelay or 20, Suffix = "", Key = "Misc / CamDBDDelay", GetState = function() return FeatureState.CamDBDDelay or 20 end },
-			{ Type = "slider", Label = "Speed / Sensi Kamera", Min = 1, Max = 30, Default = FeatureState.CamDBDSens or 10, Suffix = "", Key = "Misc / CamDBDSens", GetState = function() return FeatureState.CamDBDSens or 10 end },
 		},
 	})
 	addFeatureRow(mLeft, {
@@ -10192,6 +10194,14 @@ HanxAutoParryV2 = (function()
 		return conn
 	end
 	local function unbindLoop(key) unbindOne(key) end
+	local trackConns = {}
+	local function cleanupTrackConns()
+		for i = 1, #trackConns do
+			local c = trackConns[i]
+			if c then pcall(function() c:Disconnect() end) end
+		end
+		table.clear(trackConns)
+	end
 
 	local LUNGE_IDS, SKIP_IDS = {}, {}
 	for id in string.gmatch("71008020992570,72742711718023,72908958549833,73923929500477,74968262036854,75857500533792,76385865186777,76503974441748,77081789642514,78432063483146,78935059863801,79935565590141,79965656177566,80411309607666,82666958311998,83873880822918,84525330720658,85030641905220,89185525343404,92125118598365,92362656727126,92554564590253,96839438835309,99472251587670,102055678391920,104689417033027,105374834496520,109402730355822,111920872708571,112166042383605,112633191985365,112840768179724,113255068724446,115244153053858,117042998468241,117207742458428,118907603246885,119752564209631,121216847022485,121571390309073,122812055447896,123047897844134,123812278891591,124706657239027,124735239320776,125224839697689,126081405469607,126497551689502,126527634689050,126626340093785,126751859125353,128241974219045,129784271201071,130012819736632,130585295123651,130593238885843,132817836308238,133002120549396,133881825716964,133963973694098,134838390519433,135002183282873,135403091566760,135727476735024,136365031119137,137504605181913,137688077908355,137795837089724,137846825408335,138045669415653,138720291317243,117187218825161,105221485497534,86868198964957,134758728973154,132636403911470,125350153877085,2874840706,110850539331763,72042024,139369275981139,113691709436161,129626174716003,75618342544502,93902163029544,79310600168078,104540716539347,101636125032002,125430111937587,81963230963908,84926129581106,83333467665074,127417297154354,139845102938471,139912847561029,140028374651920,140192837465102,140384756192837,140519283746512,140692837461523,140847561928340,141029384756192,141283746519284", "([^,]+)") do
@@ -10612,7 +10622,7 @@ HanxAutoParryV2 = (function()
 		end
 
 		local rawDist = (killerHRP.Position - myHRP.Position).Magnitude
-		local strikeReach = math.clamp(tonumber(self.Range) or 7.5, 4.0, 11.0)
+		local strikeReach = math.clamp(tonumber(self.Range) or 7.5, 4.0, 13.0)
 		if rawDist > strikeReach then
 			return false
 		end
@@ -10627,9 +10637,12 @@ HanxAutoParryV2 = (function()
 
 		local maxBoxDist = self.PingComp and math.clamp(3.6 + pingSec * 2.0, 3.6, 4.8) or 3.6
 		local hitNow = checkSweptHitbox(myChar, myHRP, posRaw, posPred, maxBoxDist)
-		if not hitNow then
+		-- VIP strict: kalau badan kita tidak terancam hitbox, tolak total (tidak ada parry/dagger meleset).
+		if self.StrictBody then
+			if not hitNow then return false end
+		elseif not hitNow then
 			local distPred = (posPred - myHRP.Position).Magnitude
-			if math.min(rawDist, distPred) > math.min(strikeReach, 7.5) then
+			if math.min(rawDist, distPred) > strikeReach then
 				return false
 			end
 		end
@@ -10888,16 +10901,21 @@ HanxAutoParryV2 = (function()
 		local pingComp = self.PingComp and (self:GetPingSec() * 0.85) or 0
 		local delaySec = math.max(0, rawSec - pingComp)
 		if delaySec <= 0.012 then return self:ExecuteNow(killerChar, track) end
-		task.delay(delaySec, function()
-			if not self.Enabled or not hasParryTool() then return end
-			if track and not track.IsPlaying then return end
-			if not killerChar or not killerChar.Parent then return end
-			local myChar = LocalPlayer and LocalPlayer.Character
-			local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-			local kHRP = killerChar:FindFirstChild("HumanoidRootPart")
-			if not hasAliveHealth(myChar) or not myHRP or not kHRP then return end
-			if not self:IsThreatInRange(kHRP, myHRP, kHRP.AssemblyLinearVelocity, killerChar, track) then return end
-			self:ExecuteNow(killerChar, track)
+		task.spawn(function()
+			task.wait(delaySec)
+			-- Anti-miss: coba ulang beberapa kali selama animasi serangan masih jalan.
+			for _ = 1, 4 do
+				if not self.Enabled or not hasParryTool() then return end
+				if track and not track.IsPlaying then return end
+				if not killerChar or not killerChar.Parent then return end
+				local myChar = LocalPlayer and LocalPlayer.Character
+				local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+				local kHRP = killerChar:FindFirstChild("HumanoidRootPart")
+				if not hasAliveHealth(myChar) or not myHRP or not kHRP then return end
+				if not self:IsThreatInRange(kHRP, myHRP, kHRP.AssemblyLinearVelocity, killerChar, track) then return end
+				if self:ExecuteNow(killerChar, track) then return end
+				task.wait(0.035)
+			end
 		end)
 		return true
 	end
@@ -10981,6 +10999,7 @@ HanxAutoParryV2 = (function()
 				if conn then conn:Disconnect(); conn = nil end
 			end
 		end)
+		trackConns[#trackConns + 1] = conn
 	end
 
 	local function isSafeAutoKillerAnim(track, char)
@@ -11443,6 +11462,8 @@ HanxAutoParryV2 = (function()
 				end
 			end)
 		else
+			cleanupTrackConns()
+			unbindLoop("v2_kfov")
 			self.State.HadActiveMatch = false
 			self:CleanupRing(); self:CleanupKillerFOV()
 			ensureHumanoidFree(LocalPlayer and LocalPlayer.Character)
@@ -11552,6 +11573,7 @@ HanxAutoParryV2 = (function()
 	end
 
 	function HanxAutoParry:ResetCache()
+		cleanupTrackConns()
 		self.State.ActiveClient = nil; _G.HanxActiveParryClient = nil
 		self.State.LastGcScan = 0; self.State.BusyUntil = 0; self.State.LastAttempt = 0; self.State.LastSuccess = 0
 		self.State.RotateLockUntil = 0; self.State.SeenAnimators = {}; self.State.SeenModels = {}
@@ -11567,7 +11589,7 @@ HanxAutoParryV2 = (function()
 		end
 	end)
 
-	-- ===== Tier manager (FREE + VIP) =====
+	-- ===== FREE manager (semua fitur gratis) =====
 	local API = {
 		FreeOn = false,
 		VipOn = false,
@@ -11578,32 +11600,34 @@ HanxAutoParryV2 = (function()
 	local function applyTier()
 		if API._dead then return end
 		local vipOn = API.VipOn and isVipUnlocked()
-		local want = API.FreeOn or vipOn
+		local want = API.FreeOn == true or vipOn
 		local fs = FeatureState
 		if vipOn then
-			engine.Range = safeClamp(tonumber(fs.AutoParryV2VipRange) or 8, 4, 30)
+			engine.StrictBody = true
+			engine.Range = safeClamp(tonumber(fs.AutoParryV2VipRange) or 6, 4, 12)
 			engine.DelayMs = safeClamp(tonumber(fs.AutoParryV2VipDelay) or 0, 0, 350)
 			engine.CircleVisible = (fs.AutoParryV2VipRing ~= false)
 			engine.PingComp = (fs.AutoParryV2VipPing ~= false)
-			engine.AutoDagger = (fs.AutoParryV2VipDagger ~= false)
-			engine.BehindSurvivorMode = (fs.AutoParryV2VipBehind ~= false)
+			engine.AutoDagger = true
+			engine.BehindSurvivorMode = true
 			engine.KillerFOV.LineEnabled = (fs.AutoParryV2VipLine == true)
 			engine.KillerFOV.SensorEnabled = (fs.AutoParryV2VipSensor == true)
 			local tl = safeClamp(tonumber(fs.AutoParryV2VipTraceLen) or 50, 10, 100)
 			engine.AlwaysLength = tl
 			engine.KillerFOV.AlwaysLength = tl
-		elseif API.FreeOn then
-			engine.Range = safeClamp(tonumber(fs.AutoParryV2FreeRange) or 8, 4, 15)
+		else
+			engine.StrictBody = false
+			engine.Range = safeClamp(tonumber(fs.AutoParryV2FreeRange) or 8, 4, 30)
 			engine.DelayMs = safeClamp(tonumber(fs.AutoParryV2FreeDelay) or 0, 0, 350)
 			engine.CircleVisible = (fs.AutoParryV2FreeRing ~= false)
 			engine.PingComp = (fs.AutoParryV2FreePing ~= false)
-			engine.AutoDagger = false
-			engine.BehindSurvivorMode = false
-			engine.KillerFOV.LineEnabled = false
-			engine.KillerFOV.SensorEnabled = false
-		else
-			engine.KillerFOV.LineEnabled = false
-			engine.KillerFOV.SensorEnabled = false
+			engine.AutoDagger = (fs.AutoParryV2FreeDagger ~= false)
+			engine.BehindSurvivorMode = (fs.AutoParryV2FreeBehind ~= false)
+			engine.KillerFOV.LineEnabled = (fs.AutoParryV2FreeLine == true)
+			engine.KillerFOV.SensorEnabled = (fs.AutoParryV2FreeSensor == true)
+			local tl = safeClamp(tonumber(fs.AutoParryV2FreeTraceLen) or 50, 10, 100)
+			engine.AlwaysLength = tl
+			engine.KillerFOV.AlwaysLength = tl
 		end
 		engine.BehindDistanceMax = engine.Range
 		if API.Enabled ~= want then
@@ -11613,6 +11637,8 @@ HanxAutoParryV2 = (function()
 		if engine.Enabled then engine:SyncKillerFOV() end
 	end
 	function API.Refresh() applyTier() end
+	function API.SetFree(v) API.FreeOn = (v == true); applyTier() end
+	function API.SetVip(v) API.VipOn = (v == true); applyTier() end
 	function API.Destroy()
 		API._dead = true
 		unbindLoop("v2_scanner")
@@ -11629,6 +11655,7 @@ HanxAutoParryV2 = (function()
 		end
 	end)
 
+	API.Engine = engine
 	SharedEnv.HanxAutoParryV2Engine = engine
 	SharedEnv.HanxAutoParryV2 = API
 	return API
@@ -11740,7 +11767,7 @@ local function buildSurvivor()
 		if HanxAutoParryV2 then HanxAutoParryV2.SetFree(FeatureState.AutoParryV2FreeEnable) end
 	end
 	Callbacks["Survivor / AutoParryV2FreeRange"] = function(v)
-		FeatureState.AutoParryV2FreeRange = safeClamp(tonumber(v) or 8, 4, 15)
+		FeatureState.AutoParryV2FreeRange = safeClamp(tonumber(v) or 8, 4, 30)
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
 	Callbacks["Survivor / AutoParryV2FreeDelay"] = function(v)
@@ -11755,12 +11782,32 @@ local function buildSurvivor()
 		FeatureState.AutoParryV2FreePing = (v == true)
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
+	Callbacks["Survivor / AutoParryV2FreeDagger"] = function(v)
+		FeatureState.AutoParryV2FreeDagger = (v == true)
+		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
+	end
+	Callbacks["Survivor / AutoParryV2FreeBehind"] = function(v)
+		FeatureState.AutoParryV2FreeBehind = (v == true)
+		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
+	end
+	Callbacks["Survivor / AutoParryV2FreeLine"] = function(v)
+		FeatureState.AutoParryV2FreeLine = (v == true)
+		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
+	end
+	Callbacks["Survivor / AutoParryV2FreeSensor"] = function(v)
+		FeatureState.AutoParryV2FreeSensor = (v == true)
+		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
+	end
+	Callbacks["Survivor / AutoParryV2FreeTraceLen"] = function(v)
+		FeatureState.AutoParryV2FreeTraceLen = safeClamp(tonumber(v) or 50, 10, 100)
+		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
+	end
 	Callbacks["Survivor / AutoParryV2Vip"] = function(v)
 		FeatureState.AutoParryV2VipEnable = (v == true) and isVipUnlocked()
 		if HanxAutoParryV2 then HanxAutoParryV2.SetVip(FeatureState.AutoParryV2VipEnable) end
 	end
 	Callbacks["Survivor / AutoParryV2VipRange"] = function(v)
-		FeatureState.AutoParryV2VipRange = safeClamp(tonumber(v) or 8, 4, 30)
+		FeatureState.AutoParryV2VipRange = safeClamp(tonumber(v) or 6, 4, 12)
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
 	Callbacks["Survivor / AutoParryV2VipDelay"] = function(v)
@@ -11773,14 +11820,6 @@ local function buildSurvivor()
 	end
 	Callbacks["Survivor / AutoParryV2VipPing"] = function(v)
 		FeatureState.AutoParryV2VipPing = (v == true)
-		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
-	end
-	Callbacks["Survivor / AutoParryV2VipDagger"] = function(v)
-		FeatureState.AutoParryV2VipDagger = (v == true)
-		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
-	end
-	Callbacks["Survivor / AutoParryV2VipBehind"] = function(v)
-		FeatureState.AutoParryV2VipBehind = (v == true)
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
 	Callbacks["Survivor / AutoParryV2VipLine"] = function(v)
@@ -13654,7 +13693,7 @@ local function buildSurvivor()
 	local ap2FreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY V2 (FREE)")
 	addFeatureRow(ap2FreeSec, {
 		Title = "Auto Parry V2 (Free)",
-		Subtitle = "Attack-only + anti fake hit • ring & ping",
+		Subtitle = "Attack-only + anti fake hit + anti miss + Killer FOV",
 		Icon = "shield",
 		Key = "Survivor / AutoParryV2Free",
 		Vip = false,
@@ -13664,40 +13703,15 @@ local function buildSurvivor()
 			if HanxAutoParryV2 then HanxAutoParryV2.SetFree(v == true) end
 		end,
 		Controls = {
-			{
-				Type = "slider",
-				Label = "Parry Range",
-				Min = 1,
-				Max = 15,
-				Default = 8,
-				Suffix = " studs",
-				Key = "Survivor / AutoParryV2FreeRange",
-				GetState = function() return FeatureState.AutoParryV2FreeRange or 8 end,
-			},
-			{
-				Type = "slider",
-				Label = "Parry Delay",
-				Min = 0,
-				Max = 350,
-				Default = 0,
-				Suffix = " ms",
-				Key = "Survivor / AutoParryV2FreeDelay",
-				GetState = function() return FeatureState.AutoParryV2FreeDelay or 0 end,
-			},
-			{
-				Type = "toggle",
-				Label = "Range Circle",
-				Default = true,
-				Key = "Survivor / AutoParryV2FreeRing",
-				GetState = function() return FeatureState.AutoParryV2FreeRing ~= false end,
-			},
-			{
-				Type = "toggle",
-				Label = "Ping Compensation",
-				Default = true,
-				Key = "Survivor / AutoParryV2FreePing",
-				GetState = function() return FeatureState.AutoParryV2FreePing ~= false end,
-			},
+			{ Type = "slider", Label = "Parry Range", Min = 4, Max = 30, Default = 8, Suffix = " studs", Key = "Survivor / AutoParryV2FreeRange", GetState = function() return FeatureState.AutoParryV2FreeRange or 8 end },
+			{ Type = "slider", Label = "Parry Delay", Min = 0, Max = 350, Default = 0, Suffix = " ms", Key = "Survivor / AutoParryV2FreeDelay", GetState = function() return FeatureState.AutoParryV2FreeDelay or 0 end },
+			{ Type = "toggle", Label = "Range Circle", Default = true, Key = "Survivor / AutoParryV2FreeRing", GetState = function() return FeatureState.AutoParryV2FreeRing ~= false end },
+			{ Type = "toggle", Label = "Ping Compensation", Default = true, Key = "Survivor / AutoParryV2FreePing", GetState = function() return FeatureState.AutoParryV2FreePing ~= false end },
+			{ Type = "toggle", Label = "Auto Dagger", Default = true, Key = "Survivor / AutoParryV2FreeDagger", GetState = function() return FeatureState.AutoParryV2FreeDagger ~= false end },
+			{ Type = "toggle", Label = "Behind Survivor", Default = true, Key = "Survivor / AutoParryV2FreeBehind", GetState = function() return FeatureState.AutoParryV2FreeBehind ~= false end },
+			{ Type = "toggle", Label = "Killer FOV Trace Line", Default = false, Key = "Survivor / AutoParryV2FreeLine", GetState = function() return FeatureState.AutoParryV2FreeLine == true end },
+			{ Type = "toggle", Label = "Killer Threat Scope", Default = false, Key = "Survivor / AutoParryV2FreeSensor", GetState = function() return FeatureState.AutoParryV2FreeSensor == true end },
+			{ Type = "slider", Label = "Trace Length", Min = 10, Max = 100, Default = 50, Suffix = " studs", Key = "Survivor / AutoParryV2FreeTraceLen", GetState = function() return FeatureState.AutoParryV2FreeTraceLen or 50 end },
 		},
 	})
 
@@ -13978,7 +13992,7 @@ local function buildSurvivor()
 	local ap2VipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY V2 (VIP)")
 	addFeatureRow(ap2VipSec, {
 		Title = "Auto Parry V2 (VIP)",
-		Subtitle = "Range jauh • auto dagger • killer FOV trace",
+		Subtitle = "Strict anti fake hit • jarak dekat • no miss dagger",
 		Icon = "shield",
 		Key = "Survivor / AutoParryV2Vip",
 		Vip = true,
@@ -13988,78 +14002,13 @@ local function buildSurvivor()
 			if HanxAutoParryV2 then HanxAutoParryV2.SetVip(v == true) end
 		end,
 		Controls = {
-			{
-				Type = "slider",
-				Label = "Parry Range",
-				Min = 1,
-				Max = 30,
-				Default = 8,
-				Suffix = " studs",
-				Key = "Survivor / AutoParryV2VipRange",
-				GetState = function() return FeatureState.AutoParryV2VipRange or 8 end,
-			},
-			{
-				Type = "slider",
-				Label = "Parry Delay",
-				Min = 0,
-				Max = 350,
-				Default = 0,
-				Suffix = " ms",
-				Key = "Survivor / AutoParryV2VipDelay",
-				GetState = function() return FeatureState.AutoParryV2VipDelay or 0 end,
-			},
-			{
-				Type = "toggle",
-				Label = "Range Circle",
-				Default = true,
-				Key = "Survivor / AutoParryV2VipRing",
-				GetState = function() return FeatureState.AutoParryV2VipRing ~= false end,
-			},
-			{
-				Type = "toggle",
-				Label = "Ping Compensation",
-				Default = true,
-				Key = "Survivor / AutoParryV2VipPing",
-				GetState = function() return FeatureState.AutoParryV2VipPing ~= false end,
-			},
-			{
-				Type = "toggle",
-				Label = "Auto Dagger",
-				Default = true,
-				Key = "Survivor / AutoParryV2VipDagger",
-				GetState = function() return FeatureState.AutoParryV2VipDagger ~= false end,
-			},
-			{
-				Type = "toggle",
-				Label = "Behind Survivor",
-				Default = true,
-				Key = "Survivor / AutoParryV2VipBehind",
-				GetState = function() return FeatureState.AutoParryV2VipBehind ~= false end,
-			},
-			{
-				Type = "toggle",
-				Label = "Killer FOV Trace Line",
-				Default = false,
-				Key = "Survivor / AutoParryV2VipLine",
-				GetState = function() return FeatureState.AutoParryV2VipLine == true end,
-			},
-			{
-				Type = "toggle",
-				Label = "Killer Threat Scope",
-				Default = false,
-				Key = "Survivor / AutoParryV2VipSensor",
-				GetState = function() return FeatureState.AutoParryV2VipSensor == true end,
-			},
-			{
-				Type = "slider",
-				Label = "Trace Length",
-				Min = 10,
-				Max = 100,
-				Default = 50,
-				Suffix = " studs",
-				Key = "Survivor / AutoParryV2VipTraceLen",
-				GetState = function() return FeatureState.AutoParryV2VipTraceLen or 50 end,
-			},
+			{ Type = "slider", Label = "Parry Range", Min = 4, Max = 12, Default = 6, Suffix = " studs", Key = "Survivor / AutoParryV2VipRange", GetState = function() return FeatureState.AutoParryV2VipRange or 6 end },
+			{ Type = "slider", Label = "Parry Delay", Min = 0, Max = 350, Default = 0, Suffix = " ms", Key = "Survivor / AutoParryV2VipDelay", GetState = function() return FeatureState.AutoParryV2VipDelay or 0 end },
+			{ Type = "toggle", Label = "Range Circle", Default = true, Key = "Survivor / AutoParryV2VipRing", GetState = function() return FeatureState.AutoParryV2VipRing ~= false end },
+			{ Type = "toggle", Label = "Ping Compensation", Default = true, Key = "Survivor / AutoParryV2VipPing", GetState = function() return FeatureState.AutoParryV2VipPing ~= false end },
+			{ Type = "toggle", Label = "Killer FOV Trace Line", Default = false, Key = "Survivor / AutoParryV2VipLine", GetState = function() return FeatureState.AutoParryV2VipLine == true end },
+			{ Type = "toggle", Label = "Killer Threat Scope", Default = false, Key = "Survivor / AutoParryV2VipSensor", GetState = function() return FeatureState.AutoParryV2VipSensor == true end },
+			{ Type = "slider", Label = "Trace Length", Min = 10, Max = 100, Default = 50, Suffix = " studs", Key = "Survivor / AutoParryV2VipTraceLen", GetState = function() return FeatureState.AutoParryV2VipTraceLen or 50 end },
 		},
 	})
 
