@@ -4023,6 +4023,7 @@ local function camDBDCapture()
 	camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
 	camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
 	camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
+	camDBDState.smoothRot = nil
 end
 local function camDBDRestore()
 	pcall(function()
@@ -4041,6 +4042,7 @@ Callbacks["Misc / CamDBD"] = function(v)
 		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
 		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
 		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
+		camDBDState.smoothRot = nil
 		camDBDRestore()
 	else
 		camDBDCapture()
@@ -4094,6 +4096,7 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		local delayVal = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60)
 		local smoothAlpha = 1 - math.exp(-(dt or 0.016) * (delayVal / 4))
 		camDBDState.smoothPos = camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
+		-- Arah/geser kamera pakai arah asli game apa adanya (normal, tidak ditahan/di-center-kan).
 		local finalCF = CFrame.new(camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
 		cam.CFrame = finalCF
 	end)
@@ -10131,6 +10134,8 @@ HanxAutoParryV2 = (function()
 		CircleVisible = true,
 		AntiFakeHit = true,
 		AntiBug = true,
+		StrictBody = false,
+		AnyDirection = false,
 		PingComp = true,
 		AutoDagger = true,
 		BehindSurvivorMode = true,
@@ -10585,7 +10590,7 @@ HanxAutoParryV2 = (function()
 		local facingDot = (kLookFlat.Magnitude > 0.05 and flatToMe.Magnitude > 0.15) and kLookFlat.Unit:Dot(flatToMe.Unit) or 1
 
 		local isBehindOrNotFacing = (facingDot < 0.15) or (killerChar and self:IsBehindSurvivor(myHRP, killerChar) and facingDot < 0.35)
-		if isBehindOrNotFacing then
+		if isBehindOrNotFacing and not self.AnyDirection then
 			if not isGenuineAttackState(self, killerChar, track) then
 				return false
 			end
@@ -10600,7 +10605,7 @@ HanxAutoParryV2 = (function()
 		end
 
 		if self.AntiFakeHit then
-			if approachSpeed < -1.0 or facingDot < -0.20 then
+			if not self.AnyDirection and (approachSpeed < -1.0 or facingDot < -0.20) then
 				return false
 			end
 			if flatVel.Magnitude < 0.15 and not hasAttackTrack then
@@ -10614,7 +10619,7 @@ HanxAutoParryV2 = (function()
 			end
 			local myLook = Vector3.new(myHRP.CFrame.LookVector.X, 0, myHRP.CFrame.LookVector.Z)
 			local toSurv = Vector3.new(killerHRP.Position.X - myHRP.Position.X, 0, killerHRP.Position.Z - myHRP.Position.Z)
-			if myLook.Magnitude > 0.05 and toSurv.Magnitude > 0.15 then
+			if (not self.AnyDirection) and myLook.Magnitude > 0.05 and toSurv.Magnitude > 0.15 then
 				if myLook.Unit:Dot(toSurv.Unit) < 0.30 then
 					return false
 				end
@@ -10636,6 +10641,7 @@ HanxAutoParryV2 = (function()
 		end
 
 		local maxBoxDist = self.PingComp and math.clamp(3.6 + pingSec * 2.0, 3.6, 4.8) or 3.6
+		if self.AnyDirection then maxBoxDist = maxBoxDist + 0.9 end
 		local hitNow = checkSweptHitbox(myChar, myHRP, posRaw, posPred, maxBoxDist)
 		-- VIP strict: kalau badan kita tidak terancam hitbox, tolak total (tidak ada parry/dagger meleset).
 		if self.StrictBody then
@@ -10848,6 +10854,18 @@ HanxAutoParryV2 = (function()
 		st.LastAttempt = now
 		st.BusyUntil = now + 0.03
 
+		-- VIP AnyDirection: putar badan menghadap killer sebentar supaya parry kena dari arah mana pun.
+		if self.AnyDirection and kHRP then
+			pcall(function()
+				local myPos = myHRP.Position
+				local kPos = kHRP.Position
+				local flat = Vector3.new(kPos.X - myPos.X, 0, kPos.Z - myPos.Z)
+				if flat.Magnitude > 0.1 then
+					myHRP.CFrame = CFrame.lookAt(myPos, Vector3.new(kPos.X, myPos.Y, kPos.Z))
+				end
+			end)
+		end
+
 		local client = self:ResolveClient(false)
 		if client then
 			local ok, res = pcall(function()
@@ -10904,7 +10922,7 @@ HanxAutoParryV2 = (function()
 		task.spawn(function()
 			task.wait(delaySec)
 			-- Anti-miss: coba ulang beberapa kali selama animasi serangan masih jalan.
-			for _ = 1, 4 do
+			for _ = 1, 6 do
 				if not self.Enabled or not hasParryTool() then return end
 				if track and not track.IsPlaying then return end
 				if not killerChar or not killerChar.Parent then return end
@@ -11604,6 +11622,7 @@ HanxAutoParryV2 = (function()
 		local fs = FeatureState
 		if vipOn then
 			engine.StrictBody = true
+			engine.AnyDirection = true
 			engine.Range = safeClamp(tonumber(fs.AutoParryV2VipRange) or 6, 4, 12)
 			engine.DelayMs = safeClamp(tonumber(fs.AutoParryV2VipDelay) or 0, 0, 350)
 			engine.CircleVisible = (fs.AutoParryV2VipRing ~= false)
@@ -11617,6 +11636,7 @@ HanxAutoParryV2 = (function()
 			engine.KillerFOV.AlwaysLength = tl
 		else
 			engine.StrictBody = false
+			engine.AnyDirection = false
 			engine.Range = safeClamp(tonumber(fs.AutoParryV2FreeRange) or 8, 4, 30)
 			engine.DelayMs = safeClamp(tonumber(fs.AutoParryV2FreeDelay) or 0, 0, 350)
 			engine.CircleVisible = (fs.AutoParryV2FreeRing ~= false)
