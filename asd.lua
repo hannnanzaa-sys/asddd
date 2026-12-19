@@ -234,27 +234,27 @@ local WHITE = Color3.fromRGB(255, 255, 255)
 local MUTED_PURPLE = Color3.fromRGB(168, 152, 208)
 
 local Theme = {
-	Background    = Color3.fromRGB(6, 3, 14),
-	Sidebar       = Color3.fromRGB(12, 6, 25),
-	Panel         = Color3.fromRGB(14, 7, 29),
-	Section       = Color3.fromRGB(20, 10, 42),
-	Control       = Color3.fromRGB(29, 15, 60),
-	Hover         = Color3.fromRGB(41, 22, 82),
-	Stroke        = Color3.fromRGB(104, 48, 204),
-	StrokeSoft    = Color3.fromRGB(64, 28, 130),
+	Background    = Color3.fromRGB(8, 7, 16),
+	Sidebar       = Color3.fromRGB(13, 12, 24),
+	Panel         = Color3.fromRGB(15, 14, 28),
+	Section       = Color3.fromRGB(22, 21, 40),
+	Control       = Color3.fromRGB(29, 28, 51),
+	Hover         = Color3.fromRGB(43, 41, 76),
+	Stroke        = Color3.fromRGB(96, 80, 170),
+	StrokeSoft    = Color3.fromRGB(52, 48, 96),
 	Text          = WHITE,
-	Muted         = MUTED_PURPLE,
-	Accent        = Color3.fromRGB(92, 36, 194),
-	AccentDeep    = Color3.fromRGB(56, 20, 124),
+	Muted         = Color3.fromRGB(172, 164, 204),
+	Accent        = Color3.fromRGB(124, 92, 255),
+	AccentDeep    = Color3.fromRGB(84, 62, 190),
 	AccentBright  = WHITE,
 	Gold          = WHITE,
-	GoldSoft      = Color3.fromRGB(44, 22, 88),
+	GoldSoft      = Color3.fromRGB(48, 40, 86),
 	FreeTag       = WHITE,
-	FreePillBg    = Color3.fromRGB(26, 44, 56),
+	FreePillBg    = Color3.fromRGB(24, 50, 62),
 	ExpireAlert   = WHITE,
 	ExpireAmber   = WHITE,
 	Danger        = WHITE,
-	Off           = Color3.fromRGB(30, 16, 58),
+	Off           = Color3.fromRGB(35, 33, 60),
 }
 
 local State = {
@@ -287,6 +287,15 @@ local FeatureState = {
 	CamDBDLean         = 0.35,
 	CamDBDDelay        = 20,
 	CamDBDFreeCursor   = false,
+	CamDBDV2           = false,
+	CamDBDV2Distance   = 13,
+	CamDBDV2Height     = 4.2,
+	CamDBDV2RunSmooth  = 0.1,
+	CamDBDV2LookSmooth = 0.28,
+	CamDBDV2Sens       = 0.55,
+	CamDBDV2PitchMin   = -0.55,
+	CamDBDV2PitchMax   = 0.45,
+	CamDBDV2FOV        = 70,
 	HDMode             = false,
 	TofFreeEnable      = false,
 	TrapSkill          = false,
@@ -364,6 +373,15 @@ local FeatureState = {
 	AutoParryV2VipLine      = false,
 	AutoParryV2VipSensor    = false,
 	AutoParryV2VipTraceLen  = 50,
+	NoFallDamage            = false,
+	AntiSlowVault           = false,
+	AutoRun                 = false,
+	AutoDodgeCrouch         = false,
+	AutoDodgeSpear          = false,
+	AutoDodgeCrouchRange    = 40,
+	AutoDodgeCrouchHold     = 1.2,
+	AutoDodgeSpearStep      = 8,
+	AutoDodgeSpearHold      = 1,
 	ActiveSlotName     = "default",
 	AutoLoadEnabled    = false,
 	AutoLoadSlotName   = "default",
@@ -399,6 +417,17 @@ local function stroke(parent, color, thickness, transparency)
 		Transparency = transparency or 0.35,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, parent)
+end
+
+local function luxFill(parent, topCol, botCol, rotation)
+	local g = make("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, topCol or Color3.fromRGB(34, 31, 58)),
+			ColorSequenceKeypoint.new(1, botCol or Color3.fromRGB(19, 18, 34)),
+		}),
+		Rotation = rotation or 90,
+	}, parent)
+	return g
 end
 
 local function pad(parent, left, right, top, bottom)
@@ -624,9 +653,14 @@ end
 
 local function formatDuration(sec)
 	local total = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
-	local h = math.floor(total / 3600)
+	local d = math.floor(total / 86400)
+	local h = math.floor((total % 86400) / 3600)
 	local m = math.floor((total % 3600) / 60)
 	local s = total % 60
+	if d > 0 then
+		if h > 0 or m > 0 then return string.format("%dd %dh %dm", d, h, m) end
+		return string.format("%dd", d)
+	end
 	if h > 0 then return string.format("%02d:%02d:%02d", h, m, s) end
 	return string.format("%02d:%02d", m, s)
 end
@@ -871,6 +905,15 @@ do
 			CamDBDLean = FeatureState.CamDBDLean or 0.35,
 			CamDBDDelay = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60),
 			CamDBDFreeCursor = FeatureState.CamDBDFreeCursor == true,
+			CamDBDV2 = FeatureState.CamDBDV2 == true,
+			CamDBDV2Distance = safeClamp(tonumber(FeatureState.CamDBDV2Distance) or 13, 6, 20),
+			CamDBDV2Height = safeClamp(tonumber(FeatureState.CamDBDV2Height) or 4.2, 0, 8),
+			CamDBDV2RunSmooth = safeClamp(tonumber(FeatureState.CamDBDV2RunSmooth) or 0.1, 0.02, 0.6),
+			CamDBDV2LookSmooth = safeClamp(tonumber(FeatureState.CamDBDV2LookSmooth) or 0.28, 0.02, 0.9),
+			CamDBDV2Sens = safeClamp(tonumber(FeatureState.CamDBDV2Sens) or 0.55, 0.1, 2),
+			CamDBDV2PitchMin = safeClamp(tonumber(FeatureState.CamDBDV2PitchMin) or -0.55, -1.2, 0),
+			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
+			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
@@ -895,9 +938,18 @@ do
 			AutoParryV2FreeLine = FeatureState.AutoParryV2FreeLine == true,
 			AutoParryV2FreeSensor = FeatureState.AutoParryV2FreeSensor == true,
 			AutoParryV2FreeTraceLen = safeClamp(tonumber(FeatureState.AutoParryV2FreeTraceLen) or 50, 10, 100),
+			NoFallDamage = FeatureState.NoFallDamage == true,
+			AntiSlowVault = FeatureState.AntiSlowVault == true,
+			AutoRun = FeatureState.AutoRun == true,
+			AutoDodgeCrouch = FeatureState.AutoDodgeCrouch == true,
+			AutoDodgeSpear = FeatureState.AutoDodgeSpear == true,
+			AutoDodgeCrouchRange = safeClamp(tonumber(FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
+			AutoDodgeCrouchHold = safeClamp(tonumber(FeatureState.AutoDodgeCrouchHold) or 1.2, 0.2, 4),
+			AutoDodgeSpearStep = safeClamp(tonumber(FeatureState.AutoDodgeSpearStep) or 8, 3, 20),
+			AutoDodgeSpearHold = safeClamp(tonumber(FeatureState.AutoDodgeSpearHold) or 1, 0.3, 3),
 			AutoParryV2VipEnable = FeatureState.AutoParryV2VipEnable == true,
 			AutoParryV2VipRange = safeClamp(tonumber(FeatureState.AutoParryV2VipRange) or 6, 4, 12),
-			AutoParryV2VipDelay = safeClamp(tonumber(FeatureState.AutoParryV2VipDelay) or 0, 0, 350),
+			AutoParryV2VipDelay = safeClamp(tonumber(FeatureState.AutoParryV2VipDelay) or 0, -200, 350),
 			AutoParryV2VipRing = FeatureState.AutoParryV2VipRing ~= false,
 			AutoParryV2VipPing = FeatureState.AutoParryV2VipPing ~= false,
 			AutoParryV2VipLine = FeatureState.AutoParryV2VipLine == true,
@@ -1053,6 +1105,16 @@ do
 		FeatureState.CamDBDLean = tonumber(data.CamDBDLean) or 0.35
 		FeatureState.CamDBDDelay = safeClamp(tonumber(data.CamDBDDelay) or 20, 5, 60)
 		FeatureState.CamDBDFreeCursor = (data.CamDBDFreeCursor == true)
+		FeatureState.CamDBDV2 = (data.CamDBDV2 == true)
+		FeatureState.CamDBDV2Distance = safeClamp(tonumber(data.CamDBDV2Distance) or 13, 6, 20)
+		FeatureState.CamDBDV2Height = safeClamp(tonumber(data.CamDBDV2Height) or 4.2, 0, 8)
+		FeatureState.CamDBDV2RunSmooth = safeClamp(tonumber(data.CamDBDV2RunSmooth) or 0.1, 0.02, 0.6)
+		FeatureState.CamDBDV2LookSmooth = safeClamp(tonumber(data.CamDBDV2LookSmooth) or 0.28, 0.02, 0.9)
+		FeatureState.CamDBDV2Sens = safeClamp(tonumber(data.CamDBDV2Sens) or 0.55, 0.1, 2)
+		FeatureState.CamDBDV2PitchMin = safeClamp(tonumber(data.CamDBDV2PitchMin) or -0.55, -1.2, 0)
+		FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(data.CamDBDV2PitchMax) or 0.45, 0, 1.2)
+		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
+		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
@@ -1079,12 +1141,21 @@ do
 		FeatureState.AutoParryV2FreeTraceLen = safeClamp(tonumber(data.AutoParryV2FreeTraceLen) or 50, 10, 100)
 		FeatureState.AutoParryV2VipEnable = vip and (data.AutoParryV2VipEnable == true) or false
 		FeatureState.AutoParryV2VipRange = safeClamp(tonumber(data.AutoParryV2VipRange) or 6, 4, 12)
-		FeatureState.AutoParryV2VipDelay = safeClamp(tonumber(data.AutoParryV2VipDelay) or 0, 0, 350)
+		FeatureState.AutoParryV2VipDelay = safeClamp(tonumber(data.AutoParryV2VipDelay) or 0, -200, 350)
 		FeatureState.AutoParryV2VipRing = (data.AutoParryV2VipRing ~= false)
 		FeatureState.AutoParryV2VipPing = (data.AutoParryV2VipPing ~= false)
 		FeatureState.AutoParryV2VipLine = (data.AutoParryV2VipLine == true)
 		FeatureState.AutoParryV2VipSensor = (data.AutoParryV2VipSensor == true)
 		FeatureState.AutoParryV2VipTraceLen = safeClamp(tonumber(data.AutoParryV2VipTraceLen) or 50, 10, 100)
+		FeatureState.NoFallDamage = (data.NoFallDamage == true)
+		FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
+		FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
+		FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
+		FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
+		FeatureState.AutoDodgeCrouchRange = safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
+		FeatureState.AutoDodgeCrouchHold = safeClamp(tonumber(data.AutoDodgeCrouchHold) or 1.2, 0.2, 4)
+		FeatureState.AutoDodgeSpearStep = safeClamp(tonumber(data.AutoDodgeSpearStep) or 8, 3, 20)
+		FeatureState.AutoDodgeSpearHold = safeClamp(tonumber(data.AutoDodgeSpearHold) or 1, 0.3, 3)
 
 		invokeCallback("Visuals / ESP", FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", FeatureState.KillerOutline)
@@ -1126,6 +1197,15 @@ do
 		invokeCallback("Misc / CamDBDLean", FeatureState.CamDBDLean)
 		invokeCallback("Misc / CamDBDDelay", FeatureState.CamDBDDelay)
 		invokeCallback("Misc / CamDBDFreeCursor", FeatureState.CamDBDFreeCursor)
+		invokeCallback("Misc / CamDBDV2Distance", FeatureState.CamDBDV2Distance)
+		invokeCallback("Misc / CamDBDV2Height", FeatureState.CamDBDV2Height)
+		invokeCallback("Misc / CamDBDV2RunSmooth", FeatureState.CamDBDV2RunSmooth)
+		invokeCallback("Misc / CamDBDV2LookSmooth", FeatureState.CamDBDV2LookSmooth)
+		invokeCallback("Misc / CamDBDV2Sens", FeatureState.CamDBDV2Sens)
+		invokeCallback("Misc / CamDBDV2PitchMin", FeatureState.CamDBDV2PitchMin)
+		invokeCallback("Misc / CamDBDV2PitchMax", FeatureState.CamDBDV2PitchMax)
+		invokeCallback("Misc / CamDBDV2FOV", FeatureState.CamDBDV2FOV)
+		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
 		if FeatureState.GenSkillMode == "Instant" and vip then
@@ -1173,6 +1253,15 @@ do
 		invokeCallback("Survivor / AutoParryV2VipSensor", FeatureState.AutoParryV2VipSensor == true)
 		invokeCallback("Survivor / AutoParryV2VipTraceLen", FeatureState.AutoParryV2VipTraceLen)
 		invokeCallback("Survivor / AutoParryV2Vip", vip and FeatureState.AutoParryV2VipEnable == true)
+		invokeCallback("Survivor / NoFallDamage", FeatureState.NoFallDamage == true)
+		invokeCallback("Survivor / AntiSlowVault", FeatureState.AntiSlowVault == true)
+		invokeCallback("Survivor / AutoRun", FeatureState.AutoRun == true)
+		invokeCallback("Survivor / AutoDodgeCrouchRange", FeatureState.AutoDodgeCrouchRange)
+		invokeCallback("Survivor / AutoDodgeCrouchHold", FeatureState.AutoDodgeCrouchHold)
+		invokeCallback("Survivor / AutoDodgeSpearStep", FeatureState.AutoDodgeSpearStep)
+		invokeCallback("Survivor / AutoDodgeSpearHold", FeatureState.AutoDodgeSpearHold)
+		invokeCallback("Survivor / AutoDodgeCrouch", FeatureState.AutoDodgeCrouch == true)
+		invokeCallback("Survivor / AutoDodgeSpear", FeatureState.AutoDodgeSpear == true)
 		invokeCallback("Survivor / AutoParryV2Free", FeatureState.AutoParryV2FreeEnable == true)
 		invokeCallback("Survivor / VaultModeAlways", FeatureState.VaultMode == "Always")
 		invokeCallback("Survivor / VaultFast", FeatureState.VaultEnabled)
@@ -1497,8 +1586,8 @@ local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
 		Position = UDim2.fromScale(0, 0),
 		BackgroundTransparency = 1,
 		Image = HANX_ASSETS.bg_id,
-		ImageColor3 = Color3.fromRGB(185, 152, 245),
-		ImageTransparency = HANX_ASSETS.bg_transparency,
+		ImageColor3 = Color3.fromRGB(150, 130, 230),
+		ImageTransparency = math.min(0.92, (HANX_ASSETS.bg_transparency or 0.5) + 0.28),
 		ScaleType = Enum.ScaleType.Crop,
 		ZIndex = 0,
 	}, bgClip)
@@ -1507,7 +1596,7 @@ local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
 	local tint = make("Frame", {
 		Name = "HanxStaticTint",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(10, 4, 22),
+		BackgroundColor3 = Color3.fromRGB(11, 10, 22),
 		BackgroundTransparency = tintAlpha or 0.62,
 		BorderSizePixel = 0,
 		ZIndex = 1,
@@ -1544,14 +1633,15 @@ local Sidebar = make("Frame", {
 	Position = UDim2.fromOffset(0, 0),
 	Size = UDim2.new(0, GUIRefs.sidebarWidth, 1, 0),
 	BackgroundColor3 = Theme.Sidebar,
-	BackgroundTransparency = 0.24,
+	BackgroundTransparency = 0.03,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 2,
 }, GUIRefs.Root)
 corner(Sidebar, GUIRefs.panelRadius)
+luxFill(Sidebar, Color3.fromRGB(20, 18, 38), Color3.fromRGB(10, 9, 20))
 GUIRefs.SidebarOutline = stroke(Sidebar, Theme.Stroke, 1.25, 0.32)
-attachStaticRoundedBg(Sidebar, 0.62, GUIRefs.panelRadius)
+attachStaticRoundedBg(Sidebar, 0.9, GUIRefs.panelRadius)
 
 GUIRefs.SidebarTop = make("Frame", {
 	BackgroundTransparency = 1,
@@ -1988,14 +2078,15 @@ GUIRefs.Right = make("Frame", {
 	Position = UDim2.new(0, GUIRefs.sidebarWidth + GUIRefs.panelGap, 0, 0),
 	Size = UDim2.new(1, -(GUIRefs.sidebarWidth + GUIRefs.panelGap), 1, 0),
 	BackgroundColor3 = Theme.Panel,
-	BackgroundTransparency = 0.26,
+	BackgroundTransparency = 0.03,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 2,
 }, GUIRefs.Root)
 corner(GUIRefs.Right, GUIRefs.panelRadius)
+luxFill(GUIRefs.Right, Color3.fromRGB(21, 19, 40), Color3.fromRGB(11, 10, 22))
 GUIRefs.RightOutline = stroke(GUIRefs.Right, Theme.Stroke, 1.25, 0.32)
-attachStaticRoundedBg(GUIRefs.Right, 0.64, GUIRefs.panelRadius)
+attachStaticRoundedBg(GUIRefs.Right, 0.9, GUIRefs.panelRadius)
 
 GUIRefs.PageHeader = make("Frame", {
 	BackgroundTransparency = 1,
@@ -2219,6 +2310,12 @@ local ID_DICT = {
 	["Show Range Ring"] = "Tampilkan Ring Jarak", ["Face Smooth"] = "Halus Hadap",
 	["Pulse Speed"] = "Kecepatan Pulse", ["Fullbright"] = "Terang Penuh",
 	["Free Cursor"] = "Kursor Bebas", ["Camera DBD"] = "Kamera DBD",
+	["Camera DBD V2"] = "Kamera DBD V2",
+	["Auto Dodge Crouch"] = "Auto Dodge Crouch", ["Auto Dodge Spear"] = "Auto Dodge Spear",
+	["Crouch otomatis saat killer pakai animasi serangan • FREE"] = "Crouch otomatis saat killer pakai animasi serangan • FREE",
+	["Geser samping otomatis saat tombak Veil mengarah ke kamu • FREE"] = "Geser samping otomatis saat tombak Veil mengarah ke kamu • FREE",
+	["Crouch Range"] = "Jarak Crouch", ["Crouch Hold"] = "Tahan Crouch",
+	["Spear Step"] = "Geser Tombak", ["Spear Hold"] = "Tahan Geser",
 	["Config Slot Name"] = "Nama Slot Config",
 	["Multi Load Slots (tap to load):"] = "Multi Load Slot (ketuk untuk muat):",
 	["Active slot: "] = "Slot aktif: ", ["Auto load slot"] = "Slot auto load",
@@ -2247,6 +2344,10 @@ local ID_DICT = {
 	["Server setting, anti lag & anti AFK"] = "Setting server, anti lag & anti AFK",
 	["Fast Rejoin"] = "Rejoin Cepat", ["Server Low"] = "Server Sepi",
 	["VIP SAVED • EXP: "] = "VIP TERSIMPAN • EXP: ",
+	["TIER"] = "TIER", ["AUTO LOAD"] = "AUTO LOAD", ["USER ID"] = "ID PENGGUNA",
+	["Copy"] = "Salin",
+	["THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED"] = "TERIMA KASIH SUDAH PILIH HANX HUB — SEMUA TERBUKA",
+	["THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"] = "TERIMA KASIH SUDAH PAKAI HANX HUB — TIER FREE + VIP",
 	["Change Name"] = "Ganti Nama", ["Save"] = "Simpan", ["Cancel"] = "Batal",
 	["Enter your name..."] = "Masukkan nama...",
 }
@@ -2268,6 +2369,7 @@ local function langTranslate(text)
 	s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
 	s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
 	s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
+	s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
 	return s
 end
 SharedEnv.HanxLangTranslate = langTranslate
@@ -2654,7 +2756,7 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	elseif isVip then
 		vipStr = "ALL"
 	end
-	GUIRefs.ProfileMeta.Text = "Time: " .. elapsedStr .. " | VIP: " .. vipStr
+	GUIRefs.ProfileMeta.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Time: " .. elapsedStr .. " | VIP: " .. vipStr)
 	GUIRefs.ProfileMeta.TextColor3 = WHITE
 
 	for _, fn in ipairs(DynamicVipHooks) do
@@ -2734,29 +2836,46 @@ local function sectionCard(parent, titleText, accent)
 	local outer = make("Frame", {
 		Name = "Section_" .. string.gsub(cleanTitle, "%W", ""),
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
+		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parent),
 	}, parent)
-	corner(outer, 16)
-	local pageCol = accent or Color3.fromRGB(234, 236, 242)
-	stroke(outer, pageCol, 1.15, 0.35)
-	pad(outer, 12, 12, 10, 12)
-	listLayout(outer, Enum.FillDirection.Vertical, 8)
+	corner(outer, 18)
+	luxFill(outer, Color3.fromRGB(30, 28, 54), Color3.fromRGB(20, 19, 36))
+	local pageCol = accent or Color3.fromRGB(236, 234, 246)
+	stroke(outer, Theme.StrokeSoft, 1, 0.35)
+	pad(outer, 13, 13, 12, 14)
+	listLayout(outer, Enum.FillDirection.Vertical, 9)
 
+	local head = make("Frame", {
+		Name = "SectionHead",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 18),
+		LayoutOrder = 0,
+	}, outer)
+	make("Frame", {
+		Name = "AccentBar",
+		BackgroundColor3 = pageCol,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 3),
+		Size = UDim2.fromOffset(3, 12),
+	}, head)
+	corner(head:FindFirstChild("AccentBar"), 99)
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 16),
-		Text = "-- " .. string.upper(cleanTitle) .. " --",
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -10, 1, 0),
+		Text = string.upper(cleanTitle),
 		TextColor3 = pageCol,
+		TextTransparency = 0.1,
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		LayoutOrder = 0,
-	}, outer)
+	}, head)
 
 	return outer
 end
@@ -2775,14 +2894,15 @@ local function addFeatureRow(parentSection, opts)
 	local card = make("Frame", {
 		Name = "Row_" .. string.gsub(titleText, "%W", ""),
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.3,
+		BackgroundTransparency = 0.06,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = nextOrder(parentSection),
 	}, parentSection)
 	corner(card, 14)
-	local cStroke = stroke(card, Theme.Stroke, 1, 0.44)
+	luxFill(card, Color3.fromRGB(37, 35, 66), Color3.fromRGB(27, 26, 48))
+	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
 	local topRow = make("Frame", {
@@ -2790,14 +2910,23 @@ local function addFeatureRow(parentSection, opts)
 		Size = UDim2.new(1, 0, 0, 60),
 		LayoutOrder = 1,
 	}, card)
-	pad(topRow, 10, 10, 0, 0)
 
-	addIcon(topRow, vipRequired and "crown" or iconName, 15, WHITE, UDim2.fromOffset(2, 15))
+	local iconChip = make("Frame", {
+		Name = "IconChip",
+		BackgroundColor3 = vipRequired and Color3.fromRGB(58, 48, 104) or Theme.AccentDeep,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(12, 15),
+		Size = UDim2.fromOffset(30, 30),
+	}, topRow)
+	corner(iconChip, 10)
+	stroke(iconChip, vipRequired and Theme.Stroke or Theme.Accent, 1, 0.6)
+	addIcon(iconChip, vipRequired and "crown" or iconName, 15, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	local rowTitle = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(24, 11),
-		Size = UDim2.new(1, -116, 0, 18),
+		Position = UDim2.fromOffset(52, 11),
+		Size = UDim2.new(1, -148, 0, 18),
 		Text = titleText,
 		TextColor3 = WHITE,
 		TextSize = fsz(12),
@@ -2809,8 +2938,8 @@ local function addFeatureRow(parentSection, opts)
 
 	local rowSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(24, 31),
-		Size = UDim2.new(1, -116, 0, 16),
+		Position = UDim2.fromOffset(52, 31),
+		Size = UDim2.new(1, -148, 0, 16),
 		Text = subText,
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(9.5),
@@ -2875,7 +3004,7 @@ local function addFeatureRow(parentSection, opts)
 	local powerRow = make("Frame", {
 		Name = "PowerRow",
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
+		BackgroundTransparency = 0.12,
 		Size = UDim2.new(1, 0, 0, 34),
 		LayoutOrder = 0,
 	}, drawer)
@@ -3018,9 +3147,9 @@ local function addFeatureRow(parentSection, opts)
 		drawerOpen = not drawerOpen
 		drawer.Visible = drawerOpen
 		if drawerOpen then
-			tween(card, { BackgroundColor3 = Theme.Hover, BackgroundTransparency = 0.25 }, 0.18)
+			tween(card, { BackgroundColor3 = Theme.Hover, BackgroundTransparency = 0.05 }, 0.18)
 		else
-			tween(card, { BackgroundColor3 = Theme.Control, BackgroundTransparency = 0.3 }, 0.18)
+			tween(card, { BackgroundColor3 = Theme.Control, BackgroundTransparency = 0.06 }, 0.18)
 		end
 	end))
 
@@ -3030,7 +3159,7 @@ local function addFeatureRow(parentSection, opts)
 		if ctrl.Type == "toggle" then
 			local subRow = make("Frame", {
 				BackgroundColor3 = Theme.Section,
-				BackgroundTransparency = 0.28,
+				BackgroundTransparency = 0.12,
 				Size = UDim2.new(1, 0, 0, 32),
 				LayoutOrder = idx,
 			}, drawer)
@@ -3107,7 +3236,7 @@ local function addFeatureRow(parentSection, opts)
 
 			local sRow = make("Frame", {
 				BackgroundColor3 = Theme.Section,
-				BackgroundTransparency = 0.28,
+				BackgroundTransparency = 0.12,
 				Size = UDim2.new(1, 0, 0, 44),
 				LayoutOrder = idx,
 			}, drawer)
@@ -3213,7 +3342,8 @@ local function addFeatureRow(parentSection, opts)
 			end)
 			local function valueFromX(x)
 				local a = safeClamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
-				setCurVal(math.floor(minV + (maxV - minV) * a + 0.5))
+				local decMult = 10 ^ (tonumber(ctrl.Decimals) or 0)
+				setCurVal(math.floor((minV + (maxV - minV) * a) * decMult + 0.5) / decMult)
 			end
 
 			-- [TOMBOL -/+] buat HP: ketuk untuk kurang/tambah, tidak perlu geser bar kecil.
@@ -3280,39 +3410,51 @@ local function addFeatureRow(parentSection, opts)
 	return card
 end
 
-local function addLinkCard(parent, titleText, iconName, linkText, key)
+local function addLinkCard(parent, titleText, iconName, linkText, key, accentColor)
 	local cleanLink = safeToString(linkText, "")
+	local accent = accentColor or Theme.AccentDeep
+	local trLink = SharedEnv.HanxLangTranslate or function(x) return x end
 	local card = make("Frame", {
 		Name = "LinkCard",
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
+		BackgroundTransparency = 0.05,
 		Size = UDim2.new(1, 0, 0, 54),
 		LayoutOrder = nextOrder(parent),
 	}, parent)
-	corner(card, 14)
-	local cStroke = stroke(card, Theme.Stroke, 1.05, 0.4)
-	pad(card, 12, 12, 8, 8)
+	corner(card, 16)
+	luxFill(card, Color3.fromRGB(36, 29, 76), Color3.fromRGB(21, 19, 44))
+	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
+	pad(card, 10, 10, 8, 8)
 
-	addIcon(card, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 2))
+	local badge = make("Frame", {
+		BackgroundColor3 = accent,
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(34, 34),
+		Position = UDim2.fromOffset(0, 2),
+	}, card)
+	corner(badge, 11)
+	stroke(badge, Color3.fromRGB(190, 170, 255), 1, 0.55)
+	addIcon(badge, iconName or "link", 15, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -92, 0, 15),
+		Position = UDim2.fromOffset(44, 1),
+		Size = UDim2.new(1, -44 - 84, 0, 16),
 		Text = safeToString(titleText, "LINK"),
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(11),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, card)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 16),
-		Size = UDim2.new(1, -92, 0, 13),
+		Position = UDim2.fromOffset(44, 19),
+		Size = UDim2.new(1, -44 - 84, 0, 13),
 		Text = cleanLink,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.5),
+		TextSize = fsz(8),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -3322,24 +3464,26 @@ local function addLinkCard(parent, titleText, iconName, linkText, key)
 		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(68, 24),
+		Size = UDim2.fromOffset(68, 28),
 		BackgroundColor3 = Theme.Accent,
-		Text = "Copy",
+		Text = trLink("Copy"),
 		TextColor3 = WHITE,
 		TextSize = fsz(9.5),
 		Font = Enum.Font.GothamBold,
 	}, card)
-	corner(copyBtn, 9)
-	addHover(copyBtn, Theme.Accent, Theme.Hover, cStroke, WHITE)
+	corner(copyBtn, 99)
+	luxFill(copyBtn, Color3.fromRGB(146, 112, 255), Color3.fromRGB(92, 66, 206))
+	local copyStroke = stroke(copyBtn, Color3.fromRGB(200, 180, 255), 1, 0.45)
+	addHover(copyBtn, Theme.Accent, Theme.Hover, copyStroke, WHITE)
 
 	trackConn(copyBtn.MouseButton1Click:Connect(function()
 		copyToClip(cleanLink)
-		copyBtn.Text = "Copied"
+		copyBtn.Text = trLink("Copied")
 		tween(copyBtn, { BackgroundColor3 = Theme.AccentDeep }, 0.16)
 		invokeCallback(key or titleText, cleanLink)
 		task.delay(1.2, function()
 			if copyBtn and copyBtn.Parent then
-				copyBtn.Text = "Copy"
+				copyBtn.Text = trLink("Copy")
 				tween(copyBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
 			end
 		end)
@@ -3973,6 +4117,166 @@ end)()
 
 -- ===== HD MODE (VIP): kebalikan anti lag, semua tekstur & grafis maksimal =====
 
+-- ============================================================================
+-- HANX CAMERA DBD V2 -- kamera bebas penuh (jarak, tinggi, pitch, FOV, smooth)
+-- ============================================================================
+HanxCamDBDV2 = (function()
+	local API = {
+		On = false,
+		yaw = 0,
+		pitch = 0.12,
+		lookInput = nil,
+		lastPos = nil,
+		conn = nil,
+		chg = nil,
+		beg = nil,
+		endc = nil,
+		charConn = nil,
+		oldFOV = nil,
+	}
+
+	local function cam() return workspace.CurrentCamera end
+	local function root()
+		local c = LP.Character
+		return c and c:FindFirstChild("HumanoidRootPart")
+	end
+	local function hum()
+		local c = LP.Character
+		return c and c:FindFirstChildOfClass("Humanoid")
+	end
+	local function num(key, def, lo, hi)
+		return safeClamp(tonumber(FeatureState[key]) or def, lo, hi)
+	end
+
+	function API.initYaw()
+		local r = root()
+		if not r then return end
+		local v = r.CFrame.LookVector * Vector3.new(1, 0, 1)
+		if v.Magnitude > 0.05 then
+			API.yaw = math.atan2(-v.X, -v.Z)
+		end
+	end
+
+	function API.stop()
+		if API.conn then API.conn:Disconnect(); API.conn = nil end
+		if API.chg then API.chg:Disconnect(); API.chg = nil end
+		if API.beg then API.beg:Disconnect(); API.beg = nil end
+		if API.endc then API.endc:Disconnect(); API.endc = nil end
+		local cc = cam()
+		if cc then
+			cc.CameraType = Enum.CameraType.Custom
+			if API.oldFOV then cc.FieldOfView = API.oldFOV end
+		end
+		API.lookInput = nil
+		API.lastPos = nil
+		API.oldFOV = nil
+	end
+
+	function API.start()
+		API.stop()
+		if not API.On then return end
+		local cc = cam()
+		if not cc then return end
+
+		API.initYaw()
+		API.oldFOV = cc.FieldOfView
+		cc.CameraType = Enum.CameraType.Scriptable
+		cc.FieldOfView = num("CamDBDV2FOV", 70, 50, 100)
+
+		local h = hum()
+		if h then h.AutoRotate = true end
+
+		API.chg = UserInputService.InputChanged:Connect(function(input)
+			if not API.On then return end
+			local sens = num("CamDBDV2Sens", 0.55, 0.1, 2)
+			local pMin = num("CamDBDV2PitchMin", -0.55, -1.2, 0)
+			local pMax = num("CamDBDV2PitchMax", 0.45, 0, 1.2)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				if input ~= API.lookInput then return end
+				local p = input.Position
+				if API.lastPos then
+					API.yaw = API.yaw - (p.X - API.lastPos.X) * 0.011 * sens
+					API.pitch = math.clamp(API.pitch - (p.Y - API.lastPos.Y) * 0.011 * sens, pMin, pMax)
+				end
+				API.lastPos = p
+			elseif input.UserInputType == Enum.UserInputType.MouseMovement then
+				local locked = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+				if locked or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+					API.yaw = API.yaw - input.Delta.X * 0.004 * sens * 2
+					API.pitch = math.clamp(API.pitch - input.Delta.Y * 0.004 * sens * 2, pMin, pMax)
+				end
+			end
+		end)
+
+		API.beg = UserInputService.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				local cc2 = cam()
+				if cc2 and cc2.ViewportSize.X * 0.22 < input.Position.X then
+					API.lookInput = input
+					API.lastPos = input.Position
+				end
+			end
+		end)
+
+		API.endc = UserInputService.InputEnded:Connect(function(input)
+			if input == API.lookInput then
+				API.lookInput = nil
+				API.lastPos = nil
+			end
+		end)
+
+		API.conn = RunService.RenderStepped:Connect(function(dt)
+			if unloaded or not API.On then return end
+			local r = root()
+			local cc2 = cam()
+			if not (r and cc2) then return end
+			local dist = num("CamDBDV2Distance", 13, 6, 20)
+			local hgt = num("CamDBDV2Height", 4.2, 0, 8)
+			local runS = num("CamDBDV2RunSmooth", 0.1, 0.02, 0.6)
+			local lookS = num("CamDBDV2LookSmooth", 0.28, 0.02, 0.9)
+			local fov = num("CamDBDV2FOV", 70, 50, 100)
+			local pMin = num("CamDBDV2PitchMin", -0.55, -1.2, 0)
+			local pMax = num("CamDBDV2PitchMax", 0.45, 0, 1.2)
+			if pMax < pMin then pMax = pMin end
+			API.pitch = math.clamp(API.pitch, pMin, pMax)
+			cc2.FieldOfView = fov
+			local dir = Vector3.new(
+				math.sin(API.yaw) * math.cos(API.pitch),
+				math.sin(API.pitch),
+				math.cos(API.yaw) * math.cos(API.pitch)
+			)
+			local focus = r.Position + Vector3.new(0, 1.6, 0)
+			local pos = focus - dir * dist + Vector3.new(0, hgt - 1.6, 0)
+			local target = CFrame.lookAt(pos, focus)
+			local sm = API.lookInput and lookS or runS
+			local a = 1 - (1 - sm) ^ ((dt or 0.016) * 60)
+			cc2.CFrame = cc2.CFrame:Lerp(target, a)
+		end)
+	end
+
+	function API.Set(v)
+		v = (v == true)
+		API.On = v
+		if v then API.start() else API.stop() end
+	end
+
+	if not API.charConn then
+		API.charConn = LP.CharacterAdded:Connect(function()
+			task.wait(0.6)
+			if API.On then API.start() end
+		end)
+		trackConn(API.charConn)
+	end
+
+	table.insert(TOFCleanupHooks, function()
+		API.On = false
+		pcall(API.stop)
+	end)
+
+	SharedEnv.HanxCamDBDV2 = API
+	return API
+end)()
+
 local camDBDState = { fov = nil, minZoom = nil, maxZoom = nil, mode = nil, lean = 0, lastYaw = nil, smoothFov = nil, smoothCF = nil, smoothPos = nil }
 Callbacks["Misc / CamDBDFov"] = function(v)
 	FeatureState.CamDBDFov = safeClamp(tonumber(v) or 75, 50, 100)
@@ -3994,6 +4298,41 @@ Callbacks["Misc / CamDBDLean"] = function(v)
 end
 Callbacks["Misc / CamDBDDelay"] = function(v)
 	FeatureState.CamDBDDelay = safeClamp(tonumber(v) or 20, 5, 60)
+end
+Callbacks["Misc / CamDBDV2Distance"] = function(v)
+	FeatureState.CamDBDV2Distance = safeClamp(tonumber(v) or 13, 6, 20)
+end
+Callbacks["Misc / CamDBDV2Height"] = function(v)
+	FeatureState.CamDBDV2Height = safeClamp(tonumber(v) or 4.2, 0, 8)
+end
+Callbacks["Misc / CamDBDV2RunSmooth"] = function(v)
+	FeatureState.CamDBDV2RunSmooth = safeClamp(tonumber(v) or 0.1, 0.02, 0.6)
+end
+Callbacks["Misc / CamDBDV2LookSmooth"] = function(v)
+	FeatureState.CamDBDV2LookSmooth = safeClamp(tonumber(v) or 0.28, 0.02, 0.9)
+end
+Callbacks["Misc / CamDBDV2Sens"] = function(v)
+	FeatureState.CamDBDV2Sens = safeClamp(tonumber(v) or 0.55, 0.1, 2)
+end
+Callbacks["Misc / CamDBDV2PitchMin"] = function(v)
+	FeatureState.CamDBDV2PitchMin = safeClamp(tonumber(v) or -0.55, -1.2, 0)
+end
+Callbacks["Misc / CamDBDV2PitchMax"] = function(v)
+	FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(v) or 0.45, 0, 1.2)
+end
+Callbacks["Misc / CamDBDV2FOV"] = function(v)
+	FeatureState.CamDBDV2FOV = safeClamp(tonumber(v) or 70, 50, 100)
+end
+Callbacks["Misc / CamDBDV2"] = function(v)
+	FeatureState.CamDBDV2 = (v == true)
+	if FeatureState.CamDBDV2 and FeatureState.CamDBD then
+		FeatureState.CamDBD = false
+		invokeCallback("Misc / CamDBD", false)
+	end
+	local api = SharedEnv.HanxCamDBDV2
+	if type(api) == "table" and type(api.Set) == "function" then
+		api.Set(FeatureState.CamDBDV2 == true)
+	end
 end
 Callbacks["Misc / CamDBDFreeCursor"] = function(v)
 	FeatureState.CamDBDFreeCursor = (v == true)
@@ -4036,6 +4375,10 @@ local function camDBDRestore()
 end
 Callbacks["Misc / CamDBD"] = function(v)
 	FeatureState.CamDBD = (v == true)
+	if FeatureState.CamDBD and FeatureState.CamDBDV2 then
+		FeatureState.CamDBDV2 = false
+		invokeCallback("Misc / CamDBDV2", false)
+	end
 	if not FeatureState.CamDBD then
 		camDBDState.smoothPos = nil
 		camDBDState.smoothCF = nil
@@ -6746,302 +7089,513 @@ end
 -- ============================================================================
 --=====HOME & REDEEM KEY FREE/VIP======----
 local function buildHome()
-	-- Kartu pintasan cepat ke halaman lain
-	local shortcutCard = make("Frame", {
-		Name = "ShortcutCard",
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 86),
-	}, GUIRefs.LeftColumn)
-	corner(shortcutCard, 14)
-	stroke(shortcutCard, Theme.Stroke, 1.05, 0.4)
-	pad(shortcutCard, 10, 10, 8, 8)
-
-	addIcon(shortcutCard, "zap", 13, WHITE, UDim2.fromOffset(0, 2))
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -18, 0, 14),
-		Text = "SHORTCUTS",
-		TextColor3 = WHITE,
-		TextSize = fsz(10),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, shortcutCard)
-
-	local shortcutRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 19),
-		Size = UDim2.new(1, 0, 0, 50),
-	}, shortcutCard)
-	listLayout(shortcutRow, Enum.FillDirection.Horizontal, 6)
-
-	for i, pageName in ipairs({ "Survivor", "Visuals", "Killer", "Misc", "Config" }) do
-		local pageObj
-		for _, pg in ipairs(GUIRefs.Pages) do
-			if pg.Name == pageName then pageObj = pg break end
-		end
-		if pageObj then
-			local tileColor = pageObj.Color or WHITE
-			local tile = make("TextButton", {
-				Name = "Shortcut_" .. pageName,
-				LayoutOrder = i,
-				AutoButtonColor = false,
-				BackgroundColor3 = tileColor,
-				BackgroundTransparency = 0.86,
-				BorderSizePixel = 0,
-				Size = UDim2.new(0.2, -5, 1, 0),
-				Text = "",
-			}, shortcutRow)
-			corner(tile, 11)
-			local tileStroke = stroke(tile, tileColor, 1, 0.55)
-			addIcon(tile, pageObj.Icon, 16, tileColor, UDim2.new(0.5, 0, 0, 15), Vector2.new(0.5, 0.5))
-			make("TextLabel", {
-				BackgroundTransparency = 1,
-				Position = UDim2.new(0, 0, 1, -18),
-				Size = UDim2.new(1, 0, 0, 14),
-				Text = pageName,
-				TextColor3 = WHITE,
-				TextSize = fsz(7.8),
-				Font = Enum.Font.GothamBold,
-				TextXAlignment = Enum.TextXAlignment.Center,
-			}, tile)
-			trackConn(tile.MouseEnter:Connect(function()
-				tween(tile, { BackgroundTransparency = 0.7 }, 0.14)
-				tileStroke.Transparency = 0.25
-			end))
-			trackConn(tile.MouseLeave:Connect(function()
-				tween(tile, { BackgroundTransparency = 0.86 }, 0.18)
-				tileStroke.Transparency = 0.55
-			end))
-			trackConn(tile.MouseButton1Click:Connect(function()
-				if type(GUIRefs.SelectPage) == "function" then
-					GUIRefs.SelectPage(pageObj)
-				end
-			end))
+	local function goToPage(pageName)
+		if type(GUIRefs.SelectPage) ~= "function" then return end
+		for _, p in ipairs(GUIRefs.Pages or {}) do
+			if p.Name == pageName then
+				pcall(GUIRefs.SelectPage, p)
+				return
+			end
 		end
 	end
 
-	local heroCard = make("Frame", {
-		Name = "HeroCard",
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 74),
-	}, GUIRefs.LeftColumn)
-	corner(heroCard, 14)
-	stroke(heroCard, Theme.Stroke, 1.05, 0.4)
-	pad(heroCard, 10, 10, 8, 8)
+	local function trHome(text)
+		if type(SharedEnv.HanxLangTranslate) == "function" then
+			return SharedEnv.HanxLangTranslate(text)
+		end
+		return text
+	end
 
-	createRoundedImage(heroCard, UDim2.fromOffset(44, 44), UDim2.fromOffset(0, 4), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+	local function addChip(parent, text, width, bgColor, order)
+		local chip = make("Frame", {
+			BackgroundColor3 = bgColor or Color3.fromRGB(74, 48, 150),
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(width, 20),
+			LayoutOrder = order or 0,
+		}, parent)
+		corner(chip, 99)
+		stroke(chip, Color3.fromRGB(190, 170, 255), 1, 0.5)
+		local lbl = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Text = text,
+			TextColor3 = WHITE,
+			TextSize = fsz(9.5),
+			Font = Enum.Font.GothamBold,
+		}, chip)
+		return chip, lbl
+	end
+
+	-- ===== HERO =====
+	local heroCard = make("Frame", {
+		Name = "HomeHero",
+		BackgroundColor3 = Color3.fromRGB(48, 27, 106),
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ClipsDescendants = true,
+		LayoutOrder = nextOrder(GUIRefs.LeftColumn),
+	}, GUIRefs.LeftColumn)
+	corner(heroCard, 22)
+	stroke(heroCard, Color3.fromRGB(166, 138, 255), 1, 0.35)
+	pad(heroCard, 12, 12, 10, 10)
+
+	local heroGrad = Instance.new("UIGradient")
+	heroGrad.Rotation = 22
+	heroGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(72, 42, 160)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(44, 24, 98)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 14, 62)),
+	})
+	heroGrad.Parent = heroCard
+	do
+		local ti = TweenInfo.new(8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(heroGrad, ti, { Rotation = heroGrad.Rotation + 360 })
+		t:Play()
+	end
+
+	local heroRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 0,
+	}, heroCard)
+
+	local heroGlow = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(150, 110, 255),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(92, 92),
+		Position = UDim2.new(1, -86, 0.5, -46),
+	}, heroRow)
+	corner(heroGlow, 999)
+	local heroGlowSmall = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(255, 120, 200),
+		BackgroundTransparency = 0.92,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(38, 38),
+		Position = UDim2.new(1, -44, 0.5, 12),
+	}, heroRow)
+	corner(heroGlowSmall, 999)
+
+	createRoundedImage(heroRow, UDim2.fromOffset(54, 54), UDim2.new(0, 0, 0.5, 0), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+
+	local heroText = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(66, 0),
+		Size = UDim2.new(1, -66, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 2,
+	}, heroRow)
+	listLayout(heroText, Enum.FillDirection.Vertical, 3)
 
 	GUIRefs.HeroTitleLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(54, 0),
-		Size = UDim2.new(1, -54 - 50, 0, 16),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "HANX HUB",
 		TextColor3 = WHITE,
-		TextSize = fsz(12.5),
-		Font = Enum.Font.GothamBold,
+		TextSize = fsz(21),
+		Font = Enum.Font.GothamBlack,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, heroCard)
+		LayoutOrder = 0,
+	}, heroText)
+	make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 16 }, GUIRefs.HeroTitleLabel)
 	GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
 	GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 178, 198)),
-		ColorSequenceKeypoint.new(0.32, Color3.fromRGB(165, 178, 198)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 176, 255)),
+		ColorSequenceKeypoint.new(0.32, Color3.fromRGB(205, 195, 255)),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(165, 178, 198)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 178, 198)),
+		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(205, 195, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 176, 255)),
 	})
 	GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
 	GUIRefs.HeroTitleGradient.Parent = GUIRefs.HeroTitleLabel
 
-	make("TextLabel", {
+	local heroSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(54, 16),
-		Size = UDim2.new(1, -54 - 50, 0, 13),
-		Text = State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS",
-		TextColor3 = WHITE,
-		TextSize = fsz(8.5),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = trHome(State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"),
+		TextColor3 = Color3.fromRGB(232, 226, 255),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, heroCard)
+		TextWrapped = true,
+		LayoutOrder = 1,
+	}, heroText)
+	make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 8.5 }, heroSub)
 
-	make("TextLabel", {
+	local chipRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(54, 31),
-		Size = UDim2.new(1, -54, 0, 13),
-		Text = "Engine: Hanx Hub • Place ID: " .. tostring(game.PlaceId),
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.5),
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = 2,
+	}, heroText)
+	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 5)
+	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	addChip(chipRow, "v4.0", 42, Color3.fromRGB(74, 48, 150), 0)
+	local tierChip, tierChipLbl = addChip(chipRow, State.IsVip and "VIP" or trHome("FREE"), 58, State.IsVip and Theme.AccentDeep or Color3.fromRGB(52, 44, 96), 1)
+	addChip(chipRow, "HANX HUB", 76, Color3.fromRGB(44, 32, 96), 2)
+
+	local heroMeta = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = "Place ID: " .. tostring(game.PlaceId) .. " • Engine: Hanx Hub",
+		TextColor3 = Color3.fromRGB(186, 174, 226),
+		TextSize = fsz(9),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, heroCard)
+		TextWrapped = true,
+		LayoutOrder = 3,
+	}, heroText)
+	make("UITextSizeConstraint", { MaxTextSize = 9.5, MinTextSize = 7.5 }, heroMeta)
 
-	local tierBadge = make("Frame", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(42, 18),
-		BackgroundColor3 = State.IsVip and Theme.Accent or Theme.Control,
-		BackgroundTransparency = 0.1,
-		BorderSizePixel = 0,
-	}, heroCard)
-	corner(tierBadge, 99)
-	local tierBadgeLabel = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Text = State.IsVip and "VIP" or "FREE",
-		TextColor3 = WHITE,
-		TextSize = fsz(8.5),
-		Font = Enum.Font.GothamBold,
-	}, tierBadge)
-
+	-- ===== SESSION & QUICK ACTIONS =====
 	local quickCard = make("Frame", {
-		Name = "QuickCard",
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 74),
+		Name = "HomeQuickActions",
+		BackgroundColor3 = Color3.fromRGB(36, 21, 84),
+		BackgroundTransparency = 0.16,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ClipsDescendants = true,
+		LayoutOrder = nextOrder(GUIRefs.LeftColumn),
 	}, GUIRefs.LeftColumn)
-	corner(quickCard, 14)
-	stroke(quickCard, Theme.Stroke, 1.05, 0.4)
-	pad(quickCard, 10, 10, 8, 8)
+	corner(quickCard, 22)
+	stroke(quickCard, Color3.fromRGB(150, 120, 250), 1, 0.45)
+	pad(quickCard, 12, 12, 10, 10)
+	listLayout(quickCard, Enum.FillDirection.Vertical, 5)
 
-	addIcon(quickCard, "sparkles", 13, WHITE, UDim2.fromOffset(0, 2))
-	make("TextLabel", {
+	local quickGrad = Instance.new("UIGradient")
+	quickGrad.Rotation = 25
+	quickGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(52, 30, 118)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 15, 64)),
+	})
+	quickGrad.Parent = quickCard
+	do
+		local ti = TweenInfo.new(10, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(quickGrad, ti, { Rotation = quickGrad.Rotation + 360 })
+		t:Play()
+	end
+
+	local quickTitleRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -18, 0, 14),
+		Size = UDim2.new(1, 0, 0, 24),
+		LayoutOrder = 0,
+	}, quickCard)
+	local quickTitleLayout = listLayout(quickTitleRow, Enum.FillDirection.Horizontal, 7)
+	quickTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local quickBadge = make("Frame", {
+		BackgroundColor3 = Theme.AccentDeep,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(22, 22),
+		LayoutOrder = 0,
+	}, quickTitleRow)
+	corner(quickBadge, 8)
+	stroke(quickBadge, Color3.fromRGB(190, 168, 255), 1, 0.45)
+	addIcon(quickBadge, "sparkles", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local quickTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -30, 1, 0),
 		Text = "SESSION & QUICK ACTIONS",
 		TextColor3 = WHITE,
-		TextSize = fsz(10),
+		TextSize = fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, quickCard)
+		LayoutOrder = 1,
+	}, quickTitleRow)
+	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, quickTitle)
 
-	local sessionInfo = make("TextLabel", {
+	local statsRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 17),
-		Size = UDim2.new(1, 0, 0, 13),
-		Text = "Tier: FREE • Auto Load: OFF • ID: " .. tostring(LocalPlayer.UserId),
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.5),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		Size = UDim2.new(1, 0, 0, 46),
+		LayoutOrder = 1,
 	}, quickCard)
 
-	local copyIdBtn = make("TextButton", {
+	local function makeStatTile(titleText, iconName, pos, sizeX)
+		local tile = make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(58, 38, 122),
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			Position = pos,
+			Size = UDim2.new(sizeX, -4, 1, 0),
+		}, statsRow)
+		corner(tile, 12)
+		stroke(tile, Color3.fromRGB(140, 112, 236), 1, 0.5)
+		addIcon(tile, iconName, 10, Color3.fromRGB(198, 182, 250), UDim2.fromOffset(7, 6))
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(21, 5),
+			Size = UDim2.new(1, -24, 0, 10),
+			Text = titleText,
+			TextColor3 = Color3.fromRGB(180, 168, 224),
+			TextSize = fsz(8),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, tile)
+		local val = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(7, 17),
+			Size = UDim2.new(1, -12, 0, 18),
+			Text = "-",
+			TextColor3 = WHITE,
+			TextSize = fsz(11),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, tile)
+		return tile, val
+	end
+
+	local tierTile, tierVal = makeStatTile("TIER", "crown", UDim2.fromOffset(0, 0), 0.333)
+	local autoTile, autoVal = makeStatTile("AUTO LOAD", "zap", UDim2.new(0.333, 2, 0, 0), 0.333)
+	local idTile, idVal = makeStatTile("USER ID", "copy", UDim2.new(0.667, 4, 0, 0), 0.333)
+	idVal.Text = tostring(LocalPlayer.UserId)
+	idVal.TextSize = fsz(10)
+
+	local idCopyBtn = make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Control,
-		Position = UDim2.fromOffset(0, 36),
-		Size = UDim2.new(1, 0, 0, 26),
-		Text = "Copy User ID",
-		TextColor3 = WHITE,
-		TextSize = fsz(10),
-		Font = Enum.Font.GothamBold,
-	}, quickCard)
-	corner(copyIdBtn, 9)
-	local copyIdStroke = stroke(copyIdBtn, Theme.Stroke, 1, 0.4)
-	addHover(copyIdBtn, Theme.Control, Theme.Hover, copyIdStroke, WHITE)
-
-	trackConn(copyIdBtn.MouseButton1Click:Connect(function()
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+	}, idTile)
+	trackConn(idCopyBtn.MouseButton1Click:Connect(function()
 		copyToClip(tostring(LocalPlayer.UserId))
-		copyIdBtn.Text = "ID Copied"
-		task.delay(1.2, function()
-			if copyIdBtn and copyIdBtn.Parent then
-				copyIdBtn.Text = "Copy User ID"
+		idVal.Text = trHome("ID Copied")
+		idVal.TextColor3 = Color3.fromRGB(140, 242, 192)
+		task.delay(1.1, function()
+			if idVal and idVal.Parent then
+				idVal.Text = tostring(LocalPlayer.UserId)
+				idVal.TextColor3 = WHITE
 			end
 		end)
 	end))
 
-	table.insert(DynamicVipHooks, function(isVip, _, remSec)
-		if tierBadge and tierBadge.Parent then
-			tierBadge.BackgroundColor3 = isVip and Theme.Accent or Theme.Control
-			tierBadgeLabel.Text = isVip and "VIP" or "FREE"
+	table.insert(DynamicVipHooks, function(isVip)
+		if heroSub and heroSub.Parent then
+			heroSub.Text = trHome(isVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS")
 		end
-		if not sessionInfo or not sessionInfo.Parent then return end
-		local autoStr = FeatureState.AutoLoadEnabled and ("ON (" .. safeToString(FeatureState.AutoLoadSlotName, "default") .. ")") or "OFF"
-		local tierStr = isVip and (("VIP" .. ((remSec and remSec > 0) and (" " .. formatDuration(remSec)) or ""))) or "FREE"
-		sessionInfo.Text = "Tier: " .. tierStr .. " • Auto Load: " .. autoStr .. " • ID: " .. tostring(LocalPlayer.UserId)
+		if tierChipLbl and tierChipLbl.Parent and tierChip and tierChip.Parent then
+			tierChipLbl.Text = isVip and "VIP" or trHome("FREE")
+			tierChip.BackgroundColor3 = isVip and Theme.AccentDeep or Color3.fromRGB(52, 44, 96)
+		end
+		if tierVal and tierVal.Parent then
+			tierVal.Text = isVip and "VIP" or trHome("FREE")
+			tierVal.TextColor3 = isVip and Color3.fromRGB(255, 214, 120) or WHITE
+		end
+		if autoVal and autoVal.Parent then
+			local on = FeatureState.AutoLoadEnabled and true or false
+			autoVal.Text = on and ("ON • " .. tostring(safeToString(FeatureState.AutoLoadSlotName, "default"))) or "OFF"
+			autoVal.TextColor3 = on and Color3.fromRGB(140, 242, 192) or WHITE
+		end
 	end)
 
-	addLinkCard(GUIRefs.LeftColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube")
-
-	addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord")
-	addLinkCard(GUIRefs.RightColumn, "WEBSITE", "globe", HANX_ENDPOINTS.website, "Home / CopyWebsite")
-
-	local redeemCard = make("Frame", {
-		Name = "RedeemCard",
-		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 108),
-	}, GUIRefs.RightColumn)
-	corner(redeemCard, 14)
-	local redeemStroke = stroke(redeemCard, Theme.Stroke, 1.05, 0.4)
-	pad(redeemCard, 10, 10, 8, 8)
-
-	addIcon(redeemCard, "key-round", 13, WHITE, UDim2.fromOffset(0, 2))
-	make("TextLabel", {
+	local shortcutLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.new(1, -18, 0, 14),
-		Text = "REDEEM KEY",
-		TextColor3 = WHITE,
-		TextSize = fsz(10),
+		Size = UDim2.new(1, 0, 0, 12),
+		Text = "SHORTCUTS",
+		TextColor3 = Color3.fromRGB(186, 174, 226),
+		TextSize = fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 2,
+	}, quickCard)
+
+	local function addShortcut(parent, pageName, size, pos, order)
+		local pageObj
+		for _, pg in ipairs(GUIRefs.Pages or {}) do
+			if pg.Name == pageName then pageObj = pg break end
+		end
+		if not pageObj then return end
+		local accent = pageObj.Color or Color3.fromRGB(167, 139, 250)
+		local btn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Color3.fromRGB(44, 30, 98),
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			Size = size,
+			Position = pos,
+			LayoutOrder = order or 0,
+			Text = "",
+		}, parent)
+		corner(btn, 10)
+		local st = stroke(btn, accent, 1, 0.55)
+		local chip = make("Frame", {
+			BackgroundColor3 = accent,
+			BackgroundTransparency = 0.86,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(20, 20),
+			Position = UDim2.fromOffset(6, 4),
+		}, btn)
+		corner(chip, 7)
+		addIcon(chip, pageObj.Icon or "star", 11, accent, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(31, 0),
+			Size = UDim2.new(1, -45, 1, 0),
+			Text = pageName,
+			TextColor3 = WHITE,
+			TextSize = fsz(10),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, btn)
+		addIcon(btn, "chevron-right", 10, Color3.fromRGB(168, 156, 214), UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
+		trackConn(btn.MouseEnter:Connect(function()
+			tween(btn, { BackgroundTransparency = 0 }, 0.14)
+			st.Transparency = 0.25
+		end))
+		trackConn(btn.MouseLeave:Connect(function()
+			tween(btn, { BackgroundTransparency = 0.25 }, 0.18)
+			st.Transparency = 0.55
+		end))
+		trackConn(btn.MouseButton1Click:Connect(function()
+			goToPage(pageName)
+		end))
+	end
+
+	local rowA = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 3 }, quickCard)
+	addShortcut(rowA, "Survivor", UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0))
+	addShortcut(rowA, "Visuals", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
+
+	local rowB = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 4 }, quickCard)
+	addShortcut(rowB, "Killer", UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0))
+	addShortcut(rowB, "Misc", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
+
+	local rowC = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 5 }, quickCard)
+	addShortcut(rowC, "Config", UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 0))
+
+	-- ===== REDEEM KEY =====
+	local redeemCard = make("Frame", {
+		Name = "HomeRedeem",
+		BackgroundColor3 = Color3.fromRGB(42, 24, 96),
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = nextOrder(GUIRefs.RightColumn),
+	}, GUIRefs.RightColumn)
+	corner(redeemCard, 22)
+	local redeemStroke = stroke(redeemCard, Theme.Stroke, 1, 0.4)
+	pad(redeemCard, 12, 12, 10, 10)
+	listLayout(redeemCard, Enum.FillDirection.Vertical, 8)
+
+	local redeemGrad = Instance.new("UIGradient")
+	redeemGrad.Rotation = 25
+	redeemGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(60, 34, 132)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(32, 18, 78)),
+	})
+	redeemGrad.Parent = redeemCard
+	do
+		local ti = TweenInfo.new(9, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(redeemGrad, ti, { Rotation = redeemGrad.Rotation + 360 })
+		t:Play()
+	end
+
+	local redeemTitleRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 30),
+		LayoutOrder = 0,
 	}, redeemCard)
+	local redeemTitleLayout = listLayout(redeemTitleRow, Enum.FillDirection.Horizontal, 8)
+	redeemTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local redeemBadge = make("Frame", {
+		BackgroundColor3 = Theme.AccentDeep,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(28, 28),
+		LayoutOrder = 0,
+	}, redeemTitleRow)
+	corner(redeemBadge, 9)
+	stroke(redeemBadge, Color3.fromRGB(190, 168, 255), 1, 0.4)
+	addIcon(redeemBadge, "key-round", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+	local redeemTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -36, 1, 0),
+		Text = "REDEEM KEY",
+		TextColor3 = WHITE,
+		TextSize = fsz(13),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 1,
+	}, redeemTitleRow)
+	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, redeemTitle)
+
+	local keyWrap = make("Frame", {
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 34),
+		LayoutOrder = 1,
+	}, redeemCard)
+	corner(keyWrap, 10)
+	local keyWrapStroke = stroke(keyWrap, Theme.Stroke, 1, 0.42)
+	addIcon(keyWrap, "key-round", 13, Color3.fromRGB(198, 186, 236), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
 
 	local keyInput = make("TextBox", {
 		ClearTextOnFocus = false,
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.25,
-		Position = UDim2.fromOffset(0, 21),
-		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(30, 0),
+		Size = UDim2.new(1, -40, 1, 0),
 		PlaceholderText = "HANX-XXXX-XXXX",
 		PlaceholderColor3 = Theme.Muted,
 		Text = State.Key,
 		TextColor3 = WHITE,
-		TextSize = fsz(10),
+		TextSize = fsz(12),
 		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextEditable = not State.RedeemLocked,
-	}, redeemCard)
-	corner(keyInput, 9)
-	local keyInputStroke = stroke(keyInput, Theme.Stroke, 1, 0.42)
+	}, keyWrap)
 
 	trackConn(keyInput.Focused:Connect(function()
-		tween(keyInput, { BackgroundColor3 = Theme.Hover }, 0.16)
-		tween(keyInputStroke, { Color = WHITE, Transparency = 0.2 }, 0.16)
+		tween(keyWrap, { BackgroundColor3 = Theme.Hover }, 0.16)
+		tween(keyWrapStroke, { Color = WHITE, Transparency = 0.2 }, 0.16)
 	end))
 	trackConn(keyInput.FocusLost:Connect(function()
-		tween(keyInput, { BackgroundColor3 = Theme.Control }, 0.2)
-		tween(keyInputStroke, { Color = Theme.Stroke, Transparency = 0.42 }, 0.2)
+		tween(keyWrap, { BackgroundColor3 = Theme.Control }, 0.2)
+		tween(keyWrapStroke, { Color = Theme.Stroke, Transparency = 0.42 }, 0.2)
 	end))
 
 	local redeemBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = State.RedeemLocked and Theme.AccentDeep or Theme.Accent,
-		Position = UDim2.fromOffset(0, 53),
-		Size = UDim2.new(1, 0, 0, 28),
-		Text = State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key",
+		Size = UDim2.new(1, 0, 0, 38),
+		Text = trHome(State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key"),
 		TextColor3 = WHITE,
-		TextSize = fsz(10),
+		TextSize = fsz(13),
 		Font = Enum.Font.GothamBold,
+		LayoutOrder = 2,
 	}, redeemCard)
-	corner(redeemBtn, 9)
+	corner(redeemBtn, 11)
+	luxFill(redeemBtn, Color3.fromRGB(146, 112, 255), Color3.fromRGB(92, 66, 206))
+
+	local statusBox = make("Frame", {
+		BackgroundColor3 = Theme.Control,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 3,
+	}, redeemCard)
+	corner(statusBox, 10)
+	stroke(statusBox, Theme.Stroke, 1, 0.55)
+	pad(statusBox, 9, 9, 6, 6)
 
 	local statusSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 84),
-		Size = UDim2.new(1, 0, 0, 13),
-		Text = State.StatusMsg,
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.5),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = trHome(State.StatusMsg),
+		TextColor3 = Color3.fromRGB(212, 204, 242),
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, redeemCard)
+		TextWrapped = true,
+	}, statusBox)
+	make("UITextSizeConstraint", { MaxTextSize = 10.5, MinTextSize = 8 }, statusSub)
 
 	local isBusy = false
 	local function syncHomeVip(isVip, expiringSoon, remSec, pulse)
@@ -7052,23 +7606,23 @@ local function buildHome()
 			redeemStroke.Color = WHITE
 			redeemBtn.BackgroundColor3 = pulse and Theme.Accent or Theme.AccentDeep
 			redeemBtn.TextColor3 = WHITE
-			redeemBtn.Text = "LOCKED • EXP " .. secLabel
-			statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("EXPIRING IN " .. secLabel)
+			redeemBtn.Text = trHome("LOCKED • EXP " .. secLabel)
+			statusSub.Text = trHome("EXPIRING IN " .. secLabel)
 			statusSub.TextColor3 = WHITE
 		elseif isVip then
 			redeemStroke.Color = WHITE
 			tween(redeemBtn, { BackgroundColor3 = Theme.AccentDeep }, 0.2)
 			redeemBtn.TextColor3 = WHITE
-			redeemBtn.Text = "LOCKED • SAVED VIP"
-			statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)((remSec and remSec > 0) and ("VIP SAVED • EXP: " .. formatDuration(remSec)) or State.StatusMsg)
+			redeemBtn.Text = trHome("LOCKED • SAVED VIP")
+			statusSub.Text = trHome((remSec and remSec > 0) and ("VIP SAVED • EXP: " .. formatDuration(remSec)) or State.StatusMsg)
 			statusSub.TextColor3 = WHITE
 		elseif not isBusy then
 			redeemStroke.Color = Theme.Stroke
 			tween(redeemBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
 			redeemBtn.TextColor3 = WHITE
-			redeemBtn.Text = "Redeem VIP Key"
-			statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(State.StatusMsg)
-			statusSub.TextColor3 = Theme.Muted
+			redeemBtn.Text = trHome("Redeem VIP Key")
+			statusSub.Text = trHome(State.StatusMsg)
+			statusSub.TextColor3 = Color3.fromRGB(212, 204, 242)
 		end
 	end
 
@@ -7079,8 +7633,8 @@ local function buildHome()
 		if State.IsVip == true or State.RedeemLocked == true or isBusy then return end
 		isBusy = true
 		local raw = keyInput.Text or ""
-		redeemBtn.Text = "Verifying..."
-		statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Checking ID bind, EXP & usage...")
+		redeemBtn.Text = trHome("Verifying...")
+		statusSub.Text = trHome("Checking ID bind, EXP & usage...")
 		statusSub.TextColor3 = WHITE
 		task.spawn(function()
 			local ok, msg = verifyKeyAgainstWeb(raw)
@@ -7088,9 +7642,9 @@ local function buildHome()
 			if not redeemBtn or not redeemBtn.Parent then return end
 			State.StatusMsg = msg
 			if not ok then
-				statusSub.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)(msg)
+				statusSub.Text = trHome(msg)
 				statusSub.TextColor3 = WHITE
-				redeemBtn.Text = "Redeem VIP Key"
+				redeemBtn.Text = trHome("Redeem VIP Key")
 				tween(redeemBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
 				redeemBtn.TextColor3 = WHITE
 			else
@@ -7099,8 +7653,12 @@ local function buildHome()
 			invokeCallback("Home / RedeemKey", { key = State.Key, valid = ok, message = msg })
 		end)
 	end))
-end
 
+	-- ===== LINKS =====
+	addLinkCard(GUIRefs.RightColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube", Color3.fromRGB(160, 44, 62))
+	addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord", Color3.fromRGB(64, 78, 170))
+	addLinkCard(GUIRefs.RightColumn, "WEBSITE", "globe", HANX_ENDPOINTS.website, "Home / CopyWebsite", Color3.fromRGB(44, 102, 150))
+end
 -- ======= HANX HUB: FULL VISUALS (ACCURATE GEN + SPECTRUM COLOR + MERGED) =====
 -- ============================================================================
 --=====FULL VISUALS & ESP FREE======----
@@ -9101,6 +9659,25 @@ local function buildMisc()
 		},
 	})
 	addFeatureRow(mLeft, {
+		Title = "Camera DBD V2",
+		Subtitle = "Kamera bebas 360° • jarak, tinggi, pitch, FOV • FREE",
+		Icon = "orbit",
+		Key = "Misc / CamDBDV2",
+		Vip = false,
+		SyncKey = "CamDBDV2",
+		GetState = function() return FeatureState.CamDBDV2 == true end,
+		Controls = {
+			{ Type = "slider", Label = "Jarak", Min = 6, Max = 20, Default = FeatureState.CamDBDV2Distance or 13, Suffix = "m", Decimals = 0, Key = "Misc / CamDBDV2Distance", GetState = function() return FeatureState.CamDBDV2Distance end },
+			{ Type = "slider", Label = "Tinggi", Min = 0, Max = 8, Default = FeatureState.CamDBDV2Height or 4.2, Suffix = "m", Decimals = 1, Key = "Misc / CamDBDV2Height", GetState = function() return FeatureState.CamDBDV2Height end },
+			{ Type = "slider", Label = "Smooth Jalan", Min = 0.02, Max = 0.6, Default = FeatureState.CamDBDV2RunSmooth or 0.1, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2RunSmooth", GetState = function() return FeatureState.CamDBDV2RunSmooth end },
+			{ Type = "slider", Label = "Smooth Lihat", Min = 0.02, Max = 0.9, Default = FeatureState.CamDBDV2LookSmooth or 0.28, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2LookSmooth", GetState = function() return FeatureState.CamDBDV2LookSmooth end },
+			{ Type = "slider", Label = "Sens", Min = 0.1, Max = 2, Default = FeatureState.CamDBDV2Sens or 0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2Sens", GetState = function() return FeatureState.CamDBDV2Sens end },
+			{ Type = "slider", Label = "Pitch Bawah", Min = -1.2, Max = 0, Default = FeatureState.CamDBDV2PitchMin or -0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMin", GetState = function() return FeatureState.CamDBDV2PitchMin end },
+			{ Type = "slider", Label = "Pitch Atas", Min = 0, Max = 1.2, Default = FeatureState.CamDBDV2PitchMax or 0.45, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMax", GetState = function() return FeatureState.CamDBDV2PitchMax end },
+			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return FeatureState.CamDBDV2FOV end },
+		},
+	})
+	addFeatureRow(mLeft, {
 		Title = "Anti AFK",
 		Subtitle = "Anti kick idle • FREE",
 		Icon = "clock",
@@ -10124,6 +10701,571 @@ end)()
 -- ============================================================================
 -- -- AUTO PARRY V2 (FREE + VIP) — attack-only trigger + anti fake hit + Killer FOV
 -- ============================================================================
+-- ============================================================================
+-- HANX NO FALL DAMAGE -- tahan health saat kena fall damage
+-- ============================================================================
+HanxNoFallDamage = (function()
+	local API = { On = false, CharConn = nil, HumConns = {}, LastVelY = setmetatable({}, { __mode = "k" }) }
+
+	local function clearHumConns()
+		for i = 1, #API.HumConns do
+			pcall(function() API.HumConns[i]:Disconnect() end)
+		end
+		table.clear(API.HumConns)
+	end
+
+	local function hookHumanoid(hum, char)
+		if not hum or not char then return end
+		local lastHealth = hum.Health
+
+		table.insert(API.HumConns, hum.StateChanged:Connect(function(_, new)
+			if not API.On then return end
+			if new == Enum.HumanoidStateType.Landed then
+				local preLandHealth = hum.Health
+				task.defer(function()
+					if not API.On or not hum or not hum.Parent then return end
+					if hum.Health < preLandHealth then
+						hum.Health = math.min(preLandHealth, hum.MaxHealth)
+					end
+				end)
+			end
+		end))
+
+		table.insert(API.HumConns, hum.HealthChanged:Connect(function(newHealth)
+			if not API.On then
+				lastHealth = newHealth
+				return
+			end
+			local dropped = lastHealth - newHealth
+			local root = char:FindFirstChild("HumanoidRootPart")
+			local velY = API.LastVelY[char]
+			if root then
+				local v = root.AssemblyLinearVelocity
+				velY = v and v.Y or velY
+			end
+			local fellFast = velY and velY < -60
+			if dropped > 0 and fellFast and hum:GetState() ~= Enum.HumanoidStateType.Dead then
+				local keep = lastHealth
+				task.defer(function()
+					if not API.On or not hum or not hum.Parent then return end
+					if hum.Health < keep then
+						hum.Health = math.min(keep, hum.MaxHealth)
+					end
+				end)
+			end
+			lastHealth = newHealth
+		end))
+	end
+
+	local function hookCharacter(char)
+		if not char then return end
+		clearHumConns()
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if hum then hookHumanoid(hum, char) end
+		table.insert(API.HumConns, char.ChildAdded:Connect(function(child)
+			if API.On and child:IsA("Humanoid") then hookHumanoid(child, char) end
+		end))
+		if root then
+			table.insert(API.HumConns, RunService.Heartbeat:Connect(function()
+				if not API.On or not char.Parent then return end
+				local hrp = char:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					local v = hrp.AssemblyLinearVelocity
+					API.LastVelY[char] = v and v.Y or 0
+				end
+			end))
+		end
+	end
+
+	function API.Set(on)
+		on = (on == true)
+		if API.On == on then return end
+		API.On = on
+		if on then
+			if LocalPlayer.Character then hookCharacter(LocalPlayer.Character) end
+			if not API.CharConn then
+				API.CharConn = LocalPlayer.CharacterAdded:Connect(function(char)
+					if API.On then hookCharacter(char) end
+				end)
+			end
+		else
+			clearHumConns()
+			if API.CharConn then
+				pcall(function() API.CharConn:Disconnect() end)
+				API.CharConn = nil
+			end
+		end
+	end
+
+	SharedEnv.HanxNoFallDamage = API
+	return API
+end)()
+
+-- ============================================================================
+-- HANX AUTO RUN (PC + MOBILE) -- otomatis lari terus
+-- ============================================================================
+HanxAutoRun = (function()
+	local GuiService = game:GetService("GuiService")
+	local UIS = game:GetService("UserInputService")
+	local API = {
+		PcOn = false,
+		MobileOn = false,
+		PcThread = nil,
+		MobileThread = nil,
+		RespawnConn = nil,
+	}
+
+	local VirtualInputManager = nil
+	pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
+
+	-- ===== PC: tahan LeftShift dengan beberapa cara, urut dari paling andal =====
+	local function pressShift(down)
+		-- Cara 1: keypress / keyrelease (kalau tersedia di perangkat)
+		if down then
+			local ok1 = pcall(function()
+				if type(keypress) == "function" then keypress(0x10) end
+			end)
+			if ok1 and type(keypress) == "function" then return end
+		else
+			pcall(function()
+				if type(keyrelease) == "function" then keyrelease(0x10) end
+			end)
+		end
+
+		-- Cara 2: tembak sinyal input keyboard langsung
+		local ok2 = pcall(function()
+			if type(firesignal) ~= "function" then error("no firesignal") end
+			local fakeInput = {
+				KeyCode = Enum.KeyCode.LeftShift,
+				UserInputType = Enum.UserInputType.Keyboard,
+				UserInputState = down and Enum.UserInputState.Begin or Enum.UserInputState.End,
+			}
+			if down then
+				firesignal(UIS.InputBegan, fakeInput, false)
+			else
+				firesignal(UIS.InputEnded, fakeInput, false)
+			end
+		end)
+		if ok2 then return end
+
+		-- Cara 3 (cadangan terakhir): VirtualInputManager
+		pcall(function()
+			if VirtualInputManager then
+				VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, LocalPlayer:GetMouse())
+			end
+		end)
+	end
+
+	local function startPc()
+		if API.PcThread then pcall(task.cancel, API.PcThread) end
+		API.PcThread = task.spawn(function()
+			while API.PcOn do
+				pressShift(true)
+				task.wait(0.1)
+			end
+			pressShift(false)
+			API.PcThread = nil
+		end)
+	end
+
+	local function stopPc()
+		API.PcOn = false
+		if API.PcThread then pcall(task.cancel, API.PcThread); API.PcThread = nil end
+		pressShift(false)
+	end
+
+	-- ===== Mobile: cari tombol sprint di layar, lalu tekan otomatis =====
+	local function getMobileSprintButton()
+		local pg = LocalPlayer:FindFirstChild("PlayerGui")
+		if not pg then return nil end
+		local mob = pg:FindFirstChild("Survivor-mob")
+		if not mob then return nil end
+		local controls = mob:FindFirstChild("Controls")
+		if not controls then return nil end
+		local sprint = controls:FindFirstChild("sprint")
+		if not sprint then return nil end
+		if sprint:IsA("GuiButton") then return sprint end
+		local icon = sprint:FindFirstChild("icon")
+		if icon and icon:IsA("GuiButton") then return icon end
+		if icon and icon.Parent and icon.Parent:IsA("GuiButton") then return icon.Parent end
+		if sprint.Parent and sprint.Parent:IsA("GuiButton") then return sprint.Parent end
+		return sprint
+	end
+
+	local function pressSprint()
+		local btn = getMobileSprintButton()
+		if not btn then return false end
+		pcall(function()
+			if type(firesignal) == "function" then
+				firesignal(btn.MouseButton1Click)
+				firesignal(btn.MouseButton1Down)
+				task.wait(0.04)
+				firesignal(btn.MouseButton1Up)
+			elseif VirtualInputManager and GuiService then
+				local pos = btn.AbsolutePosition
+				local size = btn.AbsoluteSize
+				local inset = GuiService:GetGuiInset()
+				local x = pos.X + size.X / 2 + inset.X
+				local y = pos.Y + size.Y / 2 + inset.Y
+				local id = 9901
+				VirtualInputManager:SendTouchEvent(id, 0, x, y)
+				task.wait(0.04)
+				VirtualInputManager:SendTouchEvent(id, 2, x, y)
+			end
+		end)
+		return true
+	end
+
+	local function isMoving()
+		local char = LocalPlayer.Character
+		if not char then return false end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.MoveDirection.Magnitude > 0.12 then return true end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local v = hrp.AssemblyLinearVelocity
+			if Vector3.new(v.X, 0, v.Z).Magnitude > 1.5 then return true end
+		end
+		return false
+	end
+
+	local function isCrouching()
+		local char = LocalPlayer.Character
+		if not char then return false end
+		return char:GetAttribute("Crouching") == true or char:GetAttribute("Crouchingserver") == true
+	end
+
+	local function isSprinting()
+		local char = LocalPlayer.Character
+		if not char then return false end
+		return char:GetAttribute("Sprinting") == true or char:GetAttribute("IsRunning") == true
+	end
+
+	local function startMobile()
+		if API.MobileThread then return end
+		API.MobileThread = task.spawn(function()
+			while API.MobileOn do
+				local moving = isMoving()
+				local crouching = isCrouching()
+				local sprinting = isSprinting()
+				if crouching then
+					if sprinting then pressSprint() end
+				else
+					if moving and not sprinting then pressSprint()
+					elseif not moving and sprinting then pressSprint() end
+				end
+				task.wait(0.12)
+			end
+			if isSprinting() then pressSprint() end
+			API.MobileThread = nil
+		end)
+	end
+
+	local function stopMobile()
+		API.MobileOn = false
+	end
+
+	local function ensureRespawn()
+		if not API.RespawnConn then
+			API.RespawnConn = LocalPlayer.CharacterAdded:Connect(function()
+				task.wait(1)
+				if API.PcOn then startPc() end
+				if API.MobileOn then API.MobileThread = nil; startMobile() end
+			end)
+		end
+	end
+
+	function API.SetPC(v)
+		ensureRespawn()
+		v = (v == true)
+		API.PcOn = v
+		if v then startPc() else stopPc() end
+	end
+
+	function API.SetMobile(v)
+		ensureRespawn()
+		v = (v == true)
+		API.MobileOn = v
+		if v then startMobile() else stopMobile() end
+	end
+
+	function API.Set(v)
+		v = (v == true)
+		API.SetPC(v)
+		API.SetMobile(v)
+	end
+
+	SharedEnv.HanxAutoRun = API
+	return API
+end)()
+
+-- ============================================================================
+-- HANX ANTI SLOW VAULT -- hapus tag SlowVault + paksa SurvivorVault fast tier
+-- ============================================================================
+HanxAntiSlowVault = (function()
+	local API = { On = false, TagConn = nil, Mod = nil, OrigEval = nil }
+
+	local function applyForceFast(on)
+		pcall(function()
+			if not API.Mod then
+				local rs = game:GetService("ReplicatedStorage")
+				local m = rs:FindFirstChild("Modules")
+				m = m and m:FindFirstChild("Survivors")
+				m = m and m:FindFirstChild("SurvivorVault")
+				if not m then return end
+				local ok, mod = pcall(require, m)
+				if not ok or type(mod) ~= "table" then return end
+				API.Mod = mod
+				API.OrigEval = mod.evaluate
+			end
+			if on then
+				API.Mod.evaluate = function() return true, "ready", 3 end
+			else
+				API.Mod.evaluate = API.OrigEval
+			end
+		end)
+	end
+
+	function API.Set(on)
+		on = (on == true)
+		if API.On == on then return end
+		API.On = on
+		local cs = game:GetService("CollectionService")
+		if on then
+			for _, v in ipairs(cs:GetTagged("SlowVault")) do
+				pcall(function() cs:RemoveTag(v, "SlowVault") end)
+			end
+			if API.TagConn then pcall(function() API.TagConn:Disconnect() end) end
+			API.TagConn = cs:GetInstanceAddedSignal("SlowVault"):Connect(function(inst)
+				if API.On then pcall(function() cs:RemoveTag(inst, "SlowVault") end) end
+			end)
+		else
+			if API.TagConn then pcall(function() API.TagConn:Disconnect() end); API.TagConn = nil end
+		end
+		applyForceFast(on)
+	end
+
+	SharedEnv.HanxAntiSlowVault = API
+	return API
+end)()
+
+-- ============================================================================
+-- HANX AUTO DODGE -- Crouch (animasi killer) + Spear (proyektil Veil)
+-- ============================================================================
+HanxAutoDodge = (function()
+	if SharedEnv.HanxAutoDodge and type(SharedEnv.HanxAutoDodge.Destroy) == "function" then
+		pcall(SharedEnv.HanxAutoDodge.Destroy)
+	end
+
+	local API = {}
+	local alive = true
+	local conns = {}
+	local function track(c)
+		if c then table.insert(conns, c) end
+		return c
+	end
+
+	local CFG = {
+		Crouch = false,
+		Spear = false,
+		CrouchRange = 40,
+		CrouchHold = 1.2,
+		SpearStep = 8,
+		SpearHold = 1,
+	}
+
+	-- animasi serangan killer yang memicu crouch dodge
+	local CROUCH_ANIM_ID = "100014992013740"
+
+	local function remote(...)
+		local node = ReplicatedStorage
+		for _, name in ipairs({ ... }) do
+			node = node and node:FindFirstChild(name)
+		end
+		return node
+	end
+
+	local function isKillerPlayer(plr)
+		if not plr then return false end
+		if plr.Team and plr.Team.Name == "Killer" then return true end
+		local ok, role = pcall(function() return plr:GetAttribute("Role") end)
+		return ok and role ~= nil and string.lower(tostring(role)) == "killer"
+	end
+
+	-- ===== AUTO DODGE CROUCH =====
+	local crouchUntil = 0
+	local crouchRunning = false
+
+	local function pressCrouchBtn()
+		pcall(function()
+			local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			local mob = pg and pg:FindFirstChild("Survivor-mob")
+			local ctrl = mob and mob:FindFirstChild("Controls")
+			local btn = ctrl and ctrl:FindFirstChild("crouch")
+			if btn and typeof(firesignal) == "function" then
+				firesignal(btn.MouseButton1Click)
+			end
+		end)
+	end
+
+	local function triggerCrouch()
+		-- trigger beruntun cuma memperpanjang waktu crouch, bukan numpuk loop
+		crouchUntil = math.max(crouchUntil, tick() + CFG.CrouchHold)
+		if crouchRunning then return end
+		crouchRunning = true
+		task.spawn(function()
+			local c = LocalPlayer.Character
+			if not c then
+				crouchRunning = false
+				return
+			end
+			local hum = c:FindFirstChildOfClass("Humanoid")
+			local changeAttr = remote("Remotes", "Mechanics", "ChangeAttribute")
+			local run = remote("Remotes", "Chase", "Runevent")
+
+			pcall(function() c:SetAttribute("Crouching", true) end)
+			if changeAttr then pcall(function() changeAttr:FireServer("Crouchingserver", true) end) end
+			if run then pcall(function() run:FireServer(c, false) end) end
+			if hum then pcall(function() hum:ChangeState(Enum.HumanoidStateType.Landed) end) end
+			pressCrouchBtn()
+
+			while alive and tick() < crouchUntil and c.Parent do
+				if changeAttr then pcall(function() changeAttr:FireServer("Crouchingserver", true) end) end
+				task.wait(0.1)
+			end
+
+			pcall(function() c:SetAttribute("Crouching", false) end)
+			if changeAttr then pcall(function() changeAttr:FireServer("Crouchingserver", false) end) end
+			if hum then pcall(function() hum:ChangeState(Enum.HumanoidStateType.Landed) end) end
+			pressCrouchBtn()
+			crouchRunning = false
+		end)
+	end
+
+	local watchedChars = setmetatable({}, { __mode = "k" })
+	local watchedAnimators = setmetatable({}, { __mode = "k" })
+
+	local function attachAnimator(killerChar, animator)
+		if not animator or watchedAnimators[animator] then return end
+		watchedAnimators[animator] = true
+		track(animator.AnimationPlayed:Connect(function(animTrack)
+			if not alive or not CFG.Crouch then return end
+			local animation = animTrack and animTrack.Animation
+			local animId = animation and animation.AnimationId or ""
+			if string.match(animId, "%d+") ~= CROUCH_ANIM_ID then return end
+
+			local myChar = LocalPlayer.Character
+			if not myChar then return end
+			local state = myChar:GetAttribute("State")
+			if myChar:GetAttribute("Knocked") == true
+				or myChar:GetAttribute("IsHooked") == true
+				or state == "Downed" or state == "Dead" then
+				return
+			end
+
+			local myRoot = myChar:FindFirstChild("HumanoidRootPart")
+			local kRoot = killerChar and killerChar:FindFirstChild("HumanoidRootPart")
+			if myRoot and kRoot and (myRoot.Position - kRoot.Position).Magnitude <= CFG.CrouchRange then
+				triggerCrouch()
+			end
+		end))
+	end
+
+	local function attachCharacter(killerChar)
+		if not killerChar or watchedChars[killerChar] then return end
+		watchedChars[killerChar] = true
+		task.spawn(function()
+			local humanoid = killerChar:FindFirstChildOfClass("Humanoid") or killerChar:WaitForChild("Humanoid", 5)
+			if not humanoid then return end
+			local animator = humanoid:FindFirstChildOfClass("Animator") or humanoid:WaitForChild("Animator", 5)
+			if animator then attachAnimator(killerChar, animator) end
+			track(humanoid.ChildAdded:Connect(function(child)
+				if child:IsA("Animator") then attachAnimator(killerChar, child) end
+			end))
+		end)
+	end
+
+	local function watchPlayer(player)
+		if player == LocalPlayer then return end
+		local function tryAttach()
+			if isKillerPlayer(player) and player.Character then
+				attachCharacter(player.Character)
+			end
+		end
+		track(player.CharacterAdded:Connect(function()
+			task.wait(0.2)
+			tryAttach()
+		end))
+		track(player:GetPropertyChangedSignal("Team"):Connect(tryAttach))
+		tryAttach()
+	end
+
+	for _, p in ipairs(Players:GetPlayers()) do watchPlayer(p) end
+	track(Players.PlayerAdded:Connect(watchPlayer))
+
+	-- ===== AUTO DODGE SPEAR =====
+	local dodging = false
+
+	track(workspace.ChildAdded:Connect(function(child)
+		if not alive or not CFG.Spear or not child or child.Name ~= "Spearprojectile" then return end
+		if not LocalPlayer.Team or isKillerPlayer(LocalPlayer) then return end
+
+		task.spawn(function()
+			if dodging then return end
+			local char = LocalPlayer.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if not root then return end
+
+			task.wait(0.05)
+			local mainPart = child:WaitForChild("Hitbox", 1) or child:WaitForChild("Spear1", 1)
+				or child.PrimaryPart or child:FindFirstChildWhichIsA("BasePart")
+			if not mainPart then return end
+
+			task.wait()
+			local originPos = mainPart.Position
+			local spearDir = mainPart.CFrame.UpVector
+			local toPlayer = root.Position - originPos
+			if toPlayer.Magnitude < 0.1 then return end
+
+			if spearDir:Dot(toPlayer.Unit) > 0.85 then
+				dodging = true
+
+				local side = spearDir:Cross(Vector3.yAxis)
+				if side.Magnitude < 0.1 then side = root.CFrame.RightVector end
+				side = side.Unit
+				local sign = (toPlayer:Dot(side) >= 0) and 1 or -1
+				local offset = side * (CFG.SpearStep * sign)
+
+				root.CFrame = root.CFrame + offset
+				task.wait(CFG.SpearHold)
+				if root and root.Parent then root.CFrame = root.CFrame - offset end
+				dodging = false
+			end
+		end)
+	end))
+
+	function API.SetCrouch(v) CFG.Crouch = (v == true) end
+	function API.SetSpear(v) CFG.Spear = (v == true) end
+	function API.SetCrouchRange(n) CFG.CrouchRange = math.clamp(tonumber(n) or 40, 5, 120) end
+	function API.SetCrouchHold(n) CFG.CrouchHold = math.clamp(tonumber(n) or 1.2, 0.2, 4) end
+	function API.SetSpearStep(n) CFG.SpearStep = math.clamp(tonumber(n) or 8, 3, 20) end
+	function API.SetSpearHold(n) CFG.SpearHold = math.clamp(tonumber(n) or 1, 0.3, 3) end
+	function API.GetConfig() return CFG end
+
+	function API.Destroy()
+		alive = false
+		CFG.Crouch = false
+		CFG.Spear = false
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+		conns = {}
+		if SharedEnv.HanxAutoDodge == API then SharedEnv.HanxAutoDodge = nil end
+	end
+
+	SharedEnv.HanxAutoDodge = API
+	return API
+end)()
+
 HanxAutoParryV2 = (function()
 	local engine = {
 		Enabled = false,
@@ -10927,16 +12069,53 @@ HanxAutoParryV2 = (function()
 
 	function HanxAutoParry:TriggerDelayed(killerChar, track)
 		if not self.Enabled or not hasParryTool() then return false end
-		local rawSec = math.clamp(tonumber(self.DelayMs) or 0, 0, 350) / 1000
+		local rawSec = math.clamp(tonumber(self.DelayMs) or 0, -200, 350) / 1000
 		local pingComp = self.PingComp and (self:GetPingSec() * 0.85) or 0
 
 		-- Timing pas frame kena: jangan parry di awal animasi. Tunggu sampai animasi mendekati
 		-- momen pukulan (TimePosition), baru tambah Delay + kompensasi ping milik user.
+		-- VIP: pantau kontak tiap frame. Dagger baru keluar saat serangan benar-benar valid
+		-- mengenai badan kita (killer sudah masuk jarak kontak / frame pukulan), jadi tidak
+		-- keluar keduluan dan tidak telat.
+		if self.StrictBody then
+			local startT = tick()
+			task.spawn(function()
+				local extraDelay = rawSec - pingComp
+				local earlyShift = extraDelay < 0 and extraDelay or 0
+				local lateWait = extraDelay > 0 and extraDelay or 0
+				while true do
+					if not self.Enabled or not hasParryTool() then return end
+					if track and not track.IsPlaying then return end
+					if not killerChar or not killerChar.Parent then return end
+					local myChar = LocalPlayer and LocalPlayer.Character
+					local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+					local kHRP = killerChar:FindFirstChild("HumanoidRootPart")
+					if not hasAliveHealth(myChar) or not myHRP or not kHRP then return end
+					local tpNow = 0
+					if track then pcall(function() tpNow = track.TimePosition or 0 end) end
+					if tpNow > 0.95 or (tick() - startT) > 1.1 then return end
+					local pingNow = self:GetPingSec()
+					local rawDist = (kHRP.Position - myHRP.Position).Magnitude
+					-- Jangkauan serangan killer di game ini sekitar 4-5 studs dari badan, jadi jangan
+					-- tunggu terlalu mepet. Cukup animasi sudah jalan sedikit + badan valid (IsThreatInRange).
+					local contactDist = 4.6 + math.clamp(pingNow * 1.5, 0, 0.8) + (earlyShift < 0 and (-earlyShift * 6) or 0)
+					local inContact = (rawDist <= contactDist) and (tpNow >= math.max(0, 0.06 + earlyShift))
+					local atStrike = tpNow >= math.max(0, 0.20 + earlyShift)
+					if inContact or atStrike then
+						if self:IsThreatInRange(kHRP, myHRP, kHRP.AssemblyLinearVelocity, killerChar, track) then
+							if lateWait > 0.012 then task.wait(lateWait) end
+							if self:ExecuteNow(killerChar, track) then return end
+						end
+					end
+					RunService.Heartbeat:Wait()
+				end
+			end)
+			return true
+		end
 		local tp = 0
 		if track then pcall(function() tp = track.TimePosition or 0 end) end
-		-- VIP: begitu animasi serangan killer terdeteksi, langsung dagger/parry (tanpa tunggu frame pukulan).
-		-- Free: tetap tunggu mendekati frame pukulan.
-		local strikeSec = self.StrictBody and 0 or 0.22
+		-- Free: tunggu sampai animasi serangan mendekati frame pukulan.
+		local strikeSec = 0.22
 		local untilStrike = math.max(0, strikeSec - tp)
 		local delaySec = math.max(0, untilStrike + rawSec - pingComp)
 		if delaySec <= 0.012 then return self:ExecuteNow(killerChar, track) end
@@ -11659,7 +12838,7 @@ HanxAutoParryV2 = (function()
 			engine.StrictBody = true
 			engine.AnyDirection = true
 			engine.Range = safeClamp(tonumber(fs.AutoParryV2VipRange) or 6, 4, 12)
-			engine.DelayMs = safeClamp(tonumber(fs.AutoParryV2VipDelay) or 0, 0, 350)
+			engine.DelayMs = safeClamp(tonumber(fs.AutoParryV2VipDelay) or 0, -200, 350)
 			engine.CircleVisible = (fs.AutoParryV2VipRing ~= false)
 			engine.PingComp = (fs.AutoParryV2VipPing ~= false)
 			engine.AutoDagger = true
@@ -11857,6 +13036,42 @@ local function buildSurvivor()
 		FeatureState.AutoParryV2FreeTraceLen = safeClamp(tonumber(v) or 50, 10, 100)
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
+	Callbacks["Survivor / AutoRun"] = function(v)
+		FeatureState.AutoRun = (v == true)
+		if HanxAutoRun then HanxAutoRun.Set(FeatureState.AutoRun) end
+	end
+	Callbacks["Survivor / AutoDodgeCrouch"] = function(v)
+		FeatureState.AutoDodgeCrouch = (v == true)
+		if HanxAutoDodge then HanxAutoDodge.SetCrouch(FeatureState.AutoDodgeCrouch) end
+	end
+	Callbacks["Survivor / AutoDodgeSpear"] = function(v)
+		FeatureState.AutoDodgeSpear = (v == true)
+		if HanxAutoDodge then HanxAutoDodge.SetSpear(FeatureState.AutoDodgeSpear) end
+	end
+	Callbacks["Survivor / AutoDodgeCrouchRange"] = function(v)
+		FeatureState.AutoDodgeCrouchRange = safeClamp(tonumber(v) or 40, 5, 120)
+		if HanxAutoDodge then HanxAutoDodge.SetCrouchRange(FeatureState.AutoDodgeCrouchRange) end
+	end
+	Callbacks["Survivor / AutoDodgeCrouchHold"] = function(v)
+		FeatureState.AutoDodgeCrouchHold = safeClamp(tonumber(v) or 1.2, 0.2, 4)
+		if HanxAutoDodge then HanxAutoDodge.SetCrouchHold(FeatureState.AutoDodgeCrouchHold) end
+	end
+	Callbacks["Survivor / AutoDodgeSpearStep"] = function(v)
+		FeatureState.AutoDodgeSpearStep = safeClamp(tonumber(v) or 8, 3, 20)
+		if HanxAutoDodge then HanxAutoDodge.SetSpearStep(FeatureState.AutoDodgeSpearStep) end
+	end
+	Callbacks["Survivor / AutoDodgeSpearHold"] = function(v)
+		FeatureState.AutoDodgeSpearHold = safeClamp(tonumber(v) or 1, 0.3, 3)
+		if HanxAutoDodge then HanxAutoDodge.SetSpearHold(FeatureState.AutoDodgeSpearHold) end
+	end
+	Callbacks["Survivor / AntiSlowVault"] = function(v)
+		FeatureState.AntiSlowVault = (v == true)
+		if HanxAntiSlowVault then HanxAntiSlowVault.Set(FeatureState.AntiSlowVault) end
+	end
+	Callbacks["Survivor / NoFallDamage"] = function(v)
+		FeatureState.NoFallDamage = (v == true)
+		if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
+	end
 	Callbacks["Survivor / AutoParryV2Vip"] = function(v)
 		FeatureState.AutoParryV2VipEnable = (v == true) and isVipUnlocked()
 		if HanxAutoParryV2 then HanxAutoParryV2.SetVip(FeatureState.AutoParryV2VipEnable) end
@@ -11866,7 +13081,7 @@ local function buildSurvivor()
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
 	Callbacks["Survivor / AutoParryV2VipDelay"] = function(v)
-		FeatureState.AutoParryV2VipDelay = safeClamp(tonumber(v) or 0, 0, 350)
+		FeatureState.AutoParryV2VipDelay = safeClamp(tonumber(v) or 0, -200, 350)
 		if HanxAutoParryV2 then HanxAutoParryV2.Refresh() end
 	end
 	Callbacks["Survivor / AutoParryV2VipRing"] = function(v)
@@ -13745,6 +14960,89 @@ local function buildSurvivor()
 		},
 	})
 
+	local autoRunSec = sectionCard(GUIRefs.LeftColumn, "AUTO RUN")
+	addFeatureRow(autoRunSec, {
+		Title = "Auto Run",
+		Subtitle = "PC: tahan Shift • HP: tombol sprint otomatis • FREE",
+		Icon = "footprints",
+		Key = "Survivor / AutoRun",
+		Vip = false,
+		SyncKey = "AutoRun",
+		GetState = function() return FeatureState.AutoRun == true end,
+		OnToggle = function(v)
+			FeatureState.AutoRun = (v == true)
+			if HanxAutoRun then HanxAutoRun.Set(FeatureState.AutoRun) end
+		end,
+	})
+
+	local autoDodgeCrouchSec = sectionCard(GUIRefs.LeftColumn, "AUTO DODGE CROUCH")
+	addFeatureRow(autoDodgeCrouchSec, {
+		Title = "Auto Dodge Crouch",
+		Subtitle = "Crouch otomatis saat killer pakai animasi serangan • FREE",
+		Icon = "shield",
+		Key = "Survivor / AutoDodgeCrouch",
+		Vip = false,
+		SyncKey = "AutoDodgeCrouch",
+		GetState = function() return FeatureState.AutoDodgeCrouch == true end,
+		OnToggle = function(v)
+			FeatureState.AutoDodgeCrouch = (v == true)
+			if HanxAutoDodge then HanxAutoDodge.SetCrouch(FeatureState.AutoDodgeCrouch) end
+		end,
+		Controls = {
+			{ Type = "slider", Label = "Crouch Range", Min = 5, Max = 120, Default = 40, Suffix = " studs", Key = "Survivor / AutoDodgeCrouchRange", GetState = function() return FeatureState.AutoDodgeCrouchRange or 40 end },
+			{ Type = "slider", Label = "Crouch Hold", Min = 0.2, Max = 4, Decimals = 1, Default = 1.2, Suffix = " s", Key = "Survivor / AutoDodgeCrouchHold", GetState = function() return FeatureState.AutoDodgeCrouchHold or 1.2 end },
+		},
+	})
+
+	local autoDodgeSpearSec = sectionCard(GUIRefs.LeftColumn, "AUTO DODGE SPEAR")
+	addFeatureRow(autoDodgeSpearSec, {
+		Title = "Auto Dodge Spear",
+		Subtitle = "Geser samping otomatis saat tombak Veil mengarah ke kamu • FREE",
+		Icon = "zap",
+		Key = "Survivor / AutoDodgeSpear",
+		Vip = false,
+		SyncKey = "AutoDodgeSpear",
+		GetState = function() return FeatureState.AutoDodgeSpear == true end,
+		OnToggle = function(v)
+			FeatureState.AutoDodgeSpear = (v == true)
+			if HanxAutoDodge then HanxAutoDodge.SetSpear(FeatureState.AutoDodgeSpear) end
+		end,
+		Controls = {
+			{ Type = "slider", Label = "Spear Step", Min = 3, Max = 20, Default = 8, Suffix = " studs", Key = "Survivor / AutoDodgeSpearStep", GetState = function() return FeatureState.AutoDodgeSpearStep or 8 end },
+			{ Type = "slider", Label = "Spear Hold", Min = 0.3, Max = 3, Decimals = 1, Default = 1, Suffix = " s", Key = "Survivor / AutoDodgeSpearHold", GetState = function() return FeatureState.AutoDodgeSpearHold or 1 end },
+		},
+	})
+
+	local antiSlowSec = sectionCard(GUIRefs.LeftColumn, "ANTI SLOW VAULT")
+	addFeatureRow(antiSlowSec, {
+		Title = "Anti Slow Vault",
+		Subtitle = "Hapus efek vault lambat, vault selalu cepat • FREE",
+		Icon = "wind",
+		Key = "Survivor / AntiSlowVault",
+		Vip = false,
+		SyncKey = "AntiSlowVault",
+		GetState = function() return FeatureState.AntiSlowVault == true end,
+		OnToggle = function(v)
+			FeatureState.AntiSlowVault = (v == true)
+			if HanxAntiSlowVault then HanxAntiSlowVault.Set(FeatureState.AntiSlowVault) end
+		end,
+	})
+
+	local noFallSec = sectionCard(GUIRefs.LeftColumn, "NO FALL DAMAGE")
+	addFeatureRow(noFallSec, {
+		Title = "No Fall Damage",
+		Subtitle = "Tahan damage jatuh (health tidak berkurang) • FREE",
+		Icon = "shield",
+		Key = "Survivor / NoFallDamage",
+		Vip = false,
+		SyncKey = "NoFallDamage",
+		GetState = function() return FeatureState.NoFallDamage == true end,
+		OnToggle = function(v)
+			FeatureState.NoFallDamage = (v == true)
+			if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
+		end,
+	})
+
 	local ap2FreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY V2 (FREE)")
 	addFeatureRow(ap2FreeSec, {
 		Title = "Auto Parry V2 (Free)",
@@ -14058,7 +15356,7 @@ local function buildSurvivor()
 		end,
 		Controls = {
 			{ Type = "slider", Label = "Parry Range", Min = 4, Max = 12, Default = 6, Suffix = " studs", Key = "Survivor / AutoParryV2VipRange", GetState = function() return FeatureState.AutoParryV2VipRange or 6 end },
-			{ Type = "slider", Label = "Parry Delay", Min = 0, Max = 350, Default = 0, Suffix = " ms", Key = "Survivor / AutoParryV2VipDelay", GetState = function() return FeatureState.AutoParryV2VipDelay or 0 end },
+			{ Type = "slider", Label = "Parry Timing", Min = -200, Max = 350, Default = 0, Suffix = " ms", Key = "Survivor / AutoParryV2VipDelay", GetState = function() return FeatureState.AutoParryV2VipDelay or 0 end },
 			{ Type = "toggle", Label = "Range Circle", Default = true, Key = "Survivor / AutoParryV2VipRing", GetState = function() return FeatureState.AutoParryV2VipRing ~= false end },
 			{ Type = "toggle", Label = "Ping Compensation", Default = true, Key = "Survivor / AutoParryV2VipPing", GetState = function() return FeatureState.AutoParryV2VipPing ~= false end },
 			{ Type = "toggle", Label = "Killer FOV Trace Line", Default = false, Key = "Survivor / AutoParryV2VipLine", GetState = function() return FeatureState.AutoParryV2VipLine == true end },
@@ -14587,15 +15885,16 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	end
 
 	local now = os.clock()
-	if GUIRefs.ProfileGlowGrads and (not GUIRefs.ScreenGui or GUIRefs.ScreenGui.Enabled) then
-		-- warna cincin ganti real time, cahayanya muter mengelilingi kartu profil
-		local hue = (now * 0.16) % 1
-		local ringCol = Color3.fromHSV(hue, 0.55, 1)
-		if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
-		if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
-	end
-	if GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled then
-		-- kilau teks HANX HUB jalan maju mundur
+	local uiVisible = (GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled)
+	-- Efek dekoratif hanya jalan saat panel terlihat dan dibatasi 30 fps (hemat saat fitur banyak nyala).
+	if uiVisible and (now - (GUIRefs.lastDecorUpdate or 0)) >= 0.033 then
+		GUIRefs.lastDecorUpdate = now
+		if GUIRefs.ProfileGlowGrads then
+			local hue = (now * 0.16) % 1
+			local ringCol = Color3.fromHSV(hue, 0.55, 1)
+			if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
+			if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
+		end
 		local shine = math.sin(now * 1.9) * 0.55
 		if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
 		if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
@@ -14613,6 +15912,9 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		end)
 		GUIRefs.PingLabel.Text = "PING: " .. tostring(pingMs) .. "ms"
 
-		tickVipState()
+		if uiVisible or (now - (GUIRefs.lastHiddenVipTick or 0)) >= 2 then
+			GUIRefs.lastHiddenVipTick = now
+			tickVipState()
+		end
 	end
 end))
