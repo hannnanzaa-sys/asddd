@@ -272,14 +272,12 @@ local State = {
 local FeatureState = {
 	PlayerESP          = false,
 	KillerOutline      = false,
-	AutoParry          = false,
 	Tracker            = false,
 	AntiAFK            = false,
 	AntiLag            = false,
 	BoostFPS           = false,
 	PingBooster        = false,
 	Fullbright         = false,
-	ParryLowFps        = false,
 	CamDBD             = false,
 	CamDBDSide         = 1,
 	CamDBDSideOffset   = 2.6,
@@ -287,6 +285,7 @@ local FeatureState = {
 	CamDBDZoom         = 9,
 	CamDBDFov          = 75,
 	CamDBDLean         = 0.35,
+	CamDBDDelay        = 24,
 	CamDBDFreeCursor   = false,
 	HDMode             = false,
 	TofFreeEnable      = false,
@@ -339,27 +338,14 @@ local FeatureState = {
 	TofVipPingComp      = 60,
 	TofVipDropComp      = 100,
 	SkipLoading        = false,
-	ParryFreeEnable    = false,
-	ParryFreeRange     = 14,
-	ParryFreeFace      = 8,
-	ParryFreeFaceOn    = false,
-	ParryFreeAggr      = 0,
-	ParryFreeRing      = false,
-	ParryVipEnable     = false,
-	ParryVipRange      = 16,
-	ParryVipDelayMs    = 0,
-	ParryVipExtend     = 6,
-	ParryVipFace       = 9,
-	ParryVipPingComp   = 75,
-	ParryVipOffset     = 0,
-	ParryVipRing       = false,
-	ParryVipWarn       = true,
-	ParryVipAntiFake   = true,
-	ParryVipAntiMiss   = true,
-	ParryVipPing       = true,
-	ParryVipHighPing   = false,
-	ParryVipNewAnim    = false,
-	ParryVipAggr       = false,
+	AutoParryFreeEnable = false,
+	AutoParryFreeRange  = 5,
+	AutoParryFreeTiming = 150,
+	AutoParryVipEnable  = false,
+	AutoParryVipRange   = 5,
+	AutoParryVipTiming  = 150,
+	AutoParryVipHitbox  = false,
+	AutoParryVipPing    = 0,
 	ActiveSlotName     = "default",
 	AutoLoadEnabled    = false,
 	AutoLoadSlotName   = "default",
@@ -769,7 +755,7 @@ end
 
 --=====CONFIG MANAGER FREE======----
 local ConfigManager = {}
-local CounterParryFree, CounterParryVIP, HanxMoonwalk
+local HanxMoonwalk
 do
 	local FOLDER_NAME = VIP_FOLDER_NAME
 	local AUTO_FILE = FOLDER_NAME .. "/autoload_" .. tostring(LocalPlayer.UserId) .. ".json"
@@ -807,7 +793,6 @@ do
 		return {
 			PlayerESP          = FeatureState.PlayerESP == true,
 			KillerOutline      = FeatureState.KillerOutline == true,
-			AutoParry          = FeatureState.AutoParry == true,
 			Tracker            = FeatureState.Tracker == true,
 			AntiAFK            = FeatureState.AntiAFK == true,
 			AntiLag            = FeatureState.AntiLag == true,
@@ -837,7 +822,6 @@ do
 			TofVipBulletSpeed = safeClamp(FeatureState.TofVipBulletSpeed, 200, 3000),
 			TofVipPingComp = safeClamp(FeatureState.TofVipPingComp, 0, 200),
 			TofVipDropComp = safeClamp(FeatureState.TofVipDropComp, 0, 200),
-			ParryVipOffset = safeClamp(tonumber(FeatureState.ParryVipOffset) or 0, -80, 80),
 			VaultEnabled = FeatureState.VaultEnabled == true,
 			VaultMode = (FeatureState.VaultMode == "Always") and "Always" or "Fast",
 			VaultUnlimited = FeatureState.VaultUnlimited == true,
@@ -867,6 +851,7 @@ do
 			CamDBDZoom = FeatureState.CamDBDZoom or 9,
 			CamDBDFov = FeatureState.CamDBDFov or 75,
 			CamDBDLean = FeatureState.CamDBDLean or 0.35,
+			CamDBDDelay = safeClamp(tonumber(FeatureState.CamDBDDelay) or 24, 5, 60),
 			CamDBDFreeCursor = FeatureState.CamDBDFreeCursor == true,
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
@@ -874,40 +859,14 @@ do
 			GenSkill = FeatureState.GenSkill == true,
 			GenSkillMode = FeatureState.GenSkillMode or "Normal",
 			GenSkillSpeed = safeClamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3),
-			ParryFreeEnable = FeatureState.ParryFreeEnable == true,
-			ParryFreeRange = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35),
-			ParryFreeFace = safeClamp(tonumber(FeatureState.ParryFreeFace) or 8, 0, 10),
-			ParryFreeFaceOn = FeatureState.ParryFreeFaceOn == true,
-			ParryFreeAggr = safeClamp(tonumber(FeatureState.ParryFreeAggr) or 0, 0, 100),
-			ParryFreeRing = FeatureState.ParryFreeRing == true,
-			ParryVipEnable = FeatureState.ParryVipEnable == true,
-			ParryVipRange = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45),
-			ParryVipDelayMs = safeClamp(tonumber(FeatureState.ParryVipDelayMs) or 0, 0, 350),
-			ParryVipExtend = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25),
-			ParryVipFace = safeClamp(tonumber(FeatureState.ParryVipFace) or 9, 0, 10),
-			ParryVipPingComp = safeClamp(tonumber(FeatureState.ParryVipPingComp) or 75, 0, 200),
-			ParryVipRing = FeatureState.ParryVipRing == true,
-			ParryVipWarn = FeatureState.ParryVipWarn ~= false,
-			ParryVipAntiFake = FeatureState.ParryVipAntiFake ~= false,
-			ParryVipAntiMiss = FeatureState.ParryVipAntiMiss ~= false,
-			ParryVipPing = FeatureState.ParryVipPing ~= false,
-			ParryVipHighPing = FeatureState.ParryVipHighPing == true,
-			ParryVipNewAnim = FeatureState.ParryVipNewAnim == true,
-			ParryVipAggr = FeatureState.ParryVipAggr == true,
-			CP_Free_Enabled = (CounterParryFree and CounterParryFree.Enabled == true),
-			CP_Free_ShowInd = (CounterParryFree and CounterParryFree.ShowIndicator ~= false),
-			CP_Free_AutoFace = (CounterParryFree and CounterParryFree.AutoFace == true),
-			CP_Free_OnlyAttack = (CounterParryFree and CounterParryFree.OnlyWhenAttacking == true),
-			CP_Free_Range = (CounterParryFree and CounterParryFree.Range) or 22,
-			CP_VIP_Enabled = (CounterParryVIP and CounterParryVIP.Enabled == true),
-			CP_VIP_ShowInd = (CounterParryVIP and CounterParryVIP.ShowIndicator ~= false),
-			CP_VIP_AutoFace = (CounterParryVIP and CounterParryVIP.AutoFace ~= false),
-			CP_VIP_OnlyAttack = (CounterParryVIP and CounterParryVIP.OnlyWhenAttacking == true),
-			CP_VIP_Ring = (CounterParryVIP and CounterParryVIP.ShowRangeRing == true),
-			CP_VIP_Glow = (CounterParryVIP and CounterParryVIP.GlowEnabled ~= false),
-			CP_VIP_Range = (CounterParryVIP and CounterParryVIP.Range) or 24,
-			CP_VIP_FaceSmooth = math.floor(((CounterParryVIP and CounterParryVIP.FaceSmoothing) or 0.18) * 10 + 0.5),
-			CP_VIP_Pulse = math.floor(((CounterParryVIP and CounterParryVIP.PulseSpeed) or 1.6) * 10 + 0.5),
+			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
+			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
+			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
+			AutoParryVipEnable = FeatureState.AutoParryVipEnable == true,
+			AutoParryVipRange = safeClamp(tonumber(FeatureState.AutoParryVipRange) or 5, 1, 30),
+			AutoParryVipTiming = safeClamp(tonumber(FeatureState.AutoParryVipTiming) or 150, 0, 400),
+			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
+			AutoParryVipPing = safeClamp(tonumber(FeatureState.AutoParryVipPing) or 0, 0, 150),
 			MW_V2 = (HanxMoonwalk and HanxMoonwalk.V2 and HanxMoonwalk.V2.On == true),
 			MW_V2_Float = (HanxMoonwalk and HanxMoonwalk.V2 and HanxMoonwalk.V2.Float ~= nil),
 			MW_V1 = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.On == true),
@@ -1004,7 +963,6 @@ do
 		FeatureState.Fullbright         = (data.Fullbright == true)
 		FeatureState.HDMode             = vip and (data.HDMode == true) or false
 		FeatureState.KillerOutline      = vip and (data.KillerOutline == true) or false
-		FeatureState.AutoParry          = vip and (data.AutoParry == true) or false
 		FeatureState.Tracker            = vip and (data.Tracker == true) or false
 		FeatureState.TofFreeEnable      = (data.TofFreeEnable == true)
 		FeatureState.TofFreeFov         = safeClamp(data.TofFreeFov, 15, 180)
@@ -1028,7 +986,6 @@ do
 		FeatureState.TofVipBulletSpeed = safeClamp(data.TofVipBulletSpeed or 800, 200, 3000)
 		FeatureState.TofVipPingComp = safeClamp(data.TofVipPingComp or 60, 0, 200)
 		FeatureState.TofVipDropComp = safeClamp(data.TofVipDropComp or 100, 0, 200)
-		FeatureState.ParryVipOffset = safeClamp(tonumber(data.ParryVipOffset) or 0, -80, 80)
 		FeatureState.VaultEnabled = (data.VaultEnabled == true)
 		FeatureState.VaultMode = (data.VaultMode == "Always") and "Always" or "Fast"
 		FeatureState.VaultUnlimited = (data.VaultUnlimited == true)
@@ -1058,6 +1015,7 @@ do
 		FeatureState.CamDBDZoom = tonumber(data.CamDBDZoom) or 9
 		FeatureState.CamDBDFov = tonumber(data.CamDBDFov) or 75
 		FeatureState.CamDBDLean = tonumber(data.CamDBDLean) or 0.35
+		FeatureState.CamDBDDelay = safeClamp(tonumber(data.CamDBDDelay) or 24, 5, 60)
 		FeatureState.CamDBDFreeCursor = (data.CamDBDFreeCursor == true)
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
@@ -1065,30 +1023,17 @@ do
 		FeatureState.GenSkill = (data.GenSkill == true)
 		FeatureState.GenSkillMode = data.GenSkillMode or "Normal"
 		FeatureState.GenSkillSpeed = safeClamp(tonumber(data.GenSkillSpeed) or 1, 1, 3)
-		FeatureState.ParryFreeEnable = (data.ParryFreeEnable == true)
-		FeatureState.ParryFreeRange = safeClamp(tonumber(data.ParryFreeRange) or 14, 5, 35)
-		FeatureState.ParryFreeFace = safeClamp(tonumber(data.ParryFreeFace) or 8, 0, 10)
-		FeatureState.ParryFreeFaceOn = (data.ParryFreeFaceOn == true)
-		FeatureState.ParryFreeAggr = safeClamp(tonumber(data.ParryFreeAggr) or 0, 0, 100)
-		FeatureState.ParryFreeRing = (data.ParryFreeRing == true)
-		FeatureState.ParryVipEnable = vip and (data.ParryVipEnable == true) or false
-		FeatureState.ParryVipRange = safeClamp(tonumber(data.ParryVipRange) or 16, 8, 45)
-		FeatureState.ParryVipDelayMs = safeClamp(tonumber(data.ParryVipDelayMs) or 0, 0, 350)
-		FeatureState.ParryVipExtend = safeClamp(tonumber(data.ParryVipExtend) or 6, 0, 25)
-		FeatureState.ParryVipFace = safeClamp(tonumber(data.ParryVipFace) or 9, 0, 10)
-		FeatureState.ParryVipPingComp = safeClamp(tonumber(data.ParryVipPingComp) or 75, 0, 200)
-		FeatureState.ParryVipRing = (data.ParryVipRing == true)
-		FeatureState.ParryVipWarn = (data.ParryVipWarn ~= false)
-		FeatureState.ParryVipAntiFake = (data.ParryVipAntiFake ~= false)
-		FeatureState.ParryVipAntiMiss = (data.ParryVipAntiMiss ~= false)
-		FeatureState.ParryVipPing = (data.ParryVipPing ~= false)
-		FeatureState.ParryVipHighPing = (data.ParryVipHighPing == true)
-		FeatureState.ParryVipNewAnim = (data.ParryVipNewAnim == true)
-		FeatureState.ParryVipAggr = (data.ParryVipAggr == true)
+		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
+		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
+		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
+		FeatureState.AutoParryVipEnable = vip and (data.AutoParryVipEnable == true) or false
+		FeatureState.AutoParryVipRange = safeClamp(tonumber(data.AutoParryVipRange) or 5, 1, 30)
+		FeatureState.AutoParryVipTiming = safeClamp(tonumber(data.AutoParryVipTiming) or 150, 0, 400)
+		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
+		FeatureState.AutoParryVipPing = safeClamp(tonumber(data.AutoParryVipPing) or 0, 0, 150)
 
 		invokeCallback("Visuals / ESP", FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", FeatureState.KillerOutline)
-		invokeCallback("Killer / AutoParry", FeatureState.AutoParry)
 		invokeCallback("Killer / Tracker", FeatureState.Tracker)
 		invokeCallback("Misc / AntiAFK", FeatureState.AntiAFK)
 		invokeCallback("Misc / AntiLag", FeatureState.AntiLag)
@@ -1118,27 +1063,6 @@ do
 		invokeCallback("TOF / VipPingComp", FeatureState.TofVipPingComp)
 		invokeCallback("TOF / VipDropComp", FeatureState.TofVipDropComp)
 		invokeCallback("TOF / VipEnable", FeatureState.TofVipEnable)
-		invokeCallback("Parry / VipOffset", FeatureState.ParryVipOffset)
-		invokeCallback("Parry / FreeEnable", FeatureState.ParryFreeEnable)
-		invokeCallback("Parry / FreeRange", FeatureState.ParryFreeRange)
-		invokeCallback("Parry / FreeFace", FeatureState.ParryFreeFace)
-		invokeCallback("Parry / FreeFaceOn", FeatureState.ParryFreeFaceOn)
-		invokeCallback("Parry / FreeAggr", FeatureState.ParryFreeAggr)
-		invokeCallback("Parry / FreeRing", FeatureState.ParryFreeRing)
-		invokeCallback("Parry / VipRange", FeatureState.ParryVipRange)
-		invokeCallback("Parry / VipDelayMs", FeatureState.ParryVipDelayMs)
-		invokeCallback("Parry / VipExtend", FeatureState.ParryVipExtend)
-		invokeCallback("Parry / VipFace", FeatureState.ParryVipFace)
-		invokeCallback("Parry / VipPingComp", FeatureState.ParryVipPingComp)
-		invokeCallback("Parry / VipRing", FeatureState.ParryVipRing)
-		invokeCallback("Parry / VipWarn", FeatureState.ParryVipWarn)
-		invokeCallback("Parry / VipAntiFake", FeatureState.ParryVipAntiFake)
-		invokeCallback("Parry / VipAntiMiss", FeatureState.ParryVipAntiMiss)
-		invokeCallback("Parry / VipPing", FeatureState.ParryVipPing)
-		invokeCallback("Parry / VipPingHigh", FeatureState.ParryVipHighPing)
-		invokeCallback("Parry / VipNewAnim", FeatureState.ParryVipNewAnim)
-		invokeCallback("Parry / VipAggr", FeatureState.ParryVipAggr)
-		invokeCallback("Parry / VipEnable", FeatureState.ParryVipEnable)
 		invokeCallback("Misc / CamDBD", FeatureState.CamDBD)
 		invokeCallback("Misc / CamDBDSide", FeatureState.CamDBDSide)
 		invokeCallback("Misc / CamDBDSideOffset", FeatureState.CamDBDSideOffset)
@@ -1146,6 +1070,7 @@ do
 		invokeCallback("Misc / CamDBDZoom", FeatureState.CamDBDZoom)
 		invokeCallback("Misc / CamDBDFov", FeatureState.CamDBDFov)
 		invokeCallback("Misc / CamDBDLean", FeatureState.CamDBDLean)
+		invokeCallback("Misc / CamDBDDelay", FeatureState.CamDBDDelay)
 		invokeCallback("Misc / CamDBDFreeCursor", FeatureState.CamDBDFreeCursor)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
@@ -1163,26 +1088,20 @@ do
 			invokeCallback("Survivor / TrapInstant", false)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
-		invokeCallback("Killer / CP_Free_ShowInd", data.CP_Free_ShowInd ~= false)
-		invokeCallback("Killer / CP_Free_AutoFace", data.CP_Free_AutoFace == true)
-		invokeCallback("Killer / CP_Free_OnlyAttack", data.CP_Free_OnlyAttack == true)
-		invokeCallback("Killer / CP_Free_Range", tonumber(data.CP_Free_Range) or 22)
-		invokeCallback("Killer / CounterParryFree", data.CP_Free_Enabled == true)
-		invokeCallback("Killer / CP_VIP_ShowInd", data.CP_VIP_ShowInd ~= false)
-		invokeCallback("Killer / CP_VIP_AutoFace", data.CP_VIP_AutoFace ~= false)
-		invokeCallback("Killer / CP_VIP_OnlyAttack", data.CP_VIP_OnlyAttack == true)
-		invokeCallback("Killer / CP_VIP_Ring", data.CP_VIP_Ring == true)
-		invokeCallback("Killer / CP_VIP_Glow", data.CP_VIP_Glow ~= false)
-		invokeCallback("Killer / CP_VIP_Range", tonumber(data.CP_VIP_Range) or 24)
-		invokeCallback("Killer / CP_VIP_FaceSmooth", tonumber(data.CP_VIP_FaceSmooth) or 2)
-		invokeCallback("Killer / CP_VIP_Pulse", tonumber(data.CP_VIP_Pulse) or 16)
-		invokeCallback("Killer / CounterParryVIP", vip and data.CP_VIP_Enabled == true)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
 		invokeCallback("Survivor / MW1_Spam", tonumber(data.MW_V1_Spam) or 35)
 		invokeCallback("Survivor / MW1_Intensity", tonumber(data.MW_V1_Intensity) or 30)
 		invokeCallback("Survivor / MoonwalkV1", data.MW_V1 == true)
+		invokeCallback("Survivor / AutoParryFreeRange", FeatureState.AutoParryFreeRange)
+		invokeCallback("Survivor / AutoParryFreeTiming", FeatureState.AutoParryFreeTiming)
+		invokeCallback("Survivor / AutoParryVipRange", FeatureState.AutoParryVipRange)
+		invokeCallback("Survivor / AutoParryVipTiming", FeatureState.AutoParryVipTiming)
+		invokeCallback("Survivor / AutoParryVipHitbox", FeatureState.AutoParryVipHitbox)
+		invokeCallback("Survivor / AutoParryVipPing", FeatureState.AutoParryVipPing)
+		invokeCallback("Survivor / AutoParryVip", vip and FeatureState.AutoParryVipEnable == true)
+		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
 		invokeCallback("Survivor / VaultModeAlways", FeatureState.VaultMode == "Always")
 		invokeCallback("Survivor / VaultFast", FeatureState.VaultEnabled)
 		invokeCallback("Survivor / VaultUnlimited", FeatureState.VaultUnlimited)
@@ -1371,7 +1290,7 @@ GUIRefs.ScreenGui = make("ScreenGui", {
 
 GUIRefs.camera = workspace.CurrentCamera
 GUIRefs.viewport = (GUIRefs.camera and GUIRefs.camera.ViewportSize) or Vector2.new(1280, 720)
-GUIRefs.baseWidth, GUIRefs.baseHeight = 1040, 500
+GUIRefs.baseWidth, GUIRefs.baseHeight = 900, 470
 GUIRefs.screenMargin = 10
 GUIRefs.floatTopSafeMargin = 62
 
@@ -1483,8 +1402,8 @@ if GUIRefs.camera then
 	end))
 end
 
-GUIRefs.sidebarWidth = 220
-GUIRefs.panelGap = 14
+GUIRefs.sidebarWidth = 190
+GUIRefs.panelGap = 10
 GUIRefs.panelRadius = 22
 
 local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
@@ -1569,15 +1488,29 @@ GUIRefs.SidebarTop = make("Frame", {
 	ZIndex = 3,
 }, Sidebar)
 
-createRoundedImage(GUIRefs.SidebarTop, UDim2.fromOffset(42, 42), UDim2.fromOffset(0, 2), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+	local topLogo = createRoundedImage(GUIRefs.SidebarTop, UDim2.fromOffset(44, 44), UDim2.fromOffset(0, 1), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+	local topLogoStroke = Instance.new("UIStroke")
+	topLogoStroke.Thickness = 1.4
+	topLogoStroke.Transparency = 0.1
+	topLogoStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	topLogoStroke.Color = Color3.fromRGB(167, 139, 250)
+	topLogoStroke.Parent = topLogo
+	local topLogoStrokeGrad = Instance.new("UIGradient")
+	topLogoStrokeGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 70, 240)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(190, 140, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 130, 255)),
+	})
+	topLogoStrokeGrad.Rotation = 45
+	topLogoStrokeGrad.Parent = topLogoStroke
 
 GUIRefs.TitleLabel = make("TextLabel", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(50, 2),
-	Size = UDim2.new(1, -50, 0, 18),
+	Position = UDim2.fromOffset(52, 0),
+	Size = UDim2.new(1, -52 - 6, 0, 17),
 	Text = "HANX HUB",
 	TextColor3 = WHITE,
-	TextSize = fsz(14),
+	TextSize = fsz(14.5),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 }, GUIRefs.SidebarTop)
@@ -1592,17 +1525,49 @@ GUIRefs.TitleGradient.Color = ColorSequence.new({
 GUIRefs.TitleGradient.Offset = Vector2.new(-0.6, 0)
 GUIRefs.TitleGradient.Parent = GUIRefs.TitleLabel
 
-make("TextLabel", {
-	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(50, 21),
-	Size = UDim2.new(1, -50, 0, 20),
-	Text = "THANK YOU FOR USING HANX HUB",
-	TextColor3 = Theme.Muted,
-	TextSize = fsz(7.8),
-	Font = Enum.Font.GothamBold,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextWrapped = true,
-}, GUIRefs.SidebarTop)
+	local heroUserName = SharedEnv.HanxHubV4_ProfileName
+	if type(heroUserName) ~= "string" or heroUserName == "" then
+		heroUserName = tostring(LocalPlayer.DisplayName or LocalPlayer.Name)
+	end
+	GUIRefs.SidebarUserLabel = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(52, 18),
+		Size = UDim2.new(1, -52 - 6, 0, 12),
+		Text = heroUserName,
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(8.5),
+		Font = Enum.Font.GothamSemibold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, GUIRefs.SidebarTop)
+
+	local verPill = make("Frame", {
+		Position = UDim2.fromOffset(52, 32),
+		Size = UDim2.fromOffset(28, 13),
+		BackgroundColor3 = Color3.fromRGB(167, 139, 250),
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+	}, GUIRefs.SidebarTop)
+	corner(verPill, 99)
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "V4",
+		TextColor3 = WHITE,
+		TextSize = fsz(7.2),
+		Font = Enum.Font.GothamBold,
+	}, verPill)
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(84, 31),
+		Size = UDim2.new(1, -84, 0, 14),
+		Text = "PREMIUM SUITE",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(7.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, GUIRefs.SidebarTop)
 
 GUIRefs.SearchBox = make("Frame", {
 	Position = UDim2.fromOffset(12, 64),
@@ -1735,20 +1700,43 @@ GUIRefs.ProfileGlowBars = {}
 					end
 				end
 				table.sort(pts, function(a, b) return a[1] < b[1] end)
+				-- Rapatkan keypoint: mulai tepat di 0, berakhir tepat di 1.0, jarak minimal 0.004.
 				local keys = {}
 				for k = 1, #pts do
-					local t, v = pts[k][1], pts[k][2]
-					if #keys > 0 and math.abs(t - keys[#keys][1]) < 0.001 then
-						if v < keys[#keys][2] then keys[#keys][2] = v end
+					local t = math.clamp(tonumber(pts[k][1]) or 0, 0, 1)
+					local v = math.clamp(tonumber(pts[k][2]) or 1, 0, 1)
+					local last = keys[#keys]
+					if last and math.abs(t - last[1]) < 0.004 then
+						if v < last[2] then last[2] = v end
 					else
-						table.insert(keys, {t, v})
+						keys[#keys + 1] = { t, v }
 					end
 				end
+				if #keys == 0 or keys[1][1] > 0.004 then
+					table.insert(keys, 1, { 0, 1 })
+				else
+					keys[1][1] = 0
+				end
+				local lastKey = keys[#keys]
+				if 1 - lastKey[1] < 0.004 then
+					lastKey[1] = 1
+				else
+					keys[#keys + 1] = { 1, 1 }
+				end
+				if #keys > 20 then
+					local trimmed = {}
+					for k = 1, 20 do trimmed[k] = { (k - 1) / 19, keys[k][2] } end
+					trimmed[20][1] = 1
+					keys = trimmed
+				end
+				if #keys < 2 then keys = { { 0, 1 }, { 1, 1 } } end
 				local kp = {}
 				for k = 1, #keys do
-					table.insert(kp, NumberSequenceKeypoint.new(keys[k][1], keys[k][2]))
+					kp[k] = NumberSequenceKeypoint.new(keys[k][1], keys[k][2])
 				end
-				g.Transparency = NumberSequence.new(kp)
+				pcall(function()
+					g.Transparency = NumberSequence.new(kp)
+				end)
 				g.Color = ColorSequence.new(ringCol)
 				bar.BackgroundColor3 = ringCol
 			end
@@ -1879,6 +1867,7 @@ trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
 		if clean ~= "" then
 			SharedEnv.HanxHubV4_ProfileName = clean
 			if GUIRefs.ProfileName then GUIRefs.ProfileName.Text = clean end
+			if GUIRefs.SidebarUserLabel then GUIRefs.SidebarUserLabel.Text = clean end
 		end
 		closePopup()
 	end
@@ -2101,10 +2090,10 @@ local ID_DICT = {
 	["Status + hook count"] = "Status + jumlah hook", ["Isi transparan, outline"] = "Isi transparan, outline",
 	["Highlight generator"] = "Tandai generator", ["Highlight pallet"] = "Tandai pallet",
 	["Highlight vault"] = "Tandai vault", ["Highlight SCP objects"] = "Tandai objek SCP",
-	["Highlight bear trap"] = "Tandai bear trap", ["Auto parry survivor"] = "Auto parry survivor",
+	["Highlight bear trap"] = "Tandai bear trap",
 	["Anti kick idle • FREE"] = "Anti idle • FREE",
 	["Lewati animasi kamera saat masuk map • VIP"] = "Lewati animasi kamera waktu masuk map • VIP",
-	["Copy UserId • FREE"] = "Salin UserId • FREE", ["Cincin parry • FREE"] = "Ring parry • FREE",
+	["Copy UserId • FREE"] = "Salin UserId • FREE",
 	["Cincin ganda • anti fake • anti miss"] = "Ring ganda • anti fake • anti miss",
 	["Save Config"] = "Simpan Config", ["Load Config"] = "Muat Config",
 	["Reset Position"] = "Reset Posisi", ["Copy Link"] = "Salin Link", ["Copy User ID"] = "Salin User ID",
@@ -2141,8 +2130,13 @@ local ID_DICT = {
 	["SURVIVOR DI SERVER"] = "SURVIVOR DI SERVER", ["Daftar target gagal dimuat"] = "Daftar target gagal dimuat",
 	["Drop"] = "Drop", ["Target Marker"] = "Penanda Target", ["Target Line"] = "Garis Target",
 	["Target Box"] = "Kotak Target", ["Zigzag Brutal"] = "Zigzag Brutal", ["FOV Circle"] = "Lingkaran FOV",
-	["Counter Parry (Free)"] = "Counter Parry (Gratis)",
-	["Deteksi survivor parry + indicator + auto face"] = "Deteksi parry survivor + indikator + auto hadap",
+	["SHORTCUTS"] = "PINTASAN", ["PREMIUM SUITE"] = "PREMIUM SUITE",
+	["Auto Parry (Free)"] = "Auto Parry (Gratis)", ["Auto Parry (VIP)"] = "Auto Parry (VIP)",
+	["Parry otomatis saat killer menyerang • scanner animasi"] = "Parry otomatis saat killer menyerang • scanner animasi",
+	["Range lebih jauh • hitbox detect • extra ping offset"] = "Range lebih jauh • deteksi hitbox • offset ping",
+	["Parry Range"] = "Jarak Parry", ["Parry Timing"] = "Waktu Parry", ["Hitbox Detect"] = "Deteksi Hitbox",
+	["Extra Ping Offset"] = "Offset Ping Tambahan",
+	["Auto Parry (Free)"] = "Auto Parry (Gratis)",
 	["Show Indicator"] = "Tampilkan Indikator", ["Auto Face"] = "Auto Hadap",
 	["Only When Attacking"] = "Hanya Saat Menyerang", ["Range"] = "Jarak",
 	["Survivor Tracker"] = "Pelacak Survivor",
@@ -2161,7 +2155,6 @@ local ID_DICT = {
 	["Show Floating Button V1"] = "Tampilkan Tombol Melayang V1",
 	["V1 Spam Speed"] = "Kecepatan Spam V1", ["V1 Intensity"] = "Intensitas V1",
 	["Show FOV Circle"] = "Tampilkan Lingkaran FOV", ["Show Aim Laser"] = "Tampilkan Laser Bidik",
-	["Auto Parry Ring"] = "Ring Auto Parry", ["Ring Size"] = "Ukuran Ring",
 	["Face Killer"] = "Hadap Killer", ["Face Sensitivity"] = "Sensitivitas Hadap",
 	["Aggressive Slider"] = "Slider Agresif", ["Show Ring"] = "Tampilkan Ring",
 	["Mode Fast (No Anim)"] = "Mode Fast (Tanpa Animasi)",
@@ -2172,7 +2165,6 @@ local ID_DICT = {
 	["Laser Only When Aim"] = "Laser Hanya Saat Bidik", ["Laser Length"] = "Panjang Laser",
 	["Laser Thickness"] = "Ketebalan Laser", ["Target Box ESP"] = "Kotak Target ESP",
 	["HIT! Floating Tag"] = "Tag Melayang HIT!",
-	["Parry Range"] = "Jarak Parry", ["Delay Timing"] = "Waktu Delay",
 	["Reach Extend"] = "Tambah Jangkauan", ["Ping Compensation"] = "Kompensasi Ping",
 	["Show VIP Dual Ring"] = "Tampilkan Dual Ring VIP",
 	["Killer Warning Icon"] = "Ikon Peringatan Killer",
@@ -2387,7 +2379,7 @@ end
 local animTick = 0
 local lastVipHookState = nil
 
---=====BASE ESP & KILLER PARRY/TRACKER VIP======----
+--=====BASE ESP & KILLER TRACKER VIP======----
 local EspHighlights = {}
 local TrackerBillboard = nil
 
@@ -2456,7 +2448,6 @@ local function ensureTrackerGui()
 	return bb
 end
 
-local lastParryAt = 0
 trackConn(RunService.Heartbeat:Connect(function()
 	if unloaded or not isTokenValid() then return end
 
@@ -2621,7 +2612,6 @@ local function tickVipState()
 			State.RedeemLocked = false
 			State.StatusMsg = "Key expired — VIP unsaved, FREE active"
 			FeatureState.KillerOutline = false
-			FeatureState.AutoParry = false
 			FeatureState.Tracker = false
 			FeatureState.TofVipEnable = false
 			isVip = false
@@ -3180,35 +3170,36 @@ end
 local function addLinkCard(parent, titleText, iconName, linkText, key)
 	local cleanLink = safeToString(linkText, "")
 	local card = make("Frame", {
+		Name = "LinkCard",
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 86),
+		Size = UDim2.new(1, 0, 0, 54),
 		LayoutOrder = nextOrder(parent),
 	}, parent)
-	corner(card, 16)
+	corner(card, 14)
 	local cStroke = stroke(card, Theme.Stroke, 1.05, 0.4)
-	pad(card, 12, 12, 10, 10)
+	pad(card, 12, 12, 8, 8)
 
-	addIcon(card, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 1))
+	addIcon(card, iconName or "link", 14, WHITE, UDim2.fromOffset(0, 2))
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -20, 0, 17),
+		Size = UDim2.new(1, -92, 0, 15),
 		Text = safeToString(titleText, "LINK"),
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, card)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 18),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(20, 16),
+		Size = UDim2.new(1, -92, 0, 13),
 		Text = cleanLink,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = fsz(8.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -3216,15 +3207,16 @@ local function addLinkCard(parent, titleText, iconName, linkText, key)
 
 	local copyBtn = make("TextButton", {
 		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(68, 24),
 		BackgroundColor3 = Theme.Accent,
-		Position = UDim2.fromOffset(0, 38),
-		Size = UDim2.new(1, 0, 0, 26),
-		Text = "Copy Link",
+		Text = "Copy",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(9.5),
 		Font = Enum.Font.GothamBold,
 	}, card)
-	corner(copyBtn, 10)
+	corner(copyBtn, 9)
 	addHover(copyBtn, Theme.Accent, Theme.Hover, cStroke, WHITE)
 
 	trackConn(copyBtn.MouseButton1Click:Connect(function()
@@ -3234,12 +3226,13 @@ local function addLinkCard(parent, titleText, iconName, linkText, key)
 		invokeCallback(key or titleText, cleanLink)
 		task.delay(1.2, function()
 			if copyBtn and copyBtn.Parent then
-				copyBtn.Text = "Copy Link"
+				copyBtn.Text = "Copy"
 				tween(copyBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
 			end
 		end)
 	end))
 end
+
 
 local function clearColumns()
 	table.clear(DynamicVipHooks)
@@ -3406,9 +3399,6 @@ Callbacks["Visuals / KillerOutline"] = function(v)
 	refreshEsp()
 end
 
-Callbacks["Killer / AutoParry"] = function(v)
-	FeatureState.AutoParry = (v == true) and isVipUnlocked()
-end
 Callbacks["Killer / Tracker"] = function(v)
 	FeatureState.Tracker = (v == true) and isVipUnlocked()
 	if not FeatureState.Tracker and TrackerBillboard then
@@ -3870,7 +3860,7 @@ end)()
 
 -- ===== HD MODE (VIP): kebalikan anti lag, semua tekstur & grafis maksimal =====
 
-local camDBDState = { fov = nil, minZoom = nil, maxZoom = nil, mode = nil, lean = 0, lastYaw = nil, smoothFov = nil }
+local camDBDState = { fov = nil, minZoom = nil, maxZoom = nil, mode = nil, lean = 0, lastYaw = nil, smoothFov = nil, smoothCF = nil }
 Callbacks["Misc / CamDBDFov"] = function(v)
 	FeatureState.CamDBDFov = safeClamp(tonumber(v) or 75, 50, 100)
 end
@@ -3888,6 +3878,9 @@ Callbacks["Misc / CamDBDSide"] = function(v)
 end
 Callbacks["Misc / CamDBDLean"] = function(v)
 	FeatureState.CamDBDLean = safeClamp(tonumber(v) or 0.35, 0, 1)
+end
+Callbacks["Misc / CamDBDDelay"] = function(v)
+	FeatureState.CamDBDDelay = safeClamp(tonumber(v) or 24, 5, 60)
 end
 Callbacks["Misc / CamDBDFreeCursor"] = function(v)
 	FeatureState.CamDBDFreeCursor = (v == true)
@@ -3912,6 +3905,7 @@ local function camDBDCapture()
 	camDBDState.fov = cam and cam.FieldOfView or 70
 	camDBDState.smoothFov = cam and cam.FieldOfView or 70
 	camDBDState.lean, camDBDState.lastYaw = 0, nil
+	camDBDState.smoothCF = nil
 end
 local function camDBDRestore()
 	pcall(function()
@@ -3952,7 +3946,8 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		-- Ikuti FOV kamera player asli dengan sedikit jeda (smooth) supaya tidak kaget.
 		local playerFov = cam.FieldOfView
 		if not camDBDState.smoothFov then camDBDState.smoothFov = playerFov end
-		local alpha = math.clamp((dt or 0.016) * 2.4, 0, 1)
+		local delayMul = safeClamp(tonumber(FeatureState.CamDBDDelay) or 24, 5, 60) / 10
+		local alpha = math.clamp((dt or 0.016) * delayMul, 0, 1)
 		camDBDState.smoothFov = camDBDState.smoothFov + (playerFov - camDBDState.smoothFov) * alpha
 		cam.FieldOfView = safeClamp(camDBDState.smoothFov, 30, 120)
 		local lookVector = cam.CFrame.LookVector
@@ -3969,7 +3964,10 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		local side = (FeatureState.CamDBDSide == 1) and 1 or -1
 		local offset = rightVec * (safeClamp(tonumber(FeatureState.CamDBDSideOffset) or 2.6, 0, 6) * side) + upVec * safeClamp(tonumber(FeatureState.CamDBDHeight) or 1.2, -2, 4)
 		local leanRoll = math.clamp(camDBDState.lean, -1, 1) * math.rad(safeClamp(tonumber(FeatureState.CamDBDLean) or 0.35, 0, 1) * 4 * side)
-		cam.CFrame = (cam.CFrame + offset) * CFrame.Angles(0, 0, leanRoll)
+		local desiredCF = (cam.CFrame + offset) * CFrame.Angles(0, 0, leanRoll)
+		if not camDBDState.smoothCF then camDBDState.smoothCF = desiredCF end
+		camDBDState.smoothCF = camDBDState.smoothCF:Lerp(desiredCF, alpha)
+		cam.CFrame = camDBDState.smoothCF
 	end)
 end))
 	trackConn(UserInputService.InputBegan:Connect(function(inp, gp)
@@ -6617,24 +6615,101 @@ end
 -- ============================================================================
 --=====HOME & REDEEM KEY FREE/VIP======----
 local function buildHome()
-	local heroCard = make("Frame", {
+	-- Kartu pintasan cepat ke halaman lain
+	local shortcutCard = make("Frame", {
+		Name = "ShortcutCard",
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 98),
+		Size = UDim2.new(1, 0, 0, 86),
 	}, GUIRefs.LeftColumn)
-	corner(heroCard, 16)
-	stroke(heroCard, Theme.Stroke, 1.05, 0.4)
-	pad(heroCard, 12, 12, 10, 10)
+	corner(shortcutCard, 14)
+	stroke(shortcutCard, Theme.Stroke, 1.05, 0.4)
+	pad(shortcutCard, 10, 10, 8, 8)
 
-	createRoundedImage(heroCard, UDim2.fromOffset(58, 58), UDim2.fromOffset(0, 8), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
+	addIcon(shortcutCard, "zap", 13, WHITE, UDim2.fromOffset(0, 2))
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -18, 0, 14),
+		Text = "SHORTCUTS",
+		TextColor3 = WHITE,
+		TextSize = fsz(10),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, shortcutCard)
+
+	local shortcutRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 19),
+		Size = UDim2.new(1, 0, 0, 50),
+	}, shortcutCard)
+	listLayout(shortcutRow, Enum.FillDirection.Horizontal, 6)
+
+	for i, pageName in ipairs({ "Survivor", "Visuals", "Killer", "Misc", "Config" }) do
+		local pageObj
+		for _, pg in ipairs(GUIRefs.Pages) do
+			if pg.Name == pageName then pageObj = pg break end
+		end
+		if pageObj then
+			local tileColor = pageObj.Color or WHITE
+			local tile = make("TextButton", {
+				Name = "Shortcut_" .. pageName,
+				LayoutOrder = i,
+				AutoButtonColor = false,
+				BackgroundColor3 = tileColor,
+				BackgroundTransparency = 0.86,
+				BorderSizePixel = 0,
+				Size = UDim2.new(0.2, -5, 1, 0),
+				Text = "",
+			}, shortcutRow)
+			corner(tile, 11)
+			local tileStroke = stroke(tile, tileColor, 1, 0.55)
+			addIcon(tile, pageObj.Icon, 16, tileColor, UDim2.new(0.5, 0, 0, 15), Vector2.new(0.5, 0.5))
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 0, 1, -18),
+				Size = UDim2.new(1, 0, 0, 14),
+				Text = pageName,
+				TextColor3 = WHITE,
+				TextSize = fsz(7.8),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}, tile)
+			trackConn(tile.MouseEnter:Connect(function()
+				tween(tile, { BackgroundTransparency = 0.7 }, 0.14)
+				tileStroke.Transparency = 0.25
+			end))
+			trackConn(tile.MouseLeave:Connect(function()
+				tween(tile, { BackgroundTransparency = 0.86 }, 0.18)
+				tileStroke.Transparency = 0.55
+			end))
+			trackConn(tile.MouseButton1Click:Connect(function()
+				if type(GUIRefs.SelectPage) == "function" then
+					GUIRefs.SelectPage(pageObj)
+				end
+			end))
+		end
+	end
+
+	local heroCard = make("Frame", {
+		Name = "HeroCard",
+		BackgroundColor3 = Theme.Section,
+		BackgroundTransparency = 0.28,
+		Size = UDim2.new(1, 0, 0, 74),
+	}, GUIRefs.LeftColumn)
+	corner(heroCard, 14)
+	stroke(heroCard, Theme.Stroke, 1.05, 0.4)
+	pad(heroCard, 10, 10, 8, 8)
+
+	createRoundedImage(heroCard, UDim2.fromOffset(44, 44), UDim2.fromOffset(0, 4), 12, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
 
 	GUIRefs.HeroTitleLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(68, 2),
-		Size = UDim2.new(1, -68, 0, 18),
+		Position = UDim2.fromOffset(54, 0),
+		Size = UDim2.new(1, -54 - 50, 0, 16),
 		Text = "HANX HUB",
 		TextColor3 = WHITE,
-		TextSize = fsz(13.5),
+		TextSize = fsz(12.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, heroCard)
@@ -6651,73 +6726,91 @@ local function buildHome()
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(68, 21),
-		Size = UDim2.new(1, -68, 0, 22),
+		Position = UDim2.fromOffset(54, 16),
+		Size = UDim2.new(1, -54 - 50, 0, 13),
 		Text = State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS",
 		TextColor3 = WHITE,
-		TextSize = fsz(9),
+		TextSize = fsz(8.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, heroCard)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(68, 46),
-		Size = UDim2.new(1, -68, 0, 26),
-		Text = "Engine: Hanx Hub\nPlace ID: " .. tostring(game.PlaceId),
+		Position = UDim2.fromOffset(54, 31),
+		Size = UDim2.new(1, -54, 0, 13),
+		Text = "Engine: Hanx Hub • Place ID: " .. tostring(game.PlaceId),
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = fsz(8.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, heroCard)
 
-	addLinkCard(GUIRefs.LeftColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube")
+	local tierBadge = make("Frame", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromOffset(42, 18),
+		BackgroundColor3 = State.IsVip and Theme.Accent or Theme.Control,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+	}, heroCard)
+	corner(tierBadge, 99)
+	local tierBadgeLabel = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = State.IsVip and "VIP" or "FREE",
+		TextColor3 = WHITE,
+		TextSize = fsz(8.5),
+		Font = Enum.Font.GothamBold,
+	}, tierBadge)
 
 	local quickCard = make("Frame", {
+		Name = "QuickCard",
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 102),
+		Size = UDim2.new(1, 0, 0, 74),
 	}, GUIRefs.LeftColumn)
-	corner(quickCard, 16)
+	corner(quickCard, 14)
 	stroke(quickCard, Theme.Stroke, 1.05, 0.4)
-	pad(quickCard, 12, 12, 10, 10)
+	pad(quickCard, 10, 10, 8, 8)
 
-	addIcon(quickCard, "sparkles", 14, WHITE, UDim2.fromOffset(0, 1))
+	addIcon(quickCard, "sparkles", 13, WHITE, UDim2.fromOffset(0, 2))
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -20, 0, 17),
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -18, 0, 14),
 		Text = "SESSION & QUICK ACTIONS",
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, quickCard)
 
 	local sessionInfo = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 20),
-		Size = UDim2.new(1, 0, 0, 32),
-		Text = "Tier: FREE • Auto Load: OFF\nUser ID: " .. tostring(LocalPlayer.UserId),
+		Position = UDim2.fromOffset(0, 17),
+		Size = UDim2.new(1, 0, 0, 13),
+		Text = "Tier: FREE • Auto Load: OFF • ID: " .. tostring(LocalPlayer.UserId),
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextSize = fsz(8.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, quickCard)
 
 	local copyIdBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Control,
-		Position = UDim2.fromOffset(0, 56),
+		Position = UDim2.fromOffset(0, 36),
 		Size = UDim2.new(1, 0, 0, 26),
 		Text = "Copy User ID",
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamBold,
 	}, quickCard)
-	corner(copyIdBtn, 10)
+	corner(copyIdBtn, 9)
 	local copyIdStroke = stroke(copyIdBtn, Theme.Stroke, 1, 0.4)
 	addHover(copyIdBtn, Theme.Control, Theme.Hover, copyIdStroke, WHITE)
 
@@ -6732,32 +6825,39 @@ local function buildHome()
 	end))
 
 	table.insert(DynamicVipHooks, function(isVip, _, remSec)
+		if tierBadge and tierBadge.Parent then
+			tierBadge.BackgroundColor3 = isVip and Theme.Accent or Theme.Control
+			tierBadgeLabel.Text = isVip and "VIP" or "FREE"
+		end
 		if not sessionInfo or not sessionInfo.Parent then return end
 		local autoStr = FeatureState.AutoLoadEnabled and ("ON (" .. safeToString(FeatureState.AutoLoadSlotName, "default") .. ")") or "OFF"
-		local tierStr = isVip and ("VIP" .. ((remSec and remSec > 0) and (" • " .. formatDuration(remSec)) or "")) or "FREE"
-		sessionInfo.Text = "Tier: " .. tierStr .. " • Auto Load: " .. autoStr .. "\nUser ID: " .. tostring(LocalPlayer.UserId)
+		local tierStr = isVip and (("VIP" .. ((remSec and remSec > 0) and (" " .. formatDuration(remSec)) or ""))) or "FREE"
+		sessionInfo.Text = "Tier: " .. tierStr .. " • Auto Load: " .. autoStr .. " • ID: " .. tostring(LocalPlayer.UserId)
 	end)
+
+	addLinkCard(GUIRefs.LeftColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube")
 
 	addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord")
 	addLinkCard(GUIRefs.RightColumn, "WEBSITE", "globe", HANX_ENDPOINTS.website, "Home / CopyWebsite")
 
 	local redeemCard = make("Frame", {
+		Name = "RedeemCard",
 		BackgroundColor3 = Theme.Section,
 		BackgroundTransparency = 0.28,
-		Size = UDim2.new(1, 0, 0, 138),
+		Size = UDim2.new(1, 0, 0, 108),
 	}, GUIRefs.RightColumn)
-	corner(redeemCard, 16)
+	corner(redeemCard, 14)
 	local redeemStroke = stroke(redeemCard, Theme.Stroke, 1.05, 0.4)
-	pad(redeemCard, 12, 12, 10, 10)
+	pad(redeemCard, 10, 10, 8, 8)
 
-	addIcon(redeemCard, "key-round", 14, WHITE, UDim2.fromOffset(0, 1))
+	addIcon(redeemCard, "key-round", 13, WHITE, UDim2.fromOffset(0, 2))
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 0),
-		Size = UDim2.new(1, -20, 0, 17),
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -18, 0, 14),
 		Text = "REDEEM KEY",
 		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, redeemCard)
@@ -6766,17 +6866,17 @@ local function buildHome()
 		ClearTextOnFocus = false,
 		BackgroundColor3 = Theme.Control,
 		BackgroundTransparency = 0.25,
-		Position = UDim2.fromOffset(0, 25),
-		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.fromOffset(0, 21),
+		Size = UDim2.new(1, 0, 0, 28),
 		PlaceholderText = "HANX-XXXX-XXXX",
 		PlaceholderColor3 = Theme.Muted,
 		Text = State.Key,
 		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamBold,
 		TextEditable = not State.RedeemLocked,
 	}, redeemCard)
-	corner(keyInput, 10)
+	corner(keyInput, 9)
 	local keyInputStroke = stroke(keyInput, Theme.Stroke, 1, 0.42)
 
 	trackConn(keyInput.Focused:Connect(function()
@@ -6791,22 +6891,22 @@ local function buildHome()
 	local redeemBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = State.RedeemLocked and Theme.AccentDeep or Theme.Accent,
-		Position = UDim2.fromOffset(0, 61),
-		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.fromOffset(0, 53),
+		Size = UDim2.new(1, 0, 0, 28),
 		Text = State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key",
 		TextColor3 = WHITE,
-		TextSize = fsz(11),
+		TextSize = fsz(10),
 		Font = Enum.Font.GothamBold,
 	}, redeemCard)
-	corner(redeemBtn, 10)
+	corner(redeemBtn, 9)
 
 	local statusSub = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 96),
-		Size = UDim2.new(1, 0, 0, 17),
+		Position = UDim2.fromOffset(0, 84),
+		Size = UDim2.new(1, 0, 0, 13),
 		Text = State.StatusMsg,
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9),
+		TextSize = fsz(8.5),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -6870,7 +6970,6 @@ local function buildHome()
 	end))
 end
 
--- ============================================================================
 -- ======= HANX HUB: FULL VISUALS (ACCURATE GEN + SPECTRUM COLOR + MERGED) =====
 -- ============================================================================
 --=====FULL VISUALS & ESP FREE======----
@@ -8442,843 +8541,6 @@ local function buildVisuals()
 	})
 end
 
--- ================= COUNTER PARRY MODULES (FREE + VIP) =================
-CounterParryFree = (function()
--- ============================================================
---  COUNTER AUTO PARRY (KILLER TAB)
---  Deteksi survivor yang sedang parry + indicator + optional face
---  Suara dihapus. Diperbaiki: cleanup aman, tidak mutasi tabel saat iterasi,
---  guard duplikat indicator, implement OnlyWhenAttacking, PlayerRemoving.
--- ============================================================
-
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local LocalPlayer = Players.LocalPlayer
-
-local CounterParry = {
-	Enabled = false,
-	Range = 22,
-	ShowIndicator = true,
-	AutoFace = false,
-	OnlyWhenAttacking = false, -- kalau true, hanya aktif saat kamu lagi attack
-	RequireKiller = false,     -- kalau true, hanya jalan saat local player killer
-}
-
-local Connections = {}
-local Indicators = {} -- [character] = BillboardGui
-local SeenParry = {}
-
-local function cleanConnections()
-	for _, c in ipairs(Connections) do
-		pcall(function() c:Disconnect() end)
-	end
-	table.clear(Connections)
-end
-
-local function removeIndicator(char)
-	local gui = Indicators[char]
-	if gui then
-		pcall(function() if gui.Parent then gui:Destroy() end end)
-		Indicators[char] = nil
-	end
-	SeenParry[char] = nil
-end
-
-local function clearIndicators()
-	local chars = {}
-	for char in pairs(Indicators) do chars[#chars + 1] = char end
-	for _, char in ipairs(chars) do removeIndicator(char) end
-	table.clear(SeenParry)
-end
-
-local function isKiller()
-	local plr = LocalPlayer
-	if not plr then return false end
-	if plr.Team and (plr.Team.Name:lower():find("killer") or plr.Team.Name:lower():find("slasher")) then
-		return true
-	end
-	local char = plr.Character
-	if char and (char:GetAttribute("Role") == "Killer" or char:GetAttribute("IsKiller") == true) then
-		return true
-	end
-	return false
-end
-
-local function isSurvivor(char)
-	if not char or char == LocalPlayer.Character then return false end
-	local plr = Players:GetPlayerFromCharacter(char)
-	if not plr then return false end
-
-	-- Filter killer
-	if plr.Team and (plr.Team.Name:lower():find("killer") or plr.Team.Name:lower():find("slasher")) then
-		return false
-	end
-	if char:GetAttribute("Role") == "Killer" or char:GetAttribute("IsKiller") == true then
-		return false
-	end
-	return true
-end
-
-local function isParrying(char)
-	if not char then return false end
-
-	-- Cek tool parry di tangan
-	local tool = char:FindFirstChildOfClass("Tool")
-	if tool then
-		local n = tool.Name:lower()
-		if n:find("parry") or n:find("dagger") then
-			return true
-		end
-	end
-
-	-- Cek attribute
-	if char:GetAttribute("IsParrying") == true
-		or char:GetAttribute("Parrying") == true
-		or char:GetAttribute("UsingParry") == true then
-		return true
-	end
-
-	-- Cek animation (hanya track yang sedang playing)
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	local animator = hum and hum:FindFirstChildOfClass("Animator")
-	if animator then
-		local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-		if ok and tracks then
-			for _, track in ipairs(tracks) do
-				if track.IsPlaying then
-					local name = ""
-					pcall(function()
-						name = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or ""))
-					end)
-					if name:find("parry") or name:find("dagger") or name:find("block") then
-						return true
-					end
-				end
-			end
-		end
-	end
-
-	return false
-end
-
-local function isLocalAttacking()
-	local char = LocalPlayer.Character
-	if not char then return false end
-
-	for _, attr in ipairs({"IsAttacking", "Attacking", "InAttack", "IsSwinging"}) do
-		if char:GetAttribute(attr) == true then return true end
-	end
-
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	local animator = hum and hum:FindFirstChildOfClass("Animator")
-	if animator then
-		local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-		if ok and tracks then
-			for _, t in ipairs(tracks) do
-				if t.IsPlaying then
-					local name = ""
-					pcall(function()
-						name = string.lower(tostring(t.Name or "") .. " " .. tostring(t.Animation and t.Animation.Name or ""))
-					end)
-					if name:find("attack") or name:find("swing") or name:find("slash") or name:find("stab") then
-						return true
-					end
-				end
-			end
-		end
-	end
-	return false
-end
-
-local function createIndicator(char)
-	-- guard: jika sudah ada dan masih valid, pakai yang lama
-	local existing = Indicators[char]
-	if existing and existing.Parent then return existing end
-	if existing then Indicators[char] = nil end
-
-	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp then return nil end
-
-	-- guard duplikat berdasarkan nama
-	local found = hrp:FindFirstChild("HanxCounterParryIndicator")
-	if found then Indicators[char] = found; return found end
-
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "HanxCounterParryIndicator"
-	billboard.Adornee = hrp
-	billboard.Size = UDim2.fromOffset(120, 36)
-	billboard.StudsOffset = Vector3.new(0, 3.2, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 80
-	billboard.Parent = hrp
-
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(255, 60, 80)
-	frame.BackgroundTransparency = 0.15
-	frame.BorderSizePixel = 0
-	frame.Parent = billboard
-	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 255, 255)
-	stroke.Thickness = 1.2
-	stroke.Transparency = 0.3
-	stroke.Parent = frame
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = "PARRYING!"
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 13
-	label.Parent = frame
-
-	Indicators[char] = billboard
-	return billboard
-end
-
-local function faceTarget(char)
-	if not CounterParry.AutoFace then return end
-	local myChar = LocalPlayer.Character
-	local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-	local targetHRP = char and char:FindFirstChild("HumanoidRootPart")
-	if not myHRP or not targetHRP then return end
-
-	pcall(function()
-		local pos = myHRP.Position
-		local lookAt = Vector3.new(targetHRP.Position.X, pos.Y, targetHRP.Position.Z)
-		myHRP.CFrame = CFrame.lookAt(pos, lookAt)
-	end)
-end
-
-local function startCounterParry()
-	cleanConnections()
-	clearIndicators()
-
-	-- guard: jangan double-start
-	if CounterParry._running then return end
-	CounterParry._running = true
-
-	local conn = RunService.Heartbeat:Connect(function()
-		if not CounterParry.Enabled then return end
-		if CounterParry.RequireKiller and not isKiller() then
-			-- tetap bersihkan indicator jika ada
-			clearIndicators()
-			return
-		end
-		if CounterParry.OnlyWhenAttacking and not isLocalAttacking() then
-			clearIndicators()
-			table.clear(SeenParry)
-			return
-		end
-
-		local myChar = LocalPlayer.Character
-		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		if not myHRP then return end
-
-		local range = math.clamp(tonumber(CounterParry.Range) or 22, 8, 50)
-		local seen = {}
-
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer then
-				local char = plr.Character
-				if char and isSurvivor(char) then
-					local hrp = char:FindFirstChild("HumanoidRootPart")
-					local hum = char:FindFirstChildOfClass("Humanoid")
-					if hrp and hum and hum.Health > 0 then
-						local dist = (hrp.Position - myHRP.Position).Magnitude
-						if dist <= range and isParrying(char) then
-							seen[char] = true
-
-							if CounterParry.ShowIndicator then
-								createIndicator(char)
-							end
-
-							if not SeenParry[char] then
-								SeenParry[char] = true
-							end
-							faceTarget(char)
-						end
-					end
-				end
-			end
-		end
-
-		-- bersihkan yang sudah tidak parry (kumpulkan key dulu, baru mutasi)
-		local toRemove = {}
-		for char in pairs(Indicators) do
-			if not seen[char] then toRemove[#toRemove + 1] = char end
-		end
-		for _, char in ipairs(toRemove) do removeIndicator(char) end
-
-		local toUnsee = {}
-		for char in pairs(SeenParry) do
-			if not seen[char] then toUnsee[#toUnsee + 1] = char end
-		end
-		for _, char in ipairs(toUnsee) do SeenParry[char] = nil end
-	end)
-
-	table.insert(Connections, conn)
-
-	-- cleanup saat player keluar
-	local leaveConn = Players.PlayerRemoving:Connect(function(plr)
-		local char = plr.Character
-		if char then removeIndicator(char) end
-	end)
-	table.insert(Connections, leaveConn)
-end
-
-local function stopCounterParry()
-	CounterParry.Enabled = false
-	CounterParry._running = false
-	cleanConnections()
-	clearIndicators()
-end
-
--- ============================================================
---  API
--- ============================================================
-function CounterParry.SetEnabled(value)
-	CounterParry.Enabled = value == true
-	if CounterParry.Enabled then
-		startCounterParry()
-	else
-		stopCounterParry()
-	end
-end
-
-function CounterParry.SetRange(value)
-	CounterParry.Range = math.clamp(tonumber(value) or 22, 8, 50)
-end
-
-function CounterParry.SetShowIndicator(value)
-	CounterParry.ShowIndicator = value == true
-	if not CounterParry.ShowIndicator then
-		clearIndicators()
-	end
-end
-
-function CounterParry.SetAutoFace(value)
-	CounterParry.AutoFace = value == true
-end
-
-function CounterParry.SetOnlyWhenAttacking(value)
-	CounterParry.OnlyWhenAttacking = value == true
-end
-
-function CounterParry.SetRequireKiller(value)
-	CounterParry.RequireKiller = value == true
-end
-
-function CounterParry.Destroy()
-	stopCounterParry()
-end
-
--- contoh pemakaian:
--- CounterParry.SetEnabled(true)
--- CounterParry.SetRange(25)
--- CounterParry.SetAutoFace(true)
-
-return CounterParry
-
-end)()
-
-CounterParryVIP = (function()
--- ============================================================
---  COUNTER AUTO PARRY - VIP (HANX HUB)
---  Versi premium: deteksi lebih akurat, indicator halus (pulse + glow),
---  auto-face smooth (lerp), ring jarak, callback event, performa tinggi.
---  Suara dihapus. Hanya informasi/visual, tidak mem-bypass mekanik game.
--- ============================================================
-
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
-local LocalPlayer = Players.LocalPlayer
-
-local VIP = {
-	Enabled = false,
-	Range = 24,
-	ShowIndicator = true,
-	AutoFace = true,
-	OnlyWhenAttacking = false,
-	RequireKiller = false,
-
-	-- Visual premium
-	IndicatorSize = UDim2.fromOffset(132, 40),
-	MaxIndicatorDistance = 90,
-	PulseSpeed = 1.6,
-	GlowEnabled = true,
-	ShowRangeRing = false,
-	RangeRingColor = Color3.fromRGB(255, 80, 100),
-
-	-- Auto-face
-	FaceSmoothing = 0.18, -- 0..1, makin besar makin cepat
-	FaceOnlyOnNew = false,
-
-	-- Callback opsional
-	OnParryDetected = nil, -- function(char, player)
-	OnParryEnd = nil,      -- function(char, player)
-}
-
-local Connections = {}
-local Indicators = {}   -- [character] = { gui, frame, stroke, label, tween }
-local SeenParry = {}    -- [character] = tick()
-local ParryCount = {}   -- [character] = jumlah deteksi
-local RangeRing = nil
-
-local function cleanConnections()
-	for _, c in ipairs(Connections) do pcall(function() c:Disconnect() end) end
-	table.clear(Connections)
-end
-
-local function safeDestroy(obj)
-	if obj and obj.Parent then pcall(function() obj:Destroy() end) end
-end
-
-local function removeIndicator(char)
-	local data = Indicators[char]
-	if data then
-		if data.tween then pcall(function() data.tween:Cancel() end) end
-		safeDestroy(data.gui)
-		Indicators[char] = nil
-	end
-	local wasSeen = SeenParry[char] ~= nil
-	SeenParry[char] = nil
-	if wasSeen and type(VIP.OnParryEnd) == "function" then
-		pcall(VIP.OnParryEnd, char, Players:GetPlayerFromCharacter(char))
-	end
-end
-
-local function clearIndicators()
-	local chars = {}
-	for c in pairs(Indicators) do chars[#chars + 1] = c end
-	for _, c in ipairs(chars) do removeIndicator(c) end
-	table.clear(SeenParry)
-	table.clear(ParryCount)
-end
-
-local function isKiller()
-	local plr = LocalPlayer
-	if not plr then return false end
-	if plr.Team and (plr.Team.Name:lower():find("killer") or plr.Team.Name:lower():find("slasher")) then
-		return true
-	end
-	local char = plr.Character
-	if char and (char:GetAttribute("Role") == "Killer" or char:GetAttribute("IsKiller") == true) then
-		return true
-	end
-	return false
-end
-
-local function isSurvivor(char)
-	if not char or char == LocalPlayer.Character then return false end
-	local plr = Players:GetPlayerFromCharacter(char)
-	if not plr then return false end
-	if plr.Team and (plr.Team.Name:lower():find("killer") or plr.Team.Name:lower():find("slasher")) then
-		return false
-	end
-	if char:GetAttribute("Role") == "Killer" or char:GetAttribute("IsKiller") == true then
-		return false
-	end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 then return false end
-	return true
-end
-
-local function hasParryTool(char)
-	local tool = char:FindFirstChildOfClass("Tool")
-	if not tool then return false end
-	local n = tool.Name:lower()
-	return n:find("parry") ~= nil or n:find("dagger") ~= nil or n:find("block") ~= nil
-end
-
-local function hasParryAttribute(char)
-	return char:GetAttribute("IsParrying") == true
-		or char:GetAttribute("Parrying") == true
-		or char:GetAttribute("UsingParry") == true
-		or char:GetAttribute("IsBlocking") == true
-		or char:GetAttribute("Blocking") == true
-end
-
-local function hasParryAnimation(char)
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	local animator = hum and hum:FindFirstChildOfClass("Animator")
-	if not animator then return false end
-	local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-	if not (ok and tracks) then return false end
-	for _, track in ipairs(tracks) do
-		if track.IsPlaying then
-			local name = ""
-			pcall(function()
-				name = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or ""))
-			end)
-			if name:find("parry") or name:find("dagger") or name:find("block") or name:find("guard") then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-local function isParrying(char)
-	if not char then return false end
-	return hasParryTool(char) or hasParryAttribute(char) or hasParryAnimation(char)
-end
-
-local function isLocalAttacking()
-	local char = LocalPlayer.Character
-	if not char then return false end
-	for _, attr in ipairs({"IsAttacking", "Attacking", "InAttack", "IsSwinging", "Swinging"}) do
-		if char:GetAttribute(attr) == true then return true end
-	end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	local animator = hum and hum:FindFirstChildOfClass("Animator")
-	if animator then
-		local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-		if ok and tracks then
-			for _, t in ipairs(tracks) do
-				if t.IsPlaying then
-					local name = ""
-					pcall(function()
-						name = string.lower(tostring(t.Name or "") .. " " .. tostring(t.Animation and t.Animation.Name or ""))
-					end)
-					if name:find("attack") or name:find("swing") or name:find("slash") or name:find("stab") then
-						return true
-					end
-				end
-			end
-		end
-	end
-	return false
-end
-
--- ---------- Visual premium ----------
-local function colorForDistance(dist, range)
-	-- merah dekat, oranye jauh
-	local t = math.clamp(dist / math.max(range, 1), 0, 1)
-	return Color3.fromRGB(255, math.floor(60 + 120 * (1 - t)), 80)
-end
-
-local function createIndicator(char)
-	local existing = Indicators[char]
-	if existing and existing.gui and existing.gui.Parent then return existing end
-	if existing then Indicators[char] = nil end
-
-	local hrp = char:FindFirstChild("HumanoidRootPart")
-	if not hrp then return nil end
-
-	local found = hrp:FindFirstChild("HanxCounterParryVIP")
-	if found then
-		-- rebuild data minimal
-		Indicators[char] = { gui = found, frame = found:FindFirstChildOfClass("Frame"), stroke = nil, label = nil, tween = nil }
-		return Indicators[char]
-	end
-
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "HanxCounterParryVIP"
-	billboard.Adornee = hrp
-	billboard.Size = VIP.IndicatorSize
-	billboard.StudsOffset = Vector3.new(0, 3.6, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = VIP.MaxIndicatorDistance
-	billboard.Parent = hrp
-
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(255, 60, 80)
-	frame.BackgroundTransparency = 0.12
-	frame.BorderSizePixel = 0
-	frame.Parent = billboard
-	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 255, 255)
-	stroke.Thickness = 1.6
-	stroke.Transparency = 0.25
-	stroke.Parent = frame
-
-	-- glow
-	if VIP.GlowEnabled then
-		local glow = Instance.new("ImageLabel")
-		glow.Name = "Glow"
-		glow.Size = UDim2.fromScale(1.6, 2.2)
-		glow.Position = UDim2.fromScale(-0.3, -0.6)
-		glow.BackgroundTransparency = 1
-		glow.Image = "rbxassetid://5028857084" -- soft glow
-		glow.ImageColor3 = Color3.fromRGB(255, 80, 100)
-		glow.ImageTransparency = 0.55
-		glow.ZIndex = 0
-		glow.Parent = frame
-	end
-
-	local label = Instance.new("TextLabel")
-	label.Name = "Label"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = "PARRYING"
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.4
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = 14
-	label.ZIndex = 2
-	label.Parent = frame
-
-	local sub = Instance.new("TextLabel")
-	sub.Name = "Sub"
-	sub.Size = UDim2.new(1, 0, 0, 12)
-	sub.Position = UDim2.new(0, 0, 1, -14)
-	sub.BackgroundTransparency = 1
-	sub.Text = ""
-	sub.TextColor3 = Color3.fromRGB(255, 220, 220)
-	sub.TextStrokeTransparency = 0.6
-	sub.Font = Enum.Font.Gotham
-	sub.TextSize = 10
-	sub.ZIndex = 2
-	sub.Parent = frame
-
-	local data = { gui = billboard, frame = frame, stroke = stroke, label = label, sub = sub, tween = nil, pulseTween = nil }
-	Indicators[char] = data
-
-	-- pulse loop (scale size sedikit)
-	task.spawn(function()
-		while Indicators[char] == data and data.gui and data.gui.Parent do
-			local up = TweenService:Create(frame, TweenInfo.new(VIP.PulseSpeed / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0.05 })
-			local down = TweenService:Create(frame, TweenInfo.new(VIP.PulseSpeed / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0.22 })
-			up:Play(); up.Completed:Wait()
-			if not (Indicators[char] == data) then break end
-			down:Play(); down.Completed:Wait()
-		end
-	end)
-
-	return data
-end
-
-local function updateIndicator(char, dist, range)
-	local data = Indicators[char]
-	if not data or not data.gui or not data.gui.Parent then return end
-	local color = colorForDistance(dist, range)
-	data.frame.BackgroundColor3 = color
-	if data.stroke then data.stroke.Color = color:Lerp(Color3.new(1,1,1), 0.35) end
-	if data.sub then
-		data.sub.Text = string.format("%.0f st", dist)
-	end
-end
-
-local function faceTargetSmooth(char)
-	if not VIP.AutoFace then return end
-	local myChar = LocalPlayer.Character
-	local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-	local targetHRP = char and char:FindFirstChild("HumanoidRootPart")
-	if not myHRP or not targetHRP then return end
-
-	pcall(function()
-		local pos = myHRP.Position
-		local lookAt = Vector3.new(targetHRP.Position.X, pos.Y, targetHRP.Position.Z)
-		local targetCF = CFrame.lookAt(pos, lookAt)
-		myHRP.CFrame = myHRP.CFrame:Lerp(targetCF, math.clamp(VIP.FaceSmoothing, 0.01, 1))
-	end)
-end
-
--- ---------- Range ring ----------
-local function ensureRangeRing()
-	if not VIP.ShowRangeRing then
-		if RangeRing and RangeRing.Parent then RangeRing:Destroy() end
-		RangeRing = nil
-		return
-	end
-	local char = LocalPlayer.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not hrp then
-		if RangeRing and RangeRing.Parent then RangeRing:Destroy(); RangeRing = nil end
-		return
-	end
-	if not RangeRing or not RangeRing.Parent or RangeRing.Parent ~= hrp then
-		if RangeRing then pcall(function() RangeRing:Destroy() end) end
-		local ring = Instance.new("Part")
-		ring.Name = "HanxRangeRing"
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Anchored = true
-		ring.CanCollide = false
-		ring.CanTouch = false
-		ring.CanQuery = false
-		ring.CastShadow = false
-		ring.Material = Enum.Material.Neon
-		ring.Color = VIP.RangeRingColor
-		ring.Transparency = 0.75
-		ring.Size = Vector3.new(0.2, VIP.Range * 2, VIP.Range * 2)
-		ring.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, 0, math.rad(90))
-		ring.Parent = workspace
-		RangeRing = ring
-	end
-	-- update pos
-	pcall(function()
-		RangeRing.Size = Vector3.new(0.2, VIP.Range * 2, VIP.Range * 2)
-		RangeRing.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, 0, math.rad(90))
-		RangeRing.Color = VIP.RangeRingColor
-	end)
-end
-
-local function updateRangeRing()
-	if not VIP.ShowRangeRing then
-		if RangeRing and RangeRing.Parent then RangeRing:Destroy(); RangeRing = nil end
-		return
-	end
-	ensureRangeRing()
-end
-
--- ---------- Main loop ----------
-local function startVIP()
-	cleanConnections()
-	clearIndicators()
-	if VIP._running then return end
-	VIP._running = true
-
-	local conn = RunService.Heartbeat:Connect(function()
-		if not VIP.Enabled then return end
-		if VIP.RequireKiller and not isKiller() then
-			clearIndicators()
-			return
-		end
-		if VIP.OnlyWhenAttacking and not isLocalAttacking() then
-			clearIndicators()
-			table.clear(SeenParry)
-			return
-		end
-
-		local myChar = LocalPlayer.Character
-		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		if not myHRP then return end
-
-		local range = math.clamp(tonumber(VIP.Range) or 24, 8, 60)
-		local seen = {}
-
-		-- kumpulkan survivor + jarak, urutkan terdekat
-		local list = {}
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer then
-				local char = plr.Character
-				if char and isSurvivor(char) then
-					local hrp = char:FindFirstChild("HumanoidRootPart")
-					if hrp then
-						local dist = (hrp.Position - myHRP.Position).Magnitude
-						if dist <= range and isParrying(char) then
-							list[#list + 1] = { char = char, plr = plr, dist = dist }
-						end
-					end
-				end
-			end
-		end
-		table.sort(list, function(a, b) return a.dist < b.dist end)
-
-		for _, e in ipairs(list) do
-			local char, plr, dist = e.char, e.plr, e.dist
-			seen[char] = true
-
-			if VIP.ShowIndicator then
-				local data = createIndicator(char)
-				if data then updateIndicator(char, dist, range) end
-			end
-
-			if not SeenParry[char] then
-				SeenParry[char] = tick()
-				ParryCount[char] = (ParryCount[char] or 0) + 1
-				if type(VIP.OnParryDetected) == "function" then
-					pcall(VIP.OnParryDetected, char, plr)
-				end
-			end
-
-			-- face: hanya target terdekat jika FaceOnlyOnNew
-			if VIP.AutoFace then
-				if not VIP.FaceOnlyOnNew or not SeenParry[char] then
-					-- lerp ke target terdekat saja (list[1])
-				end
-			end
-		end
-
-		-- auto face ke target terdekat
-		if VIP.AutoFace and #list > 0 then
-			faceTargetSmooth(list[1].char)
-		end
-
-		-- cleanup
-		local toRemove = {}
-		for char in pairs(Indicators) do
-			if not seen[char] then toRemove[#toRemove + 1] = char end
-		end
-		for _, c in ipairs(toRemove) do removeIndicator(c) end
-
-		local toUnsee = {}
-		for char in pairs(SeenParry) do
-			if not seen[char] then toUnsee[#toUnsee + 1] = char end
-		end
-		for _, c in ipairs(toUnsee) do SeenParry[c] = nil end
-
-		-- range ring
-		updateRangeRing()
-	end)
-
-	table.insert(Connections, conn)
-
-	local leaveConn = Players.PlayerRemoving:Connect(function(plr)
-		local char = plr.Character
-		if char then removeIndicator(char) end
-	end)
-	table.insert(Connections, leaveConn)
-end
-
-local function stopVIP()
-	VIP.Enabled = false
-	VIP._running = false
-	cleanConnections()
-	clearIndicators()
-	if RangeRing and RangeRing.Parent then RangeRing:Destroy() end
-	RangeRing = nil
-end
-
--- ---------- API ----------
-function VIP.SetEnabled(value)
-	VIP.Enabled = value == true
-	if VIP.Enabled then startVIP() else stopVIP() end
-end
-function VIP.SetRange(value) VIP.Range = math.clamp(tonumber(value) or 24, 8, 60) end
-function VIP.SetShowIndicator(value)
-	VIP.ShowIndicator = value == true
-	if not VIP.ShowIndicator then clearIndicators() end
-end
-function VIP.SetAutoFace(value) VIP.AutoFace = value == true end
-function VIP.SetOnlyWhenAttacking(value) VIP.OnlyWhenAttacking = value == true end
-function VIP.SetRequireKiller(value) VIP.RequireKiller = value == true end
-function VIP.SetShowRangeRing(value) VIP.ShowRangeRing = value == true end
-function VIP.SetRangeRingColor(color) if typeof(color) == "Color3" then VIP.RangeRingColor = color end end
-function VIP.SetFaceSmoothing(value) VIP.FaceSmoothing = math.clamp(tonumber(value) or 0.18, 0.01, 1) end
-function VIP.SetPulseSpeed(value) VIP.PulseSpeed = math.clamp(tonumber(value) or 1.6, 0.4, 4) end
-function VIP.SetGlowEnabled(value) VIP.GlowEnabled = value == true end
-function VIP.Destroy() stopVIP() end
-
--- helper: daftar survivor yang sedang parry (untuk UI)
-function VIP.GetParryingList()
-	local out = {}
-	for char in pairs(SeenParry) do
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr then out[#out + 1] = { player = plr, char = char, count = ParryCount[char] or 0 } end
-	end
-	return out
-end
-
--- contoh pemakaian:
--- VIP.SetEnabled(true)
--- VIP.SetRange(28)
--- VIP.SetAutoFace(true)
--- VIP.SetShowRangeRing(true)
--- VIP.OnParryDetected = function(char, plr) print("PARRY:", plr and plr.Name) end
-
-return VIP
-
-end)()
 
 -- ============================================================================
 -- -- MOONWALK (Hanx) -- floating button = kotak panjang rounded --
@@ -9485,15 +8747,6 @@ end)()
 --=====KILLER COMBAT & TRACKER VIP======----
 local function buildKiller()
 	local kLeft = sectionCard(GUIRefs.LeftColumn, "KILLER COMBAT")
-	addFeatureRow(kLeft, {
-		Title = "Auto Parry",
-		Subtitle = "Auto parry survivor",
-		Icon = "shield",
-		Key = "Killer / AutoParry",
-		Vip = true,
-		SyncKey = "AutoParry",
-		GetState = function() return FeatureState.AutoParry end,
-	})
 
 	addFeatureRow(kLeft, {
 		Title = "Silent Aim Butcher (Free)",
@@ -9519,29 +8772,6 @@ local function buildKiller()
 		},
 	})
 
-	-- Counter Parry FREE
-	addFeatureRow(kLeft, {
-		Title = "Counter Parry (Free)",
-		Subtitle = "Deteksi survivor parry + indicator + auto face",
-		Icon = "shield",
-		Key = "Killer / CounterParryFree",
-		Vip = false,
-		SyncKey = "CounterParryFree",
-		GetState = function() return (CounterParryFree and CounterParryFree.Enabled == true) end,
-		OnToggle = function(v)
-			if CounterParryFree then CounterParryFree.SetEnabled(v == true) end
-		end,
-		Controls = {
-			{ Type = "toggle", Label = "Show Indicator", Key = "Killer / CP_Free_ShowInd", Default = true,
-			  GetState = function() return (CounterParryFree and CounterParryFree.ShowIndicator == true) end },
-			{ Type = "toggle", Label = "Auto Face", Key = "Killer / CP_Free_AutoFace", Default = false,
-			  GetState = function() return (CounterParryFree and CounterParryFree.AutoFace == true) end },
-			{ Type = "toggle", Label = "Only When Attacking", Key = "Killer / CP_Free_OnlyAttack", Default = false,
-			  GetState = function() return (CounterParryFree and CounterParryFree.OnlyWhenAttacking == true) end },
-			{ Type = "slider", Label = "Range", Key = "Killer / CP_Free_Range", Min = 8, Max = 50, Default = 22, Suffix = " st",
-			  GetState = function() return (CounterParryFree and CounterParryFree.Range) or 22 end },
-		},
-	})
 
 	local kRight = sectionCard(GUIRefs.RightColumn, "KILLER TRACKING")
 	addFeatureRow(kRight, {
@@ -9604,83 +8834,7 @@ local function buildKiller()
 		},
 	})
 
-	-- Counter Parry VIP
-	addFeatureRow(kRight, {
-		Title = "Counter Parry (VIP)",
-		Subtitle = "Deteksi maximal + pulse glow + ring jarak + smooth face",
-		Icon = "crown",
-		Key = "Killer / CounterParryVIP",
-		Vip = true,
-		SyncKey = "CounterParryVIP",
-		GetState = function() return (CounterParryVIP and CounterParryVIP.Enabled == true) end,
-		OnToggle = function(v)
-			if CounterParryVIP then CounterParryVIP.SetEnabled(v == true) end
-		end,
-		Controls = {
-			{ Type = "toggle", Label = "Show Indicator", Key = "Killer / CP_VIP_ShowInd", Default = true,
-			  GetState = function() return (CounterParryVIP and CounterParryVIP.ShowIndicator == true) end },
-			{ Type = "toggle", Label = "Auto Face", Key = "Killer / CP_VIP_AutoFace", Default = true,
-			  GetState = function() return (CounterParryVIP and CounterParryVIP.AutoFace == true) end },
-			{ Type = "toggle", Label = "Only When Attacking", Key = "Killer / CP_VIP_OnlyAttack", Default = false,
-			  GetState = function() return (CounterParryVIP and CounterParryVIP.OnlyWhenAttacking == true) end },
-			{ Type = "toggle", Label = "Show Range Ring", Key = "Killer / CP_VIP_Ring", Default = false,
-			  GetState = function() return (CounterParryVIP and CounterParryVIP.ShowRangeRing == true) end },
-			{ Type = "toggle", Label = "Glow", Key = "Killer / CP_VIP_Glow", Default = true,
-			  GetState = function() return (CounterParryVIP and CounterParryVIP.GlowEnabled == true) end },
-			{ Type = "slider", Label = "Range", Key = "Killer / CP_VIP_Range", Min = 8, Max = 60, Default = 24, Suffix = " st",
-			  GetState = function() return (CounterParryVIP and CounterParryVIP.Range) or 24 end },
-			{ Type = "slider", Label = "Face Smooth", Key = "Killer / CP_VIP_FaceSmooth", Min = 1, Max = 10, Default = 2, Suffix = "",
-			  GetState = function() return math.floor(((CounterParryVIP and CounterParryVIP.FaceSmoothing) or 0.18) * 10 + 0.5) end },
-			{ Type = "slider", Label = "Pulse Speed", Key = "Killer / CP_VIP_Pulse", Min = 4, Max = 40, Default = 16, Suffix = "",
-			  GetState = function() return math.floor(((CounterParryVIP and CounterParryVIP.PulseSpeed) or 1.6) * 10 + 0.5) end },
-		},
-	})
 
-	-- Register callbacks (controls invoke Callbacks[key])
-	Callbacks = Callbacks or {}
-	Callbacks["Killer / CounterParryFree"] = function(v)
-		if CounterParryFree then CounterParryFree.SetEnabled(v == true) end
-	end
-	Callbacks["Killer / CP_Free_ShowInd"] = function(v)
-		if CounterParryFree then CounterParryFree.SetShowIndicator(v == true) end
-	end
-	Callbacks["Killer / CP_Free_AutoFace"] = function(v)
-		if CounterParryFree then CounterParryFree.SetAutoFace(v == true) end
-	end
-	Callbacks["Killer / CP_Free_OnlyAttack"] = function(v)
-		if CounterParryFree then CounterParryFree.SetOnlyWhenAttacking(v == true) end
-	end
-	Callbacks["Killer / CP_Free_Range"] = function(v)
-		if CounterParryFree then CounterParryFree.SetRange(v) end
-	end
-
-	Callbacks["Killer / CounterParryVIP"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetEnabled(v == true) end
-	end
-	Callbacks["Killer / CP_VIP_ShowInd"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetShowIndicator(v == true) end
-	end
-	Callbacks["Killer / CP_VIP_AutoFace"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetAutoFace(v == true) end
-	end
-	Callbacks["Killer / CP_VIP_OnlyAttack"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetOnlyWhenAttacking(v == true) end
-	end
-	Callbacks["Killer / CP_VIP_Ring"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetShowRangeRing(v == true) end
-	end
-	Callbacks["Killer / CP_VIP_Glow"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetGlowEnabled(v == true) end
-	end
-	Callbacks["Killer / CP_VIP_Range"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetRange(v) end
-	end
-	Callbacks["Killer / CP_VIP_FaceSmooth"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetFaceSmoothing((tonumber(v) or 2) / 10) end
-	end
-	Callbacks["Killer / CP_VIP_Pulse"] = function(v)
-		if CounterParryVIP then CounterParryVIP.SetPulseSpeed((tonumber(v) or 16) / 10) end
-	end
 end
 
 -- ============================================================================
@@ -9812,6 +8966,7 @@ local function buildMisc()
 			{ Type = "slider", Label = "Tinggi", Min = -2, Max = 4, Default = FeatureState.CamDBDHeight or 1.2, Suffix = "m", Key = "Misc / CamDBDHeight", GetState = function() return FeatureState.CamDBDHeight end },
 			{ Type = "toggle", Label = "Sisi Kanan", Default = true, Key = "Misc / CamDBDSide", GetState = function() return FeatureState.CamDBDSide == 1 end },
 			{ Type = "slider", Label = "Miring", Min = 0, Max = 1, Default = FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return FeatureState.CamDBDLean end },
+			{ Type = "slider", Label = "Delay Kamera", Min = 5, Max = 60, Default = FeatureState.CamDBDDelay or 24, Suffix = "", Key = "Misc / CamDBDDelay", GetState = function() return FeatureState.CamDBDDelay or 24 end },
 		},
 	})
 	addFeatureRow(mLeft, {
@@ -10030,6 +9185,812 @@ end
 
 
 -- ============================================================================
+-- -- AUTO PARRY (FREE + VIP) -- cached ParryController + AnimationPlayed + Heartbeat scanner
+-- ============================================================================
+HanxAutoParry = (function()
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local Stats = game:GetService("Stats")
+	local LP = Players.LocalPlayer
+
+	if SharedEnv.HanxAutoParry and type(SharedEnv.HanxAutoParry.Destroy) == "function" then
+		pcall(SharedEnv.HanxAutoParry.Destroy)
+	end
+
+	local API = {
+		FreeOn = false,
+		VipOn = false,
+		Enabled = false,
+		Alive = true,
+	}
+	local T = {
+		free = { Range = 5, TimingMs = 150 },
+		vip  = { Range = 5, TimingMs = 150, Hitbox = false, PingExtraMs = 0 },
+	}
+	local conns = {}
+	local function track(c) conns[#conns + 1] = c; return c end
+
+	local function activeTier()
+		if API.VipOn and isVipUnlocked() then return "vip" end
+		if API.FreeOn then return "free" end
+		return nil
+	end
+	local function curCfg()
+		local t = activeTier()
+		return t and T[t] or nil
+	end
+
+	-- ID animasi serangan killer
+	local KILLER_ATTACK_ANIMS = {
+		SLASHER = { ["129626174716003"] = true, ["113691709436161"] = true },
+		ABYS = { ["125430111937587"] = true, ["101636125032002"] = true },
+		MYERS = { ["117042998468241"] = true, ["133963973694098"] = true },
+		VEIL = { ["84926129581106"] = true, ["81963230963908"] = true },
+		JEFF = {
+			["93902163029544"] = true, ["75618342544502"] = true,
+			["104540716539347"] = true, ["79310600168078"] = true,
+		},
+		BUTCHER = { ["127417297154354"] = true, ["83333467665074"] = true },
+		MASKED = {
+			["105374834496520"] = true, ["111920872708571"] = true,
+			["106871536134254"] = true, ["138720291317243"] = true,
+			["115244153053858"] = true, ["130593238885843"] = true,
+		},
+		CURE = { ["135002183282873"] = true, ["121216847022485"] = true },
+		HIDDEN = {
+			["113255068724446"] = true, ["74968262036854"] = true,
+			["98163597193511"] = true,
+		},
+	}
+	local ALL_ATTACK_ANIMS = {}
+	for _, pool in pairs(KILLER_ATTACK_ANIMS) do
+		for id in pairs(pool) do ALL_ATTACK_ANIMS[id] = true end
+	end
+
+	-- ===== PARRY CLIENT RESOLVER =====
+	local cachedParryControllers = {}
+	local clientModule, origClientNew, hookTried = nil, nil, false
+	local lastScan = 0
+
+	local function ownedTool(tool)
+		if typeof(tool) ~= "Instance" then return false end
+		local char = LP.Character
+		local bp = LP:FindFirstChildOfClass("Backpack")
+		if char and tool:IsDescendantOf(char) then return true end
+		if bp and tool:IsDescendantOf(bp) then return true end
+		return false
+	end
+
+	local function isValidClient(c)
+		if type(c) ~= "table" then return false end
+		local ok, res = pcall(function()
+			if type(c.Parry) ~= "function" then return false end
+			local t = rawget(c, "tool")
+			if t ~= nil and not ownedTool(t) then return false end
+			local char = LP.Character
+			local cc = rawget(c, "character")
+			if char and cc ~= nil and cc ~= char and type(c._bindCharacter) ~= "function" then
+				return false
+			end
+			return true
+		end)
+		return ok and res == true
+	end
+
+	local function hookClientModule()
+		if hookTried then return end
+		hookTried = true
+		pcall(function()
+			local RS = game:GetService("ReplicatedStorage")
+			local M = RS:FindFirstChild("Modules")
+			local I = M and M:FindFirstChild("Items")
+			local P = I and I:FindFirstChild("ParryingDagger")
+			local PC = P and P:FindFirstChild("ParryClient")
+			if not (PC and type(require) == "function") then return end
+			local mod = require(PC)
+			if type(mod) ~= "table" or type(mod.new) ~= "function" then return end
+			local origNew = mod.new
+			mod.new = function(...)
+				local c = origNew(...)
+				if type(c) == "table" then
+					table.insert(cachedParryControllers, 1, c)
+					while #cachedParryControllers > 6 do
+						table.remove(cachedParryControllers)
+					end
+				end
+				return c
+			end
+			clientModule, origClientNew = mod, origNew
+		end)
+	end
+
+	local function pruneClients()
+		local keep, seen = {}, {}
+		for _, c in ipairs(cachedParryControllers) do
+			if not seen[c] and isValidClient(c) then
+				seen[c] = true
+				keep[#keep + 1] = c
+			end
+		end
+		cachedParryControllers = keep
+	end
+
+	local function refreshParryControllers(force)
+		hookClientModule()
+		pruneClients()
+		if type(getgc) ~= "function" then return end
+		local now = os.clock()
+		local interval = (#cachedParryControllers == 0) and 0.8 or 3
+		if not force and (now - lastScan) < interval then return end
+		lastScan = now
+
+		local okGc, gc = pcall(getgc, true)
+		if not okGc or type(gc) ~= "table" then return end
+		local char = LP.Character
+		local mine, others = {}, {}
+		for i = 1, #gc do
+			local obj = gc[i]
+			if type(obj) == "table" then
+				local sigA = rawget(obj, "cooldownToken") ~= nil and rawget(obj, "isParryOnCooldown") ~= nil
+				local sigB = (rawget(obj, "parryEvent") ~= nil or rawget(obj, "daggerFolder") ~= nil)
+					and rawget(obj, "tool") ~= nil
+				if (sigA or sigB) and isValidClient(obj) then
+					if char and rawget(obj, "character") == char then
+						mine[#mine + 1] = obj
+					else
+						others[#others + 1] = obj
+					end
+				end
+			end
+		end
+
+		local merged, seen = {}, {}
+		local function add(c)
+			if not seen[c] and #merged < 6 then
+				seen[c] = true
+				merged[#merged + 1] = c
+			end
+		end
+		for _, c in ipairs(mine) do add(c) end
+		for _, c in ipairs(cachedParryControllers) do add(c) end
+		for _, c in ipairs(others) do add(c) end
+		cachedParryControllers = merged
+	end
+
+	local function watchDaggerEvents()
+		local function onAdded(child)
+			if child.Name == "Parrying Dagger" then
+				task.delay(0.25, function() pcall(refreshParryControllers, true) end)
+			end
+		end
+		local bp = LP:FindFirstChildOfClass("Backpack")
+		if bp then track(bp.ChildAdded:Connect(onAdded)) end
+		if LP.Character then track(LP.Character.ChildAdded:Connect(onAdded)) end
+	end
+	watchDaggerEvents()
+	track(LP.CharacterAdded:Connect(function(char)
+		cachedParryControllers = {}
+		track(char.ChildAdded:Connect(function(child)
+			if child.Name == "Parrying Dagger" then
+				task.delay(0.25, function() pcall(refreshParryControllers, true) end)
+			end
+		end))
+		task.delay(1, function()
+			watchDaggerEvents()
+			pcall(refreshParryControllers, true)
+		end)
+	end))
+
+	-- polling ringan + refresh saat respawn / dagger masuk
+	task.spawn(function()
+		while API.Alive do
+			local on = (activeTier() ~= nil)
+			API.Enabled = on
+			if on then pcall(refreshParryControllers, false) end
+			task.wait(0.5)
+		end
+	end)
+
+	-- ===== PING COMPENSATION =====
+	local pingSec = 0.05
+	local function readPing()
+		local ms
+		pcall(function() ms = Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+		if not ms or ms <= 0 then
+			pcall(function() ms = LP:GetNetworkPing() * 2000 end)
+		end
+		return (ms or 50) / 1000
+	end
+	task.spawn(function()
+		while API.Alive do
+			local p = readPing()
+			if p > pingSec then pingSec = pingSec + (p - pingSec) * 0.7
+			else pingSec = pingSec + (p - pingSec) * 0.25 end
+			task.wait(0.25)
+		end
+	end)
+
+	local function pingEff()
+		local c = curCfg()
+		local extra = c and ((c.PingExtraMs or 0) / 1000) or 0
+		return pingSec + extra
+	end
+
+	local KILLER_ASSUMED_SPEED = 26
+	local MAX_PING_BONUS = 14
+	local function pingBonus()
+		return math.clamp(pingEff() * KILLER_ASSUMED_SPEED, 0, MAX_PING_BONUS)
+	end
+	local function effectiveRange()
+		local c = curCfg()
+		local base = c and c.Range or 5
+		return base + pingBonus()
+	end
+
+	-- jarak 360 derajat: titik terdekat badan killer
+	local BODY_PARTS = { "HumanoidRootPart", "Head", "UpperTorso", "Torso", "LowerTorso" }
+	local function killerDistance(myRoot, killerChar)
+		local best = math.huge
+		for _, n in ipairs(BODY_PARTS) do
+			local part = killerChar:FindFirstChild(n)
+			if part and part:IsA("BasePart") then
+				local d = (myRoot.Position - part.Position).Magnitude
+				if d < best then best = d end
+			end
+		end
+		return best
+	end
+
+	-- ===== HITBOX DETECT (VIP) =====
+	local HITBOX_PAD = Vector3.new(2.2, 1.8, 2.2)
+	local BODY_BOX_PARTS = {
+		"HumanoidRootPart", "Head", "UpperTorso", "LowerTorso", "Torso",
+		"LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftHand", "RightHand",
+		"LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot",
+		"Left Arm", "Right Arm", "Left Leg", "Right Leg",
+	}
+	local function getBodyBounds(char, root)
+		local minX, minY, minZ = math.huge, math.huge, math.huge
+		local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
+		local found = false
+		for _, n in ipairs(BODY_BOX_PARTS) do
+			local part = char:FindFirstChild(n)
+			if part and part:IsA("BasePart") then
+				local cf, sz = part.CFrame, part.Size * 0.5
+				local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+				local ex = math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(l.X) * sz.Z
+				local ey = math.abs(r.Y) * sz.X + math.abs(u.Y) * sz.Y + math.abs(l.Y) * sz.Z
+				local ez = math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(l.Z) * sz.Z
+				local pos = cf.Position
+				minX = math.min(minX, pos.X - ex); maxX = math.max(maxX, pos.X + ex)
+				minY = math.min(minY, pos.Y - ey); maxY = math.max(maxY, pos.Y + ey)
+				minZ = math.min(minZ, pos.Z - ez); maxZ = math.max(maxZ, pos.Z + ez)
+				found = true
+			end
+		end
+		if not found then
+			local pos = root.Position
+			minX, maxX = pos.X - 1.8, pos.X + 1.8
+			minY, maxY = pos.Y - 3.0, pos.Y + 2.6
+			minZ, maxZ = pos.Z - 1.8, pos.Z + 1.8
+		end
+		local px, py, pz = HITBOX_PAD.X * 0.5, HITBOX_PAD.Y * 0.5, HITBOX_PAD.Z * 0.5
+		return Vector3.new(minX - px, minY - py, minZ - pz), Vector3.new(maxX + px, maxY + py, maxZ + pz)
+	end
+
+	local function sweptHitboxHit(myChar, myRoot, killerRoot, kVel)
+		local bMin, bMax = getBodyBounds(myChar, myRoot)
+		local horizon = math.clamp(pingEff() * 0.85 + 0.03, 0.03, 0.14)
+		local posRaw = killerRoot.Position
+		local posPred = posRaw + (kVel * horizon)
+		local look = killerRoot.CFrame.LookVector
+		local lookFlat = Vector3.new(look.X, 0, look.Z)
+		if lookFlat.Magnitude > 0.05 then
+			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.03, 0.15, 1.2))
+		end
+		local maxBoxDist = math.clamp(3.6 + pingEff() * 2.0, 3.6, 4.8)
+		for si = 0, 8 do
+			local pt = posRaw:Lerp(posPred, si / 8)
+			local clamped = Vector3.new(
+				math.clamp(pt.X, bMin.X, bMax.X),
+				math.clamp(pt.Y, bMin.Y, bMax.Y),
+				math.clamp(pt.Z, bMin.Z, bMax.Z)
+			)
+			if (pt - clamped).Magnitude <= maxBoxDist then return true end
+		end
+		return false
+	end
+
+	local function threatInRange(myRoot, killerRoot, killerChar)
+		local d = killerDistance(myRoot, killerChar)
+		local range = effectiveRange()
+		if d <= range then return true end
+
+		local okV, v = pcall(function() return killerRoot.AssemblyLinearVelocity end)
+		if okV and v then
+			local toMe = myRoot.Position - killerRoot.Position
+			local flat = Vector3.new(toMe.X, 0, toMe.Z)
+			if flat.Magnitude > 0.1 then
+				local approach = Vector3.new(v.X, 0, v.Z):Dot(flat.Unit)
+				if approach > 0 and (d - math.min(approach * 0.12, 4)) <= range then
+					return true
+				end
+			end
+		end
+
+		local c = curCfg()
+		if c and c.Hitbox then
+			local rawDist = (killerRoot.Position - myRoot.Position).Magnitude
+			local myChar = LP.Character
+			if myChar and rawDist <= range + 3.5 then
+				local okH, hit = pcall(sweptHitboxHit, myChar, myRoot, killerRoot, (okV and v) or Vector3.zero)
+				if okH and hit then return true end
+			end
+		end
+		return false
+	end
+
+	local lastParryAttempt = 0
+	local lastTry = 0
+	local busy = false
+
+	local faceToken = 0
+	local function faceKiller(myRoot, killerRoot)
+		if not (myRoot and killerRoot and killerRoot.Parent) then return end
+		local d = killerRoot.Position - myRoot.Position
+		local flat = Vector3.new(d.X, 0, d.Z)
+		if flat.Magnitude > 0.05 then
+			myRoot.CFrame = CFrame.lookAt(myRoot.Position, myRoot.Position + flat)
+		end
+	end
+	local function holdFace(killerRoot)
+		faceToken = faceToken + 1
+		local mine = faceToken
+		task.spawn(function()
+			local t0 = os.clock()
+			while faceToken == mine and API.Enabled and (os.clock() - t0) < 0.22 do
+				local c = LP.Character
+				faceKiller(c and c:FindFirstChild("HumanoidRootPart"), killerRoot)
+				RunService.Heartbeat:Wait()
+			end
+		end)
+	end
+
+	local function tryClientParry(ctrl, char)
+		local ok, res = pcall(function()
+			local cc = rawget(ctrl, "character")
+			if cc ~= nil and cc ~= char and type(ctrl._bindCharacter) == "function" then
+				pcall(ctrl._bindCharacter, ctrl, char)
+			end
+			if ctrl.isParryOnCooldown == true then return false end
+			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then return false end
+			return ctrl:Parry()
+		end)
+		return ok and res ~= false
+	end
+
+	local function fallbackParry(char, dagger)
+		local fired = false
+		pcall(function()
+			local pg = LP:FindFirstChildOfClass("PlayerGui")
+			local mob = pg and (pg:FindFirstChild("Survivor-mob") or pg:FindFirstChild("Survivor"))
+			local ctl = mob and mob:FindFirstChild("Controls")
+			local btn = ctl and (ctl:FindFirstChild("Gui-mob") or ctl:FindFirstChild("action"))
+			if btn then
+				if type(firesignal) == "function" then
+					pcall(function() firesignal(btn.MouseButton1Down) end)
+					task.defer(function() pcall(function() firesignal(btn.MouseButton1Up) end) end)
+					fired = true
+				elseif type(getconnections) == "function" then
+					for _, ev in ipairs({ "MouseButton1Down", "MouseButton1Up" }) do
+						local okC, cs = pcall(getconnections, btn[ev])
+						if okC and type(cs) == "table" then
+							for _, cn in ipairs(cs) do
+								pcall(function() cn:Fire(); fired = true end)
+							end
+						end
+					end
+				end
+			end
+		end)
+		if not fired then
+			pcall(function()
+				if typeof(dagger) == "Instance" and dagger:IsA("Tool") then
+					if dagger.Parent ~= char then dagger.Parent = char end
+					dagger:Activate()
+					fired = true
+				end
+			end)
+		end
+		return fired
+	end
+
+	local function ExecuteLegitParry(killerRoot)
+		if busy or not API.Enabled or not LP.Character then return false end
+		local now = os.clock()
+		if (now - lastTry) < 0.03 then return false end
+		if (now - lastParryAttempt) < 0.18 then return false end
+		lastTry = now
+		busy = true
+		local didParry = false
+
+		pcall(function()
+			local char = LP.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not hum or hum.Health <= 0 then return end
+			local bp = LP:FindFirstChildOfClass("Backpack")
+			local dagger = char:FindFirstChild("Parrying Dagger") or (bp and bp:FindFirstChild("Parrying Dagger"))
+			if not dagger then return end
+
+			if dagger.Parent ~= char then
+				hum:EquipTool(dagger)
+				local t0 = os.clock()
+				repeat
+					RunService.Heartbeat:Wait()
+					pruneClients()
+				until (dagger.Parent == char and #cachedParryControllers > 0) or (os.clock() - t0) > 0.25
+			end
+			if #cachedParryControllers == 0 then refreshParryControllers(true) end
+
+			faceKiller(char:FindFirstChild("HumanoidRootPart"), killerRoot)
+
+			local success = false
+			for _, ctrl in ipairs(cachedParryControllers) do
+				if tryClientParry(ctrl, char) then success = true; break end
+			end
+
+			if not success and (os.clock() - lastScan) > 0.4 then
+				refreshParryControllers(true)
+				for _, ctrl in ipairs(cachedParryControllers) do
+					if tryClientParry(ctrl, char) then success = true; break end
+				end
+			end
+
+			if not success then
+				success = fallbackParry(char, dagger)
+			end
+
+			if success then
+				didParry = true
+				lastParryAttempt = os.clock()
+				holdFace(killerRoot)
+			end
+		end)
+		busy = false
+		return didParry
+	end
+
+	local firedAt = setmetatable({}, { __mode = "k" })
+	local function tryParryTrack(trk, killerRoot)
+		local c = curCfg()
+		if not c then return false end
+		local now = os.clock()
+		local last = firedAt[trk]
+		if last and now - last < 0.5 then return false end
+		local fireAt = math.max(0, ((c.TimingMs or 150) / 1000) - pingEff())
+		if trk.TimePosition < fireAt then return false end
+		if ExecuteLegitParry(killerRoot) then
+			firedAt[trk] = now
+			return true
+		end
+		return false
+	end
+
+	local trackedAnimators = setmetatable({}, { __mode = "k" })
+
+	local function evaluateKillerTrack(track_, char)
+		if not API.Enabled or not LP.Character or not track_ or not track_.Animation then return end
+		local animId = tostring(track_.Animation.AnimationId or "")
+		local numericId = string.match(animId, "%d+")
+		if not numericId or not ALL_ATTACK_ANIMS[numericId] then return end
+
+		local myRoot = LP.Character:FindFirstChild("HumanoidRootPart")
+		local killerRoot = char:FindFirstChild("HumanoidRootPart")
+		if not (myRoot and killerRoot) then return end
+		if threatInRange(myRoot, killerRoot, char) then
+			tryParryTrack(track_, killerRoot)
+		end
+	end
+
+	local function WatchCharacter(char, player)
+		local hum = char:WaitForChild("Humanoid", 5)
+		local anim = hum and hum:WaitForChild("Animator", 5)
+		if not anim then return end
+		trackedAnimators[player] = { animator = anim, char = char }
+
+		track(anim.AnimationPlayed:Connect(function(t)
+			if not player.Team or player.Team.Name ~= "Killer" then return end
+			evaluateKillerTrack(t, char)
+		end))
+	end
+
+	track(RunService.Heartbeat:Connect(function()
+		if not API.Enabled or not LP.Character then return end
+		local myRoot = LP.Character:FindFirstChild("HumanoidRootPart")
+		if not myRoot then return end
+
+		for player, info in pairs(trackedAnimators) do
+			if player and player.Parent and player.Team and player.Team.Name == "Killer" then
+				local char, anim = info.char, info.animator
+				if char and char.Parent and anim and anim.Parent then
+					local killerRoot = char:FindFirstChild("HumanoidRootPart")
+					if killerRoot and threatInRange(myRoot, killerRoot, char) then
+						for _, t in ipairs(anim:GetPlayingAnimationTracks()) do
+							if t.IsPlaying then
+								local animId = tostring((t.Animation and t.Animation.AnimationId) or "")
+								local numericId = string.match(animId, "%d+")
+								if numericId and ALL_ATTACK_ANIMS[numericId] then
+									tryParryTrack(t, killerRoot)
+									break
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end))
+
+	local function CheckPlayerParry(plr)
+		if plr == LP then return end
+		if plr.Character then task.spawn(WatchCharacter, plr.Character, plr) end
+		track(plr.CharacterAdded:Connect(function(char)
+			WatchCharacter(char, plr)
+		end))
+	end
+	for _, plr in ipairs(Players:GetPlayers()) do CheckPlayerParry(plr) end
+	track(Players.PlayerAdded:Connect(CheckPlayerParry))
+
+	-- ===== RING VISUAL (FREE: cincin polos, VIP: ring modern) =====
+	local ringModel, ringRoot, ringTier, ringBuiltR = nil, nil, nil, 0
+	local ringBaseSegs, ringGlowSegs, ringSpinArcs, ringSpinDots = {}, {}, {}, {}
+	local ringT = 0
+	local ringColorAt = 0
+
+	local function ringColor(h, sat, val)
+		return Color3.fromHSV((h % 1 + 1) % 1, sat or 0.65, val or 1)
+	end
+
+	local function newRingPart(anchorOn, parent)
+		local pt = Instance.new("Part")
+		pt.Anchored = (anchorOn == true)
+		pt.CanCollide = false
+		pt.CanQuery = false
+		pt.CanTouch = false
+		pt.Massless = true
+		pt.CastShadow = false
+		pt.Material = Enum.Material.Neon
+		pt.TopSurface = Enum.SurfaceType.Smooth
+		pt.BottomSurface = Enum.SurfaceType.Smooth
+		pt.Size = Vector3.new(0.1, 0.08, 0.1)
+		pt.Parent = parent
+		return pt
+	end
+
+	local function segLocalCF(angle, radius, height)
+		local pos = Vector3.new(math.cos(angle) * radius, height or 0, math.sin(angle) * radius)
+		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
+		return CFrame.new(pos, pos + tangent)
+	end
+
+	local function addRingSeg(store, rootCF, parent, angle, radius, width, height, segLen, color, transparency, doWeld)
+		local pt = newRingPart(not doWeld, parent)
+		pt.Color = color
+		pt.Transparency = transparency
+		pt.Size = Vector3.new(width, height, segLen)
+		pt.CFrame = rootCF * segLocalCF(angle, radius, 0)
+		if doWeld then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = ringRoot
+			weld.Part1 = pt
+			weld.Parent = pt
+		end
+		store[#store + 1] = { part = pt, angle = angle, radius = radius, width = width, height = height, len = segLen, index = #store + 1 }
+		return pt
+	end
+
+	local function hideRing()
+		if ringModel then
+			pcall(function() ringModel:Destroy() end)
+		end
+		ringModel, ringRoot, ringTier, ringBuiltR = nil, nil, nil, 0
+		ringBaseSegs, ringGlowSegs, ringSpinArcs, ringSpinDots = {}, {}, {}, {}
+	end
+
+	local function buildRing(tier, radius)
+		hideRing()
+		local model = Instance.new("Model")
+		model.Name = "HanxAutoParryRing"
+		model.Parent = workspace
+		local root = Instance.new("Part")
+		root.Name = "RingRoot"
+		root.Anchored = true
+		root.CanCollide = false
+		root.CanQuery = false
+		root.CanTouch = false
+		root.Transparency = 1
+		root.Size = Vector3.new(0.2, 0.2, 0.2)
+		root.Parent = model
+		model.PrimaryPart = root
+		ringModel, ringRoot, ringTier, ringBuiltR = model, root, tier, radius
+		local rootCF = CFrame.new(0, 0, 0)
+
+		if tier == "free" then
+			-- FREE: cincin polos tipis
+			local n = 28
+			local len = 2 * radius * math.sin(math.pi / n) * 1.05
+			for i = 1, n do
+				local a = (i - 0.5) * (2 * math.pi / n)
+				addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.13, 0.07, len, Color3.fromRGB(185, 155, 255), 0.32, true)
+			end
+			return
+		end
+
+		-- VIP: ring modern berlapis
+		local nBase = 36
+		local lenBase = 2 * radius * math.sin(math.pi / nBase) * 1.06
+		for i = 1, nBase do
+			local a = (i - 0.5) * (2 * math.pi / nBase)
+			addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.20, 0.10, lenBase, ringColor(i / nBase), 0.05, true)
+		end
+
+		local rGlow = radius * 0.93
+		local nGlow = 26
+		local lenGlow = 2 * rGlow * math.sin(math.pi / nGlow) * 1.08
+		for i = 1, nGlow do
+			local a = (i - 0.5) * (2 * math.pi / nGlow)
+			addRingSeg(ringGlowSegs, rootCF, model, a, rGlow, 0.09, 0.07, lenGlow, Color3.fromRGB(220, 190, 255), 0.45, true)
+		end
+
+		-- dua lapis arc berputar (anchored, di-update per frame)
+		local arcDefs = {
+			{ arcs = 2, segs = 7, radius = radius * 1.08, span = 0.62, width = 0.24, len = radius * 0.115, speed = 1.6, color = Color3.fromRGB(150, 240, 255), transparency = 0.05 },
+			{ arcs = 2, segs = 5, radius = radius * 1.17, span = 0.45, width = 0.15, len = radius * 0.105, speed = -1.1, color = Color3.fromRGB(255, 140, 220), transparency = 0.15 },
+		}
+		for _, ad in ipairs(arcDefs) do
+			for k = 1, ad.arcs do
+				local arcStart = (k - 1) * (2 * math.pi / ad.arcs)
+				for j = 1, ad.segs do
+					local pt = newRingPart(true, model)
+					pt.Color = ad.color
+					pt.Transparency = ad.transparency
+					pt.Size = Vector3.new(ad.width, 0.09, ad.len)
+					ringSpinArcs[#ringSpinArcs + 1] = {
+						part = pt,
+						base = arcStart + (j - 1) * ad.span / ad.segs,
+						radius = ad.radius,
+						speed = ad.speed,
+					}
+				end
+			end
+		end
+
+		-- titik cahaya berputar arah berlawanan
+		local rDot = radius * 0.86
+		for k = 1, 6 do
+			local pt = newRingPart(true, model)
+			pt.Color = Color3.fromRGB(255, 255, 255)
+			pt.Transparency = 0.1
+			pt.Size = Vector3.new(0.16, 0.16, 0.16)
+			ringSpinDots[#ringSpinDots + 1] = { part = pt, base = (k - 1) * (2 * math.pi / 6), radius = rDot, speed = 2.2 }
+		end
+	end
+
+	local function updateRingVisual(dt)
+		local tier = activeTier()
+		if not tier or not API.Enabled then
+			if ringModel then hideRing() end
+			return
+		end
+		local char = LP.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not (hrp and hum and hum.Health > 0) then
+			if ringModel then hideRing() end
+			return
+		end
+		local cfgTier = T[tier]
+		local wantR = math.clamp((cfgTier and cfgTier.Range or 5) + pingBonus(), 2, 34)
+		if ringTier ~= tier or not ringModel or not ringModel.Parent or math.abs(wantR - ringBuiltR) > 0.6 then
+			buildRing(tier, wantR)
+		end
+		if not ringModel or not ringRoot then return end
+		local center = hrp.Position + Vector3.new(0, -2.55, 0)
+		local centerCF = CFrame.new(center)
+		ringRoot.CFrame = centerCF
+
+		if tier == "vip" then
+			ringT = ringT + dt
+			-- warna gradient berjalan
+			if os.clock() - ringColorAt > 0.07 then
+				ringColorAt = os.clock()
+				local n = #ringBaseSegs
+				for i = 1, n do
+					local seg = ringBaseSegs[i]
+					if seg and seg.part and seg.part.Parent then
+						seg.part.Color = ringColor((i / n) + ringT * 0.12, 0.62, 1)
+					end
+				end
+				local pulse = 0.42 + 0.18 * math.sin(ringT * 3.2)
+				for i = 1, #ringGlowSegs do
+					local seg = ringGlowSegs[i]
+					if seg and seg.part and seg.part.Parent then
+						seg.part.Transparency = pulse
+					end
+				end
+			end
+			-- arc berputar
+			for _, arc in ipairs(ringSpinArcs) do
+				local pt = arc.part
+				if pt and pt.Parent then
+					local a = arc.base + ringT * arc.speed
+					pt.CFrame = centerCF * segLocalCF(a, arc.radius, 0.02)
+				end
+			end
+			for _, dot in ipairs(ringSpinDots) do
+				local pt = dot.part
+				if pt and pt.Parent then
+					local a = dot.base - ringT * dot.speed
+					local pos = Vector3.new(math.cos(a) * dot.radius, 0.06, math.sin(a) * dot.radius)
+					pt.CFrame = centerCF * CFrame.new(pos)
+				end
+			end
+		end
+	end
+
+	track(RunService.RenderStepped:Connect(function(dt)
+		if not API.Alive then return end
+		local ok = pcall(updateRingVisual, math.min(dt or 0.016, 0.05))
+		if not ok then
+			pcall(hideRing)
+		end
+	end))
+
+	-- ===== API =====
+	function API.Refresh()
+		API.Enabled = (activeTier() ~= nil)
+		if API.Enabled then task.spawn(function() pcall(refreshParryControllers, true) end) end
+	end
+	function API.SetFree(v)
+		API.FreeOn = (v == true)
+		API.Refresh()
+	end
+	function API.SetVip(v)
+		if v == true and not isVipUnlocked() then
+			API.VipOn = false
+			API.Refresh()
+			return
+		end
+		API.VipOn = (v == true)
+		API.Refresh()
+	end
+	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 5, 1, 15) end
+	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
+	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetVipHitbox(v) T.vip.Hitbox = (v == true) end
+	function API.SetVipPing(ms) T.vip.PingExtraMs = math.clamp(tonumber(ms) or 0, 0, 150) end
+	function API.GetClientCount()
+		return #cachedParryControllers
+	end
+	function API.GetTier()
+		return activeTier()
+	end
+	function API.Destroy()
+		API.Alive = false
+		API.Enabled = false
+		pcall(hideRing)
+		if clientModule and origClientNew then
+			pcall(function() clientModule.new = origClientNew end)
+		end
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+	end
+
+	SharedEnv.HanxAutoParry = API
+	return API
+end)()
+
+-- ============================================================================
 -- -- SURVIVOR (TWIST OF FATE — FREE FOV-BOUND AIM & VIP 360° OMNI-AIM) --
 -- ============================================================================
 
@@ -10039,7 +10000,7 @@ local function buildSurvivor()
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local rawSpawn = task.spawn
 
-	-- MOONWALK (Hanx) - di tab Survivor, kaya auto parry
+	-- MOONWALK (Hanx) - di tab Survivor
 	local moveSec = sectionCard(GUIRefs.LeftColumn, "MOVEMENT")
 	addFeatureRow(moveSec, {
 		Title = "Moonwalk V2",
@@ -10096,6 +10057,39 @@ local function buildSurvivor()
 	end
 	Callbacks["Survivor / MW1_Intensity"] = function(v)
 		if HanxMoonwalk then HanxMoonwalk.SetV1Intensity(v) end
+	end
+
+	Callbacks["Survivor / AutoParryFree"] = function(v)
+		FeatureState.AutoParryFreeEnable = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+	end
+	Callbacks["Survivor / AutoParryFreeRange"] = function(v)
+		FeatureState.AutoParryFreeRange = safeClamp(tonumber(v) or 5, 1, 15)
+		if HanxAutoParry then HanxAutoParry.SetFreeRange(FeatureState.AutoParryFreeRange) end
+	end
+	Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
+		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(v) or 150, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetFreeTiming(FeatureState.AutoParryFreeTiming) end
+	end
+	Callbacks["Survivor / AutoParryVip"] = function(v)
+		FeatureState.AutoParryVipEnable = (v == true) and isVipUnlocked()
+		if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
+	end
+	Callbacks["Survivor / AutoParryVipRange"] = function(v)
+		FeatureState.AutoParryVipRange = safeClamp(tonumber(v) or 5, 1, 30)
+		if HanxAutoParry then HanxAutoParry.SetVipRange(FeatureState.AutoParryVipRange) end
+	end
+	Callbacks["Survivor / AutoParryVipTiming"] = function(v)
+		FeatureState.AutoParryVipTiming = safeClamp(tonumber(v) or 150, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetVipTiming(FeatureState.AutoParryVipTiming) end
+	end
+	Callbacks["Survivor / AutoParryVipHitbox"] = function(v)
+		FeatureState.AutoParryVipHitbox = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipHitbox(FeatureState.AutoParryVipHitbox) end
+	end
+	Callbacks["Survivor / AutoParryVipPing"] = function(v)
+		FeatureState.AutoParryVipPing = safeClamp(tonumber(v) or 0, 0, 150)
+		if HanxAutoParry then HanxAutoParry.SetVipPing(FeatureState.AutoParryVipPing) end
 	end
 
 	-- [HANX PATCH] status debug: baca getgenv().HanxHubV4_TofStatus kapan saja
@@ -10225,29 +10219,6 @@ local function buildSurvivor()
 		FeatureState.TofVipTargetBox = false
 		FeatureState.TofVipHitText = false
 
-		-- Default state Auto Parry (FREE & VIP)
-		FeatureState.ParryFreeEnable = false
-		FeatureState.ParryFreeRing = false
-		FeatureState.ParryFreeRange = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35)
-		FeatureState.ParryFreeFace = safeClamp(tonumber(FeatureState.ParryFreeFace) or 8, 0, 10)
-		FeatureState.ParryFreeFaceOn = true
-		FeatureState.ParryFreeAggr = safeClamp(tonumber(FeatureState.ParryFreeAggr) or 0, 0, 100)
-
-		FeatureState.ParryVipEnable = false
-		FeatureState.ParryVipRange = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45)
-		FeatureState.ParryVipDelayMs = safeClamp(tonumber(FeatureState.ParryVipDelayMs) or 0, 0, 350)
-		FeatureState.ParryVipExtend = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25)
-		FeatureState.ParryVipFace = safeClamp(tonumber(FeatureState.ParryVipFace) or 9, 0, 10)
-		FeatureState.ParryVipPingComp = safeClamp(tonumber(FeatureState.ParryVipPingComp) or 75, 0, 200)
-		FeatureState.ParryVipOffset = safeClamp(tonumber(FeatureState.ParryVipOffset) or 0, -80, 80)
-		FeatureState.ParryVipRing = false
-		FeatureState.ParryVipWarn = false
-		FeatureState.ParryVipAntiFake = false
-		FeatureState.ParryVipAntiMiss = false
-		FeatureState.ParryVipPing = false
-		FeatureState.ParryVipHighPing = false
-		FeatureState.ParryVipNewAnim = false
-		FeatureState.ParryVipAggr = false
 	end
 
 	local lastReloadAt = 0
@@ -10989,1417 +10960,6 @@ local function buildSurvivor()
 		end)
 	end
 
-	-- ========================================================================
-	-- -- AUTO PARRY (FREE RING + VIP ANTI-FAKE / ANTI-DELAY / ANTI-MISS / WARN) --
-	-- ========================================================================
-	local PARRY_LUNGE_IDS = {}
-	for _, id in ipairs({
-		"71008020992570","72742711718023","72908958549833","73923929500477","74968262036854",
-		"75857500533792","76385865186777","76503974441748","77081789642514","78432063483146",
-		"78935059863801","79935565590141","79965656177566","80411309607666","82666958311998",
-		"83873880822918","84525330720658","85030641905220","89185525343404","92125118598365",
-		"92362656727126","92554564590253","96839438835309","99472251587670","102055678391920",
-		"104689417033027","105374834496520","109402730355822","111920872708571","112166042383605",
-		"112633191985365","112840768179724","113255068724446","115244153053858","117042998468241",
-		"117207742458428","118907603246885","119752564209631","121216847022485","121571390309073",
-		"122812055447896","123047897844134","123812278891591","124706657239027","124735239320776",
-		"125224839697689","126081405469607","126497551689502","126527634689050","126626340093785",
-		"126751859125353","128241974219045","129784271201071","130012819736632","130585295123651",
-		"130593238885843","132817836308238","133002120549396","133881825716964","133963973694098",
-		"134838390519433","135002183282873","135403091566760","135727476735024","136365031119137",
-		"137504605181913","137688077908355","137795837089724","137846825408335","138045669415653",
-		"138720291317243","117187218825161","105221485497534","86868198964957","134758728973154",
-		"132636403911470","125350153877085","2874840706","110850539331763","72042024",
-		"139369275981139","129626174716003","75618342544502","93902163029544",
-		"79310600168078","104540716539347","101636125032002","125430111937587","81963230963908",
-		"84926129581106","83333467665074","127417297154354",
-		"139845102938471","139912847561029","140028374651920","140192837465102","140384756192837",
-		"140519283746512","140692837461523","140847561928340","141029384756192","141283746519284",
-		"106871536134254","117070354890871","73681849513551","100014992013740",
-	}) do PARRY_LUNGE_IDS[id] = true end
-
-	local PARRY_SKIP_IDS = {}
-	for _, id in ipairs({
-		"86266790353635","84093948968516","102746205979822","99210996402874","121108316060822",
-		"109928123357793","110466971021611","110355011987939","135181748009911","77210283630654",
-		"108211560927158","104192089592095","109257644640676","98163597193511","111223305405046",
-		"75258958842388","93136435416899","92098503722633","117886494230451",
-		"101443662521580","127622545856523","76744850905644","71001061734896","129669521834246",
-	}) do PARRY_SKIP_IDS[id] = true end
-
-	local PARRY_ACTION_KW = { "repair","generator","unhook","hooking","rescu","gate","vault","pallet","dropping","interact","opening" }
-	local PARRY_ANIM_KW   = { "repair","generator","unhook","rescue","hook","gate","exit","vault","window","pallet","drop" }
-	local PARRY_ATK_KW    = { "attack","slash","swing","lunge","stab","strike","hit","combo","chop","cleave","swipe","bite","claw" }
-	local PARRY_FAKE_KW   = { "fake","feint","cancel","abort","windup_cancel","stop","bait","pretend","dummy","interrupt","false","miss" }
-	local PARRY_NOTATK_KW = { "taunt","laugh","emote","dance","idle","walking","running","sprint","jog","crouch","carry","grabbing","grab","pickup","throw","stun","hurt","flinch","hitreact","stagger","knockback","vault","climb","jumping","falling","landing","hook","heal","wiggle","struggle","skill","ability","power","spell","scan","detect","teleport","roar","scream","shout","breath","fear","cast","channel","ritual","summon","curse","hex","aura","mark","blink","special","ultimate","shoot","pull","chain","spirit","lift" }
-	local PARRY_BODY_PARTS = { "HumanoidRootPart", "UpperTorso", "Torso", "LowerTorso", "Head", "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightUpperArm", "LeftUpperArm", "RightLowerArm", "LeftLowerArm" }
-	local PARRY_BODY_EXPAND = Vector3.new(2.4, 2.6, 2.4)
-
-	local function getParryMode()
-		if unloaded or not isTokenValid() then return nil end
-		if isVipUnlocked() and (isOn(FeatureState.ParryVipEnable) or isOn(FeatureState.AutoParry)) then return "vip" end
-		if isOn(FeatureState.ParryFreeEnable) then return "free" end
-		return nil
-	end
-
-	local parryPingCache, parryPingAt = 0, 0
-	local parryPingSamples, parryPingIdx = {}, 0
-	local parryTouch = false
-	pcall(function() parryTouch = UserInputService.TouchEnabled == true and not UserInputService.KeyboardEnabled end)
-	local parryFrameSec, parryFrameAt = 0, 0
-	local function getParryPingMs()
-		local t = os.clock()
-		if t - parryPingAt > 0.20 then
-			parryPingAt = t
-			local ms = 0
-			pcall(function()
-				local dp = Stats:FindFirstChild("Network") and Stats.Network:FindFirstChild("ServerStatsItem") and Stats.Network.ServerStatsItem:FindFirstChild("Data Ping")
-				if dp then ms = tonumber(dp:GetValue()) or 0 end
-			end)
-			if ms <= 0 then pcall(function() ms = (LP:GetNetworkPing() or 0) * 1000 end) end
-			parryPingCache = safeClamp(ms, 0, 999)
-			parryPingIdx = (parryPingIdx % 8) + 1
-			parryPingSamples[parryPingIdx] = parryPingCache
-		end
-		return parryPingCache
-	end
-	-- Ping HP naik-turun dan beda dari PC. Pakai nilai puncak beberapa detik terakhir supaya tidak telat.
-	local function getParryPingSafeMs()
-		getParryPingMs()
-		local mx = parryPingCache
-		for i = 1, 8 do
-			local v = tonumber(parryPingSamples[i]) or 0
-			if v > mx then mx = v end
-		end
-		return mx
-	end
-	local parryGapByTrack = setmetatable({}, { __mode = "k" })
-
-	local parryState = {
-		LastAttempt = 0, LastSuccess = 0, BusyUntil = 0, RotUntil = 0,
-		FiredTrack = setmetatable({}, { __mode = "k" }),
-		SeenAnim = setmetatable({}, { __mode = "k" }),
-		SeenModel = setmetatable({}, { __mode = "k" }),
-		LastFireByKiller = setmetatable({}, { __mode = "k" }),
-		Client = nil, ClientMod = nil, ClientHooked = false, LastGc = 0,
-	}
-	local parryTrackCache = setmetatable({}, { __mode = "k" })
-	local parryPrompt = { Holding = false, Since = 0, UntilT = 0 }
-	trackConn(ProximityPromptService.PromptButtonHoldBegan:Connect(function(_, plr)
-		if plr == LP then parryPrompt.Holding = true; parryPrompt.Since = os.clock() end
-	end))
-	trackConn(ProximityPromptService.PromptButtonHoldEnded:Connect(function(_, plr)
-		if plr == LP then parryPrompt.Holding = false; parryPrompt.UntilT = math.max(parryPrompt.UntilT, os.clock() + 0.35) end
-	end))
-	trackConn(ProximityPromptService.PromptTriggered:Connect(function(_, plr)
-		if plr == LP then parryPrompt.Holding = false; parryPrompt.UntilT = os.clock() + 1.2 end
-	end))
-
-	local function isParryKillerChar(char)
-		if not char or not char:IsA("Model") or char == LP.Character then return false end
-		local hum, hrp = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
-		if not hum or not hrp or hum.Health <= 0 then return false end
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr == LP then return false end
-		if isKillerModel(plr, char) then return true end
-		local K = workspace:FindFirstChild("Killers")
-		if K and char:IsDescendantOf(K) then return true end
-		local n = string.lower(safeToString(char.Name, ""))
-		for _, kw in ipairs({ "zombie","slasher","monster","killer","veil","stalker","masked","abysswalker","hunter" }) do
-			if string.find(n, kw, 1, true) then return true end
-		end
-		return false
-	end
-
-	local function getParryKillers()
-		local list, seen = {}, {}
-		for _, p in ipairs(Players:GetPlayers()) do
-			local c = p.Character
-			if c and not seen[c] and isParryKillerChar(c) then seen[c] = true; list[#list + 1] = c end
-		end
-		local K = workspace:FindFirstChild("Killers")
-		if K then
-			for _, d in ipairs(K:GetDescendants()) do
-				if d:IsA("Model") and not seen[d] and isParryKillerChar(d) then seen[d] = true; list[#list + 1] = d end
-			end
-		end
-		for _, c in ipairs(workspace:GetChildren()) do
-			if c:IsA("Model") and not seen[c] and isParryKillerChar(c) then seen[c] = true; list[#list + 1] = c end
-		end
-		return list
-	end
-
-	local function parryBodyDist(myChar, pt)
-		local best = math.huge
-		for _, name in ipairs(PARRY_BODY_PARTS) do
-			local part = myChar:FindFirstChild(name)
-			if part and part:IsA("BasePart") then
-				local half = (part.Size + PARRY_BODY_EXPAND) * 0.5
-				local lp = part.CFrame:PointToObjectSpace(pt)
-				local cl = Vector3.new(safeClamp(lp.X, -half.X, half.X), safeClamp(lp.Y, -half.Y, half.Y), safeClamp(lp.Z, -half.Z, half.Z))
-				local d = (pt - part.CFrame:PointToWorldSpace(cl)).Magnitude
-				if d < best then best = d end
-			end
-		end
-		return best
-	end
-
-	local function parrySegHitsBody(myChar, a, b, radius)
-		for i = 0, 6 do
-			if parryBodyDist(myChar, a:Lerp(b, i / 6)) <= radius then return true end
-		end
-		return false
-	end
-
-	local function parryBodyGap(myChar, pt, pad)
-		local best = math.huge
-		local expand = Vector3.new(pad, pad, pad)
-		for _, name in ipairs(PARRY_BODY_PARTS) do
-			local part = myChar:FindFirstChild(name)
-			if part and part:IsA("BasePart") then
-				local half = (part.Size + expand) * 0.5
-				local lp = part.CFrame:PointToObjectSpace(pt)
-				local cl = Vector3.new(safeClamp(lp.X, -half.X, half.X), safeClamp(lp.Y, -half.Y, half.Y), safeClamp(lp.Z, -half.Z, half.Z))
-				local d = (pt - part.CFrame:PointToWorldSpace(cl)).Magnitude
-				if d < best then best = d end
-			end
-		end
-		return best
-	end
-
-	-- Bagian serang killer: tangan, lengan, dan senjata yang sedang dipegang.
-	local parryWeaponCache = setmetatable({}, { __mode = "k" })
-	local function parryWeaponParts(kChar)
-		if not kChar then return {} end
-		local nowW = os.clock()
-		local cc = parryWeaponCache[kChar]
-		if cc and (nowW - cc.t) < 0.25 and cc.parts[1] and cc.parts[1].Parent then return cc.parts end
-		local list = {}
-		for _, nm in ipairs({ "RightHand", "LeftHand", "Right Arm", "Left Arm", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm" }) do
-			local p = kChar:FindFirstChild(nm)
-			if p and p:IsA("BasePart") then list[#list + 1] = p end
-		end
-		for _, c in ipairs(kChar:GetChildren()) do
-			if c:IsA("Tool") then
-				for _, b in ipairs(c:GetDescendants()) do
-					if b:IsA("BasePart") then list[#list + 1] = b end
-				end
-			end
-		end
-		parryWeaponCache[kChar] = { t = nowW, parts = list }
-		return list
-	end
-
-	-- Kalau game menandai target lain, jangan parry. Tidak ada tanda = anggap kita.
-	local function parryKillerTargetOk(kChar, myChar)
-		if not kChar then return true end
-		local ok, val = pcall(function()
-			local hum = kChar:FindFirstChildOfClass("Humanoid")
-			for _, key in ipairs({ "TargetCharacter", "Target", "TargetPlayer", "AttackTarget", "CurrentTarget" }) do
-				local v = kChar:GetAttribute(key)
-				if v ~= nil then return v end
-				v = hum and hum:GetAttribute(key) or nil
-				if v ~= nil then return v end
-			end
-			return nil
-		end)
-		if not ok or val == nil then return true end
-		if val == LP or val == myChar then return true end
-		if typeof(val) == "Instance" then
-			return val == myChar or val == LP or (val.Parent ~= nil and val.Parent == myChar)
-		end
-		local s = string.lower(tostring(val))
-		if s == string.lower(tostring(LP.Name)) then return true end
-		if myChar and s == string.lower(tostring(myChar.Name)) then return true end
-		return false
-	end
-
-	local function parryFaceOk(kHRP, myHRP, sens, aggrFactor)
-		if not kHRP or not myHRP then return false end
-		local toMe = myHRP.Position - kHRP.Position
-		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
-		local flatLook = Vector3.new(kHRP.CFrame.LookVector.X, 0, kHRP.CFrame.LookVector.Z)
-		if flatToMe.Magnitude <= 0.05 or flatLook.Magnitude <= 0.01 then return true end
-		local dot = flatLook.Unit:Dot(flatToMe.Unit)
-		local s = safeClamp(tonumber(sens) or 8, 0, 10)
-		local baseMin = 0.66 - (s / 10) * 0.36
-		local aggrShift = safeClamp((tonumber(aggrFactor) or 0) / 100, 0, 1) * 0.45
-		return dot >= (baseMin - aggrShift)
-	end
-
-	-- Arah hadap killer ke kita. Dipakai untuk menolak ayunan saat killer membelakangi kita.
-	local function parryFacingDot(kChar, kHRP, myHRP)
-		if not (kHRP and myHRP) then return 0 end
-		local toMe = myHRP.Position - kHRP.Position
-		local flatToMe = Vector3.new(toMe.X, 0, toMe.Z)
-		if flatToMe.Magnitude <= 0.05 then return 1 end
-		local dirTo = flatToMe.Unit
-		local best = -2
-		local head = kChar and kChar:FindFirstChild("Head")
-		local upper = kChar and kChar:FindFirstChild("UpperTorso")
-		local torso = kChar and kChar:FindFirstChild("Torso")
-		for _, src in ipairs({ kHRP, head, upper, torso }) do
-			if src and src:IsA("BasePart") then
-				local lv = src.CFrame.LookVector
-				local flat = Vector3.new(lv.X, 0, lv.Z)
-				if flat.Magnitude > 0.05 then
-					local d = flat.Unit:Dot(dirTo)
-					if d > best then best = d end
-				end
-			end
-		end
-		if best < -1.5 then best = 0 end
-		return best
-	end
-
-	local function parryTrackIsKnownLunge(track)
-		if not track then return false end
-		local ok, known = pcall(function()
-			local id = tostring(track.Animation and track.Animation.AnimationId or ""):match("%d+") or ""
-			return id ~= "" and PARRY_LUNGE_IDS[id] == true
-		end)
-		return ok and known == true
-	end
-
-	local PARRY_FAKE_ATTR_KW = { "fake", "feint", "cancel", "abort", "bait", "pretend", "dummy", "false", "stun", "frozen", "rooted", "parried", "blocked", "dodged" }
-	local function parryIsFakeAnim(track, kChar)
-		if kChar then
-			local hum = kChar:FindFirstChildOfClass("Humanoid")
-			for _, inst in ipairs({ kChar, hum }) do
-				if inst then
-					for _, attr in ipairs({ "IsFaking", "FakeAttack", "Feint", "IsFeinting", "AttackCanceled", "Canceling", "AttackAborted", "IsBaiting" }) do
-						local ok, v = pcall(function() return inst:GetAttribute(attr) end)
-						if ok and v == true then return true end
-					end
-					local okA, attrs = pcall(function() return inst:GetAttributes() end)
-					if okA and type(attrs) == "table" then
-						for k, v in pairs(attrs) do
-							if v == true then
-								local kn = string.lower(tostring(k))
-								for _, kw in ipairs(PARRY_FAKE_ATTR_KW) do
-									if string.find(kn, kw, 1, true) then return true end
-								end
-							elseif v == false then
-								local kn = string.lower(tostring(k))
-								if string.find(kn, "attacking", 1, true) or string.find(kn, "isattack", 1, true) then return true end
-							end
-						end
-					end
-					local okC, kids = pcall(function() return inst:GetChildren() end)
-					if okC and type(kids) == "table" then
-						for _, c in ipairs(kids) do
-							if c:IsA("BoolValue") and c.Value == true then
-								local cn = string.lower(c.Name)
-								for _, kw in ipairs(PARRY_FAKE_ATTR_KW) do
-									if string.find(cn, kw, 1, true) then return true end
-								end
-							end
-						end
-					end
-				end
-			end
-		end
-		if track and not parryTrackIsKnownLunge(track) then
-			local s = ""
-			pcall(function() s = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or "")) end)
-			if s ~= "" then
-				for _, kw in ipairs(PARRY_FAKE_KW) do if string.find(s, kw, 1, true) then return true end end
-				-- [ANTI MISS] serangan sambil lari/kejar (mis. "SprintAttack"/"RunAttack"/"GrabAttack")
-				-- dulu ikut ditolak karena ada kata running/sprint/grab. Kalau jelas serangan, izinkan.
-				local hasAtkKw = false
-				for _, kw in ipairs(PARRY_ATK_KW) do if string.find(s, kw, 1, true) then hasAtkKw = true; break end end
-				if not hasAtkKw then
-					for _, kw in ipairs(PARRY_NOTATK_KW) do if string.find(s, kw, 1, true) then return true end end
-				end
-			end
-		end
-		return false
-	end
-
-	-- Satu sumber titik serang: tangan, lengan, dan senjata killer.
-	local function parryScanStrike(kChar, kHRP, contactPad, lookDir, velEst)
-		local myChar = LP.Character
-		local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		if not (myChar and myHRP and kHRP) then return nil end
-
-		local nowT = os.clock()
-		local prevCache = parryTrackCache[kChar]
-		local dtPrev = 0
-		if prevCache and prevCache.t and nowT > prevCache.t then dtPrev = safeClamp(nowT - prevCache.t, 0, 0.4) end
-
-		local partsCache = {}
-		local candidates = parryWeaponParts(kChar)
-		if #candidates == 0 then candidates = { kHRP } end
-
-		local attackPos, attackGap, attackVel = nil, math.huge, Vector3.zero
-		local bestScore = math.huge
-		for _, wp in ipairs(candidates) do
-			local p = wp.Position
-			local g = parryBodyGap(myChar, p, 0)
-			local toB = myHRP.Position - p
-			local dirB = toB.Magnitude > 0.05 and toB.Unit or Vector3.zero
-			local v = Vector3.zero
-			if dtPrev > 0 and prevCache and prevCache.parts and prevCache.parts[wp] then
-				v = (p - prevCache.parts[wp]) / dtPrev
-			end
-			partsCache[wp] = p
-			local toward = v.Magnitude > 0.3 and v:Dot(dirB) or 0
-			local score = g - safeClamp(toward * 0.20, -1.2, 1.2)
-			if score < bestScore then bestScore, attackPos, attackGap, attackVel = score, p, g, v end
-		end
-		if not attackPos then return nil end
-
-		local gapRate = 0
-		if prevCache and prevCache.gap and dtPrev > 0 then gapRate = (prevCache.gap - attackGap) / dtPrev end
-		local prevGapRate = (prevCache and tonumber(prevCache.gapRate)) or 0
-		parryTrackCache[kChar] = { t = nowT, parts = partsCache, gap = attackGap, gapRate = gapRate }
-
-		local toBody = myHRP.Position - attackPos
-		local toBodyDir = toBody.Magnitude > 0.05 and toBody.Unit or Vector3.zero
-		local closing = attackVel.Magnitude > 0.4 and attackVel:Dot(toBodyDir) or 0
-		local killerClosing = 0
-		if velEst and velEst.Magnitude > 0.5 then killerClosing = velEst:Dot(toBodyDir) end
-		if killerClosing ~= killerClosing then killerClosing = 0 end
-
-		local reach = 3.0 + safeClamp(attackVel.Magnitude * 0.25, 0, 6)
-		local segDir = (attackVel.Magnitude > 1.2 and attackVel.Unit) or lookDir or toBodyDir
-		local pathHit = parrySegHitsBody(myChar, attackPos, attackPos + segDir * reach, contactPad)
-		if not pathHit and attackGap <= (contactPad + 0.9) then
-			pathHit = parrySegHitsBody(myChar, attackPos, myHRP.Position, contactPad)
-		end
-
-		return { pos = attackPos, gap = attackGap, vel = attackVel, gapRate = gapRate, prevGapRate = prevGapRate, closing = closing, killerClosing = killerClosing, pathHit = pathHit }
-	end
-
-	local function parryLineOfSight(kChar, myChar, fromPos, toPos)
-		local ok, hit = pcall(function()
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = { kChar, myChar }
-			params.IgnoreWater = true
-			return workspace:Raycast(fromPos, toPos - fromPos, params)
-		end)
-		if not ok then return true end
-		return hit == nil
-	end
-
-	local function evaluateParryVerdict(m, kChar, kHRP, myHRP, velEst, track)
-		if not kHRP or not myHRP then return "no" end
-		local myChar = LP.Character
-		if not myChar then return "no" end
-
-		local tp, spd, len = 0, 1, 0
-		if track then pcall(function() tp = track.TimePosition or 0; spd = track.Speed or 1; len = track.Length or 0 end) end
-		if spd <= 0.15 then return "no" end
-		local lenNow = (len > 0) and len or 0.55
-
-		local highPing = isOn(FeatureState.ParryVipHighPing)
-		local pingOn = highPing or isOn(FeatureState.ParryVipPing)
-		-- [GABUNG PC + HP] selalu pakai ping nyata yang diukur, jadi timing ikut ping HP.
-		local pingMs = getParryPingSafeMs()
-		if highPing and pingMs < 120 then pingMs = 120 end
-		local pingSec = pingMs / 1000
-		local compScale = safeClamp((tonumber(FeatureState.ParryVipPingComp) or 75) / 100, 0, 2)
-		if pingMs >= 60 or pingOn then compScale = math.max(compScale, 0.75) end
-		if highPing then compScale = math.max(compScale, 1.15) end
-		-- [AUTO HP 120ms+] ping tinggi otomatis dikompensasi lebih besar, tanpa perlu toggle.
-		-- [KONSISTEN] histeresis: nyala di >=110ms, baru mati kalau turun di bawah 95ms,
-		-- supaya tidak bolak-balik nyala-mati saat ping goyang di sekitar 110ms.
-		if parryTouch then
-			if pingMs >= 110 then FeatureState.ParryHPingLatch = true
-			elseif pingMs < 95 then FeatureState.ParryHPingLatch = false end
-		end
-		local autoHighPing = (parryTouch and FeatureState.ParryHPingLatch == true) or ((not parryTouch) and pingMs >= 110)
-		if autoHighPing then compScale = math.max(compScale, parryTouch and 1.15 or 1.0) end
-		local frameSec = math.max(parryFrameSec, tonumber(FeatureState.ParryFrameSec) or 0)
-		local lowFps = (FeatureState.ParryLowFps == true) or (pingMs >= 90) or (frameSec > 0.045) or (parryTouch and frameSec > 0.030)
-		if lowFps then compScale = math.max(compScale, 1.0) end
-		local pad = 0.55 + safeClamp((pingSec + frameSec * 1.5) * 3.0 * compScale, 0, 1.9)
-		local contactPad = 0.75 + pad * 0.6
-		local hardCap = contactPad + 1.1
-		local lungeCap = hardCap + 1.5
-
-		local flatLook = Vector3.new(kHRP.CFrame.LookVector.X, 0, kHRP.CFrame.LookVector.Z)
-		local lookDir = flatLook.Magnitude > 0.01 and flatLook.Unit or nil
-		local aggr = isOn(FeatureState.ParryVipAggr)
-		local antiMiss = isOn(FeatureState.ParryVipAntiMiss)
-
-		-- [ANTI FAKE HIT] selalu aktif (free & vip)
-		if parryIsFakeAnim(track, kChar) then return "no" end
-		if not parryKillerTargetOk(kChar, myChar) then return "no" end
-
-		if m == "free" then
-			local baseR = safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35)
-			if (kHRP.Position - myHRP.Position).Magnitude > baseR then return "wait" end
-			local aggrPct = safeClamp(tonumber(FeatureState.ParryFreeAggr) or 0, 0, 100)
-			if isOn(FeatureState.ParryFreeFaceOn) and not parryFaceOk(kHRP, myHRP, FeatureState.ParryFreeFace, aggrPct) then return "wait" end
-			if (tp / lenNow) < 0.10 then return "wait" end
-			local strike = parryScanStrike(kChar, kHRP, contactPad, lookDir, velEst)
-			if not strike then return "no" end
-			if not parryLineOfSight(kChar, myChar, strike.pos, myHRP.Position) then return "wait" end
-			if not strike.pathHit then return "wait" end
-			local fwdRate = tonumber(strike.gapRate) or 0
-			local fwdPrev = tonumber(strike.prevGapRate) or 0
-			local prevMin = lowFps and 0.2 or 0.5
-			if strike.gap <= contactPad and fwdRate >= 1.0 and (fwdPrev >= prevMin or fwdRate >= 2.2) then return "fire" end
-			local incoming = math.max(strike.closing, strike.killerClosing)
-			if strike.gap <= lungeCap and incoming >= 5.0 and fwdRate >= 1.2 and (fwdPrev >= prevMin or fwdRate >= 2.5) then return "fire" end
-			return "wait"
-		end
-
-		if lenNow > 0 and tp > lenNow then return "no" end
-		-- [ANTI FAKE] ayunan yang dibatalkan di awal belum sampai fase serangan
-		local prog = tp / lenNow
-		if prog < (lowFps and 0.06 or 0.10) then return "wait" end
-
-		local baseRange = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45)
-		local extendRange = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25)
-		local effRange = baseRange + extendRange
-		local toMeDist = (myHRP.Position - kHRP.Position).Magnitude
-		if toMeDist > (effRange + 3.0) then return "wait" end
-
-		local strike = parryScanStrike(kChar, kHRP, contactPad, lookDir, velEst)
-		if not strike then return "no" end
-		if track then parryGapByTrack[track] = strike.gap end
-		-- [ANTI FAKE] serangan lewat tembok/palet tidak dihitung
-		if not parryLineOfSight(kChar, myChar, strike.pos, myHRP.Position) then return "wait" end
-		if not strike.pathHit then return "wait" end
-		if strike.gap > lungeCap then return "wait" end
-
-		local toward = math.max(strike.closing, strike.killerClosing, 0)
-		local gapRate = tonumber(strike.gapRate) or 0
-		local prevGapRate = tonumber(strike.prevGapRate) or 0
-		local swingSpd = strike.vel and strike.vel.Magnitude or 0
-
-		-- [ANTI FAKE HIT] killer harus menghadap ke arah kita. Kalau membelakangi / ayun ke arah lain, jangan parry.
-		local faceDot = parryFacingDot(kChar, kHRP, myHRP)
-		local strongIncoming = (strike.closing >= 5.0 and gapRate >= 1.6) or (strike.gap <= contactPad * 0.85 and toward >= 4.0)
-		if faceDot < -0.55 then return "no" end
-		if faceDot < (aggr and -0.25 or -0.05) and not strongIncoming then return "no" end
-
-		-- [ANTI FAKE HIT VIP] ayunan harus nyata: senjata melaju cepat ke arah badan kita.
-		local minSwing = lowFps and 2.2 or 3.0
-		local rateMin = lowFps and 0.7 or 1.0
-		local prevRateMin = lowFps and 0.12 or 0.40
-		local rateFastMin = lowFps and 1.5 or 2.0
-		local towardMin = lowFps and 2.0 or 2.5
-		-- [AUTO HP 120ms+] di HP + ping tinggi, sample antar frame lebih jarang.
-		-- Ambang dilonggarkan supaya dagger tidak telat menunggu data.
-		local hpTouch = parryTouch and autoHighPing
-		if hpTouch then
-			minSwing = math.min(minSwing, 1.8)
-			rateMin = math.min(rateMin, 0.55)
-			prevRateMin = math.min(prevRateMin, 0.08)
-			rateFastMin = math.min(rateFastMin, 1.1)
-			towardMin = math.min(towardMin, 1.8)
-		end
-		-- [HP 110ms+ TANPA DELAY] kalau killer jelas melaju ke kita dengan senjata
-		-- mengarah ke badan dan animasi sudah masuk fase serangan, jangan tunggu sample kedua.
-		local quickHp = hpTouch and prog >= 0.10 and strike.gap <= lungeCap and toward >= 2.5
-		if not quickHp then
-			if swingSpd < minSwing and toward < minSwing then return "wait" end
-			if gapRate < rateMin then return "wait" end
-			-- butuh 2 sample yang menutup jarak (bukan lonjakan 1 frame)
-			if prevGapRate < prevRateMin and gapRate < rateFastMin then return "wait" end
-			if toward < towardMin then return "wait" end
-		end
-
-		-- [ANTI MISS DAGGER] jangan tembak kalau senjata masih jauh dari badan.
-		if strike.gap > hardCap and toward < (hpTouch and 2.2 or 4.0) then return "wait" end
-
-		-- Presisi: hitung waktu sampai kontak (TTI), tembak lebih awal saat serangan valid.
-		local closingSpeed = math.max(gapRate, toward, 1.0)
-		local tti = (strike.gap - contactPad) / closingSpeed
-		-- [ANTI MISS DAGGER] react = perkiraan waktu tempuh ke server (ping) + 1 frame + margin kecil.
-		-- Kalau react kegedean, dagger habis sebelum hit (miss). Kalau kekecilan, telat.
-		local netLead = pingSec * compScale
-		local react
-		if antiMiss then
-			react = safeClamp(netLead + frameSec * 1.0 + 0.045, 0.06, 0.34)
-		else
-			react = safeClamp(netLead + frameSec * 0.9 + 0.075, 0.06, 0.36)
-		end
-		if aggr then react = react + 0.02 end
-		if lowFps then react = react + 0.02 end
-		-- [AUTO HP 110ms+] ping tinggi di HP: tambah sedikit supaya tidak telat.
-		if autoHighPing then react = react + (parryTouch and (antiMiss and 0.02 or 0.04) or 0.01) end
-		-- [OFFSET PARRY] tuning manual: plus = parry lebih lambat, minus = parry lebih awal.
-		local offSec = safeClamp(tonumber(FeatureState.ParryVipOffset) or 0, -80, 80) / 1000
-		react = react - offSec
-		if react < 0.02 then react = 0.02 end
-		react = math.min(react, 0.45)
-		-- Sample pertama (belum ada gapRate) di HP ping tinggi: kalau senjata sudah nempel
-		-- dan killer melaju ke kita, langsung tembak. Kalau offset plus, ikut aturan TTI.
-		if hpTouch and prevGapRate == 0 and strike.gap <= contactPad * 0.9 and toward >= towardMin and (offSec <= 0 or tti <= react) then return "fire" end
-		-- [HP 120ms+ ANTI TELAT] jarak tembak diperlebar. Dulu nunggu senjata sampai
-		-- ~2 stud dari badan; di ping tinggi itu artinya server sudah kena duluan.
-		-- Sekarang tembak saat TTI (perkiraan waktu kontak) masih cukup untuk ping.
-		if hpTouch then
-			-- Anti miss: jarak tembak dirapatkan supaya dagger tidak habis sebelum hit.
-			if quickHp and strike.gap <= contactPad + (antiMiss and 2.4 or 3.2) and toward >= 2.2 and tti <= react then return "fire" end
-			if strike.gap <= contactPad + (antiMiss and 3.0 or 3.8) and toward >= 4.0 and tti <= (react + (antiMiss and 0.03 or 0.06)) then return "fire" end
-			if strike.gap <= contactPad + 2.0 and toward >= towardMin and gapRate >= rateMin and tti <= react then return "fire" end
-		end
-		if strike.gap <= contactPad * 0.85 and toward >= towardMin and gapRate >= rateMin then return "fire" end
-		if strike.gap <= contactPad + 0.6 and toward >= towardMin and gapRate >= rateMin and tti <= react then return "fire" end
-		if strike.gap <= contactPad + 1.2 and toward >= (lowFps and 4.5 or 5.5) and gapRate >= (lowFps and 1.8 or 2.2) and tti <= (react + 0.04) then return "fire" end
-		return "wait"
-	end
-
-	local function getParryTool()
-		local char, bp = LP.Character, LP:FindFirstChildOfClass("Backpack")
-		for _, c in ipairs({ char, bp }) do
-			if c then
-				for _, child in ipairs(c:GetChildren()) do
-					if child:IsA("Tool") then
-						local n = string.lower(safeToString(child.Name, ""))
-						if string.find(n, "parry", 1, true) or string.find(n, "dagger", 1, true) then return child end
-					end
-				end
-			end
-		end
-		local eq = string.lower(safeToString(LP:GetAttribute("EquippedItem"), ""))
-		if string.find(eq, "parry", 1, true) or string.find(eq, "dagger", 1, true) then return true end
-		return nil
-	end
-
-	local function isParryClientValid(c)
-		return type(c) == "table" and type(c.Parry) == "function" and c.tool and c.tool.Parent ~= nil
-	end
-
-	local function getParryClient(forceRescan)
-		if not forceRescan and isParryClientValid(parryState.Client) then return parryState.Client end
-		if not parryState.ClientMod then
-			pcall(function()
-				local PC = ReplicatedStorageRef:FindFirstChild("Modules") and ReplicatedStorageRef.Modules:FindFirstChild("Items")
-					and ReplicatedStorageRef.Modules.Items:FindFirstChild("ParryingDagger")
-					and ReplicatedStorageRef.Modules.Items.ParryingDagger:FindFirstChild("ParryClient")
-				if PC then parryState.ClientMod = require(PC) end
-			end)
-		end
-		if type(parryState.ClientMod) == "table" and not parryState.ClientHooked then
-			parryState.ClientHooked = true
-			pcall(function()
-				local origNew = parryState.ClientMod.new
-				if type(origNew) == "function" then
-					parryState.ClientMod.new = function(...) local c = origNew(...); parryState.Client = c; return c end
-				end
-			end)
-		end
-		-- [HP ANTI FREEZE] getgc itu scan seluruh memori Lua dan berat banget di HP.
-		-- Dulu ini jalan tiap 0.7 dtk dan tiap kali dagger gagal -> game beku.
-		-- Sekarang hanya scan kalau client belum ketemu, maksimal sekali tiap 2 dtk.
-		local needScan = not isParryClientValid(parryState.Client)
-		if needScan and type(getgc) == "function" then
-			local nowGc = os.clock()
-			if (nowGc - parryState.LastGc) > 2.0 then
-				parryState.LastGc = nowGc
-				local ok, gc = pcall(getgc, true)
-				if ok and type(gc) == "table" then
-					for _, c in ipairs(gc) do
-						if isParryClientValid(c) and (getmetatable(c) == parryState.ClientMod or rawget(c, "parryEvent") or rawget(c, "daggerFolder") or rawget(c, "tool")) then
-							if (LP.Character and c.tool:IsDescendantOf(LP.Character)) or c.tool:IsDescendantOf(LP) then
-								parryState.Client = c; return c
-							end
-						end
-					end
-				end
-			end
-		end
-		return isParryClientValid(parryState.Client) and parryState.Client or nil
-	end
-
-	local parryBtnCache, parryBtnAt = nil, 0
-	local function findParryButton()
-		local nowBtn = os.clock()
-		if parryBtnCache and parryBtnCache.Parent and (nowBtn - parryBtnAt) < 3 then return parryBtnCache end
-		parryBtnCache, parryBtnAt = nil, nowBtn
-		local pg = LP:FindFirstChildOfClass("PlayerGui")
-		if not pg then return nil end
-		local mob = pg:FindFirstChild("Survivor-mob") or pg:FindFirstChild("Survivor")
-		local ctrl = mob and mob:FindFirstChild("Controls")
-		local btn = ctrl and (ctrl:FindFirstChild("Gui-mob") or ctrl:FindFirstChild("action"))
-		if btn then parryBtnCache = btn; return btn end
-		-- Scan PlayerGui hanya sesekali (berat di HP kalau dipanggil tiap percobaan parry).
-		if (nowBtn - parryBtnAt) >= 2.5 then
-			parryBtnAt = nowBtn
-			local ok, descs = pcall(function() return pg:GetDescendants() end)
-			if ok and type(descs) == "table" then
-				for _, d in ipairs(descs) do
-					if d:IsA("GuiButton") then
-						local n = string.lower(d.Name)
-						if string.find(n, "parry", 1, true) or string.find(n, "dagger", 1, true) then parryBtnCache = d; parryBtnAt = nowBtn; return d end
-					end
-				end
-			end
-		end
-		return nil
-	end
-
-	local function doParryFallback()
-		local fired = false
-		local btn = findParryButton()
-		if btn then
-			if type(firesignal) == "function" then
-				pcall(function() firesignal(btn.MouseButton1Down) end)
-				task.defer(function() pcall(function() firesignal(btn.MouseButton1Up) end) end)
-				fired = true
-			end
-			if type(getconnections) == "function" then
-				for _, ev in ipairs({ btn.MouseButton1Down, btn.MouseButton1Up }) do
-					local ok, conns = pcall(function() return getconnections(ev) end)
-					if ok and type(conns) == "table" then
-						for _, c in ipairs(conns) do pcall(function() c:Fire(); fired = true end) end
-					end
-				end
-			end
-		end
-		local tool = getParryTool()
-		if typeof(tool) == "Instance" and tool:IsA("Tool") then pcall(function() tool:Activate(); fired = true end) end
-		return fired
-	end
-
-	local function isParryDoingAction()
-		local t = os.clock()
-		if t < parryPrompt.UntilT or (parryPrompt.Holding and (t - parryPrompt.Since) < 15) then return true end
-		local char = LP.Character
-		if not char then return false end
-		for _, inst in ipairs({ char, LP }) do
-			local ok, attrs = pcall(function() return inst:GetAttributes() end)
-			if ok and type(attrs) == "table" then
-				for k, v in pairs(attrs) do
-					if v == true then
-						local n = string.lower(tostring(k))
-						if not (string.find(n, "^can") or string.find(n, "^has") or string.find(n, "^allow")) then
-							for _, kw in ipairs(PARRY_ACTION_KW) do
-								if string.find(n, kw, 1, true) then return true end
-							end
-						end
-					end
-				end
-			end
-		end
-		local animator = char:FindFirstChildOfClass("Humanoid") and char.Humanoid:FindFirstChildOfClass("Animator")
-		if animator then
-			local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-			if ok and tracks then
-				for _, tr in ipairs(tracks) do
-					local s = ""
-					pcall(function()
-						local p = tr.Priority
-						if p == Enum.AnimationPriority.Action or p == Enum.AnimationPriority.Action2 or p == Enum.AnimationPriority.Action3 or p == Enum.AnimationPriority.Action4 then
-							s = string.lower(tostring(tr.Name or "") .. " " .. tostring(tr.Animation and tr.Animation.Name or ""))
-						end
-					end)
-					if s ~= "" and not string.find(s, "parry", 1, true) and not string.find(s, "dagger", 1, true) then
-						for _, kw in ipairs(PARRY_ANIM_KW) do
-							if string.find(s, kw, 1, true) then return true end
-						end
-					end
-				end
-			end
-		end
-		return false
-	end
-
-	local function faceKillerForParry(kChar, m)
-		local char = LP.Character
-		local hum, hrp = char and char:FindFirstChildOfClass("Humanoid"), char and char:FindFirstChild("HumanoidRootPart")
-		local kh = kChar and kChar:FindFirstChild("HumanoidRootPart")
-		if not (hum and hrp and kh) then return end
-		local dur = (m == "vip") and 0.08 or 0.04
-		parryState.RotUntil = os.clock() + dur
-		pcall(function() hum.AutoRotate = false end)
-		if m == "vip" then
-			local lookPos = Vector3.new(kh.Position.X, hrp.Position.Y, kh.Position.Z)
-			if (lookPos - hrp.Position).Magnitude > 0.2 then pcall(function() hrp.CFrame = CFrame.lookAt(hrp.Position, lookPos) end) end
-		end
-		task.delay(dur + 0.01, function()
-			if not unloaded and os.clock() >= parryState.RotUntil and hum and hum.Parent and char == LP.Character then
-				pcall(function() hum.AutoRotate = true end)
-			end
-		end)
-	end
-
-	local function executeParryAction(m, kChar)
-		local curMode = getParryMode()
-		if not curMode or (m and curMode ~= m) then return false end
-		local t = os.clock()
-		local minGap = (isOn(FeatureState.ParryVipAntiMiss) or isOn(FeatureState.ParryVipHighPing)) and 0.12 or 0.075
-		if t < parryState.BusyUntil or (t - parryState.LastAttempt) < 0.008 or (t - parryState.LastSuccess) < minGap then return false end
-		if isParryDoingAction() then return false end
-		local char = LP.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not char or not hum or hum.Health <= 0 then return false end
-		local ptool = getParryTool()
-		if not ptool then return false end
-		if typeof(ptool) == "Instance" and ptool.Parent ~= char then
-			pcall(function() hum:EquipTool(ptool) end)
-			local tw = os.clock()
-			repeat RunService.Heartbeat:Wait() until ptool.Parent == char or (os.clock() - tw) > 0.10
-			if ptool.Parent ~= char then return false end
-		end
-		for _, a in ipairs({ "Knocked", "IsHooked", "IsCarried", "IsDead" }) do
-			if char:GetAttribute(a) or LP:GetAttribute(a) then return false end
-		end
-		local client = getParryClient(false)
-		if client and (client.isParryOnCooldown or client.isParryResolving) then return false end
-
-		parryState.LastAttempt = t
-		parryState.BusyUntil = t + 0.085
-		faceKillerForParry(kChar, curMode)
-
-		if client then
-			local ok, res = pcall(function()
-				if client.character ~= char and type(client._bindCharacter) == "function" then pcall(function() client:_bindCharacter(char) end) end
-				return client:Parry()
-			end)
-			if ok and res ~= false then parryState.LastSuccess = os.clock(); return true end
-			if curMode == "vip" then
-				local fresh = getParryClient(true)
-				if fresh and fresh ~= client then
-					local ok2, res2 = pcall(function()
-						if fresh.character ~= char and type(fresh._bindCharacter) == "function" then pcall(function() fresh:_bindCharacter(char) end) end
-						return fresh:Parry()
-					end)
-					if ok2 and res2 ~= false then parryState.LastSuccess = os.clock(); return true end
-				end
-			end
-			-- [MOBILE] client gagal dipanggil: coba tombol / tool langsung
-			local okFb2, resFb2 = pcall(doParryFallback)
-			if okFb2 and resFb2 then parryState.LastSuccess = os.clock(); return true end
-			return false
-		end
-
-		local okFb, resFb = pcall(doParryFallback)
-		if okFb and resFb then parryState.LastSuccess = os.clock(); return true end
-		return false
-	end
-
-	local function scheduleParry(m, kChar, velEst, track)
-		local curMode = getParryMode()
-		if not curMode or (m and curMode ~= m) then return false end
-		if curMode == "vip" then
-			local delayMs = safeClamp(tonumber(FeatureState.ParryVipDelayMs) or 0, 0, 350)
-			local highPing = isOn(FeatureState.ParryVipHighPing)
-			local pingSec = (highPing or isOn(FeatureState.ParryVipPing) or parryPingCache >= 60 or parryTouch) and (getParryPingSafeMs() / 1000) or 0
-			if highPing and pingSec < 0.12 then pingSec = 0.12 end
-			-- [KONSISTEN] pakai sinyal ping tinggi yang sama dengan evaluateParryVerdict.
-			if parryTouch then
-				local rawPing = getParryPingSafeMs()
-				if rawPing >= 110 then FeatureState.ParryHPingLatch = true
-				elseif rawPing < 95 then FeatureState.ParryHPingLatch = false end
-			end
-			-- [AUTO HP 120ms+] anggap ping minimal 120ms di HP, kompensasi lebih besar.
-			local hpHigh = parryTouch and FeatureState.ParryHPingLatch == true
-			if hpHigh and pingSec < 0.12 then pingSec = 0.12 end
-			local compScale2 = safeClamp((tonumber(FeatureState.ParryVipPingComp) or 75) / 100, 0, 2)
-			if highPing or hpHigh then compScale2 = math.max(compScale2, 1.15) end
-			-- [DELAY TIMING HP 120ms+] di HP dengan ping tinggi, Delay Timing dipotong penuh
-			-- sebesar ping (bukan setengah), jadi dagger tetap keluar tepat waktu.
-			local compFactor = 0.5
-			if parryTouch then compFactor = hpHigh and 1.0 or 0.65 end
-			local compSec = pingSec * compScale2 * compFactor
-			if hpHigh then compSec = math.max(compSec, 0.14) end
-			local delaySec = math.max(0, (delayMs / 1000) - compSec)
-			-- Di HP ping tinggi: tanpa delay. Langsung tembak saat timing serangan masuk.
-			if hpHigh then delaySec = 0 end
-			if delaySec <= 0.003 then return executeParryAction("vip", kChar) end
-			task.delay(delaySec, function()
-				if unloaded or not isTokenValid() or getParryMode() ~= "vip" then return end
-				if track and not track.IsPlaying then return end
-				local myHRP = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-				local kHRP = kChar and kChar:FindFirstChild("HumanoidRootPart")
-				if myHRP and kHRP and evaluateParryVerdict("vip", kChar, kHRP, myHRP, velEst, track) == "fire" then
-					executeParryAction("vip", kChar)
-				end
-			end)
-			return true
-		end
-		return executeParryAction("free", kChar)
-	end
-
-	local function looksLikeNewParryAnim(track)
-		local ok, pr = pcall(function() return track.Priority end)
-		if not ok or not (pr == Enum.AnimationPriority.Action or pr == Enum.AnimationPriority.Action2 or pr == Enum.AnimationPriority.Action3 or pr == Enum.AnimationPriority.Action4) then return false end
-		local s = ""
-		pcall(function() s = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or "")) end)
-		if s == "" then return false end
-		for _, kw in ipairs(PARRY_ANIM_KW) do if string.find(s, kw, 1, true) then return false end end
-		for _, kw in ipairs(PARRY_ATK_KW) do if string.find(s, kw, 1, true) then return true end end
-		return false
-	end
-
-	local function handleParryTrack(track, kChar)
-		local m = getParryMode()
-		if not m or not track or not kChar or not kChar.Parent then return end
-		if parryIsFakeAnim(track, kChar) then return end
-		local id = ""
-		pcall(function() id = tostring(track.Animation.AnimationId):match("%d+") or "" end)
-		if id == "" or PARRY_SKIP_IDS[id] then return end
-		if string.find(string.lower(safeToString(kChar.Name, "")), "veil", 1, true) then
-			local s = ""
-			pcall(function() s = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or "")) end)
-			if string.find(s, "spear", 1, true) or string.find(s, "throw", 1, true) or string.find(s, "charge", 1, true) then return end
-		end
-		local known = (PARRY_LUNGE_IDS[id] == true)
-		local function looksLikeAnyAttack(tr, trackLen)
-			local ok, pr = pcall(function() return tr.Priority end)
-			if not ok or not (pr == Enum.AnimationPriority.Action or pr == Enum.AnimationPriority.Action2 or pr == Enum.AnimationPriority.Action3 or pr == Enum.AnimationPriority.Action4) then return false end
-			local s = ""
-			pcall(function() s = string.lower(tostring(tr.Name or "") .. " " .. tostring(tr.Animation and tr.Animation.Name or "")) end)
-			for _, kw in ipairs(PARRY_ANIM_KW) do if string.find(s, kw, 1, true) then return false end end
-			for _, kw in ipairs(PARRY_FAKE_KW) do if string.find(s, kw, 1, true) then return false end end
-			local hasAtkKw = false
-			for _, kw in ipairs(PARRY_ATK_KW) do if string.find(s, kw, 1, true) then hasAtkKw = true; break end end
-			-- Serangan sambil lari/kejar (kejar dari belakang) tetap dihitung serangan.
-			if not hasAtkKw then
-				for _, kw in ipairs(PARRY_NOTATK_KW) do if string.find(s, kw, 1, true) then return false end end
-			end
-			-- Anim serangan cepat saat mengejar bisa < 0,30 dtk; VIP pakai batas lebih longgar.
-			if trackLen > 0 and trackLen < (m == "vip" and 0.18 or 0.30) then return false end
-			return true
-		end
-		local trackLen = 0
-		pcall(function() trackLen = tonumber(track.Length) or 0 end)
-		local allowNew = (m == "vip") and ((isOn(FeatureState.ParryVipNewAnim) and looksLikeNewParryAnim(track)) or looksLikeAnyAttack(track, trackLen))
-		if not known and not allowNew then return end
-
-		local maxTp = (m == "vip") and math.max(1.0, trackLen > 0 and (trackLen * 1.25 + 0.15) or 1.0) or 0.60
-		local timeCap = (m == "vip") and math.max(1.5, trackLen * 1.6 + 0.4) or 1.0
-		local tp0 = 0
-		pcall(function() tp0 = track.TimePosition or 0 end)
-		if tp0 > maxTp then return end
-
-		if parryState.FiredTrack[track] then return end -- satu animasi cukup satu dagger
-		rawSpawn(function()
-			local startT = os.clock()
-			local lastPos, lastT, velEst, confirms = nil, nil, nil, 0
-			local lastTp, stallCount = -1, 0
-			local lastLoopT, lowFps = os.clock(), false
-			local firedHits, armed, lastFireT = 0, true, 0
-			while not unloaded and isTokenValid() and track.IsPlaying do
-				local curM = getParryMode()
-				if not curM or parryIsFakeAnim(track, kChar) then return end
-				local tp = 0
-				pcall(function() tp = track.TimePosition or 0 end)
-				if tp > maxTp or (os.clock() - startT) > timeCap then return end
-				-- [ANTI FAKE] animasi yang dihentikan/diperlambat/dibekukan di tengah tidak diproses
-				local spdT = 1
-				pcall(function() spdT = tonumber(track.Speed) or 1 end)
-				if spdT <= 0.15 then return end
-				local loopNow = os.clock()
-				local dtLoop = loopNow - lastLoopT
-				if dtLoop > 0.045 then lowFps = true end
-				if dtLoop > 0 and dtLoop < 0.5 then
-					parryFrameAt = parryFrameAt == 0 and dtLoop or (parryFrameAt * 0.8 + dtLoop * 0.2)
-					parryFrameSec = parryFrameAt
-					FeatureState.ParryFrameSec = parryFrameSec
-				end
-				lastLoopT = loopNow
-				FeatureState.ParryLowFps = lowFps
-				if tp <= lastTp + 0.0005 then
-					stallCount += 1
-					if stallCount >= (lowFps and 8 or 4) then return end
-				else
-					stallCount = 0
-				end
-				lastTp = tp
-
-				local myHRP = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-				local kHRP = kChar:FindFirstChild("HumanoidRootPart")
-				if myHRP and kHRP then
-					local nowT, pos = os.clock(), kHRP.Position
-					if lastPos and nowT > lastT then
-						local v = (pos - lastPos) / (nowT - lastT)
-						velEst = velEst and (velEst * 0.5 + v * 0.5) or v
-					else
-						velEst = kHRP.AssemblyLinearVelocity
-					end
-					lastPos, lastT = pos, nowT
-
-					local verdict = evaluateParryVerdict(curM, kChar, kHRP, myHRP, velEst, track)
-					if verdict == "fire" then
-						confirms += 1
-						-- [KONSISTEN] 1 frame "fire" langsung tembak. Anti fake sudah disaring
-						-- di evaluateParryVerdict (anim palsu = "no"), jadi tidak perlu nunggu frame kedua.
-						local needConf = 1
-						if confirms >= needConf and armed then
-							local lastK = parryState.LastFireByKiller[kChar] or 0
-							local kGap = firedHits > 0 and 0.08 or 0.12
-							if (os.clock() - lastK) >= kGap and scheduleParry(curM, kChar, velEst, track) then
-								parryState.FiredTrack[track] = true
-								parryState.LastFireByKiller[kChar] = os.clock()
-								firedHits += 1
-								lastFireT = os.clock()
-								confirms = 0
-								if curM ~= "vip" or firedHits >= 4 then return end
-								-- [COMBO] tunggu senjata mundur dulu, baru parry ayunan combo berikutnya
-								armed = false
-							end
-						end
-					elseif verdict == "no" then
-						if firedHits == 0 then return end
-						confirms = 0
-						if curM == "vip" and not armed and (os.clock() - lastFireT) > 0.05 then armed = true end
-					else
-						confirms = 0
-						if firedHits > 0 and not armed and (os.clock() - lastFireT) > 0.05 and (parryGapByTrack[track] or 0) > 2.4 then
-							-- [COMBO] senjata sudah ditarik/mundur, siap untuk hit combo berikutnya
-							armed = true
-						end
-					end
-				end
-				RunService.RenderStepped:Wait()
-			end
-		end)
-	end
-
-	local function hookParryAnimator(animator, kChar)
-		if not animator or parryState.SeenAnim[animator] then return end
-		parryState.SeenAnim[animator] = true
-		trackConn(animator.AnimationPlayed:Connect(function(tr) pcall(handleParryTrack, tr, kChar) end))
-		pcall(function()
-			for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do rawSpawn(handleParryTrack, tr, kChar) end
-		end)
-	end
-
-	local function hookParryKillerModel(kChar)
-		if not kChar or parryState.SeenModel[kChar] then return end
-		parryState.SeenModel[kChar] = true
-		local function bindHum(inst)
-			if inst:IsA("Humanoid") then
-				local an = inst:FindFirstChildOfClass("Animator")
-				if an then hookParryAnimator(an, kChar) end
-				trackConn(inst.ChildAdded:Connect(function(c) if c:IsA("Animator") then hookParryAnimator(c, kChar) end end))
-			end
-		end
-		for _, c in ipairs(kChar:GetChildren()) do pcall(bindHum, c) end
-		trackConn(kChar.ChildAdded:Connect(function(c) pcall(bindHum, c) end))
-	end
-
-	trackConn(task.spawn(function()
-		while not unloaded do
-			if getParryMode() then
-				for _, k in ipairs(getParryKillers()) do pcall(hookParryKillerModel, k) end
-				if getParryTool() then pcall(getParryClient, false) end
-				task.wait(0.25)
-			else
-				task.wait(0.60)
-			end
-		end
-	end))
-
-	local parryRingFolder, parryRingMode, parryHub, parryDashes, parrySparks, parryGlowList, parryHairline = nil, nil, nil, nil, nil, nil, nil
-	local parryBuiltR, parryBuiltExt, lastGlowT = 0, 0, 0
-	local function clearParryRing()
-		parryHub, parryDashes, parrySparks, parryGlowList, parryHairline, parryBuiltR, parryBuiltExt, lastGlowT = nil, nil, nil, nil, nil, 0, 0, 0
-		if parryRingFolder then pcall(function() parryRingFolder:Destroy() end); parryRingFolder = nil end
-		parryRingMode = nil
-	end
-
-	local function mkParrySeg(color, thick, alpha, folder)
-		local p = Instance.new("Part")
-		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-		p.Material, p.Color, p.Transparency = Enum.Material.Neon, color, alpha
-		p.Size = Vector3.new(thick, 0.10, 1)
-		p.Parent = folder
-		return p
-	end
-
-	-- [PARRY RING V5] double ring ala versi lama, dirapikan:
-	-- inti + glow halo + (VIP) cincin dash putih di luar yang muter.
-	-- Ring/glow di-weld ke 1 hub (ringan di mobile); update tiap frame cuma dash VIP + nafas glow 10Hz.
-	local function aroundPos(theta, R)
-		return Vector3.new(math.sin(theta) * R, 0, -math.cos(theta) * R)
-	end
-	local function tangentRot(theta)
-		return CFrame.Angles(0, math.pi * 0.5 - theta, 0)
-	end
-
-	local ringCore_N, ringGlow_N, dash_N = 88, 44, 48
-
-	local function weldToHub(p, hub)
-		p.Anchored = false
-		p.Massless = true
-		local w = Instance.new("WeldConstraint")
-		w.Part0, w.Part1, w.Parent = hub, p, p
-	end
-
-	local function buildParryRing(m, radius, ext)
-		clearParryRing()
-		parryRingMode, parryBuiltR, parryBuiltExt = m, radius, ext or 0
-		local folder = Instance.new("Folder")
-		folder.Name = "HanxHubV4_ParryRing_" .. m
-		folder.Parent = workspace
-		parryRingFolder = folder
-		local hub = Instance.new("Part")
-		hub.Name = "Hub"
-		hub.Anchored = true
-		hub.CanCollide, hub.CanTouch, hub.CanQuery, hub.CastShadow = false, false, false, false
-		hub.Transparency = 1
-		hub.Size = Vector3.new(0.2, 0.2, 0.2)
-		hub.CFrame = CFrame.new(0, 0, 0)
-		hub.Parent = folder
-		parryHub = hub
-		local isVip = (m == "vip")
-		-- VIP premium: zona killer = emas, dash animasi = putih-emas, spark = cyan
-		local coreCol = isVip and Color3.fromRGB(255, 196, 84) or Color3.fromRGB(178, 100, 255)
-		local glowCol = isVip and Color3.fromRGB(255, 140, 24) or Color3.fromRGB(140, 60, 240)
-		-- [ZONA KILLER] ring inti+glow = batas masuk killer = range + extend (VIP)
-		local zoneR = isVip and (radius + (ext or 0)) or radius
-		radius = zoneR
-
-		local coreLen = (2 * math.pi * radius / ringCore_N) * 1.55
-		for i = 1, ringCore_N do
-			local th = ((i - 1) / ringCore_N) * math.pi * 2
-			local p = mkParrySeg(coreCol, isVip and 0.12 or 0.14, isVip and 0.04 or 0.10, folder)
-			p.Name = "Ring"
-			p.Size = Vector3.new(p.Size.X, 0.08, coreLen)
-			p.CFrame = CFrame.new(aroundPos(th, radius)) * tangentRot(th)
-			weldToHub(p, hub)
-		end
-		local glowLen = (2 * math.pi * radius / ringGlow_N) * 1.75
-		local glowList = {}
-		for i = 1, ringGlow_N do
-			local th = ((i - 1) / ringGlow_N) * math.pi * 2
-			local p = mkParrySeg(glowCol, isVip and 0.42 or 0.48, 0.80, folder)
-			p.Name = "RingGlow"
-			p.Size = Vector3.new(p.Size.X, 0.06, glowLen)
-			p.CFrame = CFrame.new(aroundPos(th, radius)) * tangentRot(th)
-			weldToHub(p, hub)
-			glowList[i] = p
-		end
-		parryGlowList = glowList
-
-		if isVip then
-			-- [PIVOT SPIN] semua hiasan bergerak di-weld ke pivot yang diputar tiap frame.
-			-- Cuma 4 pivot yang di-CFrame per frame -> dijamin muter mulus dan ringan.
-			local dashR = math.max(2, radius - 1.8)
-			local function mkPivot(name)
-				local pv = Instance.new("Part")
-				pv.Name = name
-				pv.Anchored, pv.CanCollide, pv.CanTouch, pv.CanQuery, pv.CastShadow = true, false, false, false, false
-				pv.Transparency = 1
-				pv.Size = Vector3.new(0.2, 0.2, 0.2)
-				pv.CFrame = CFrame.new(0, 0, 0)
-				pv.Parent = folder
-				return pv
-			end
-			-- 3 ekor comet putih-emas, tiap ekor 12 segmen, ekor makin pudar ke belakang
-			local cometPivots, cometHalos, cometHeads = {}, {}, {}
-			local perArc = 12
-			local arcSpan = math.rad(38)
-			for a = 0, 2 do
-				local pv = mkPivot("Comet" .. a)
-				local startTh = a * (math.pi * 2 / 3)
-				for j = 1, perArc do
-					local f = (j - 1) / (perArc - 1)
-					local th = startTh + arcSpan * f
-					local thick = 0.20 - 0.10 * f
-					local plen = (2 * math.pi * dashR / 72) * (1.7 - 0.8 * f)
-					local p = mkParrySeg(Color3.fromRGB(255, 238, 190), thick, 0.06 + 0.72 * (f ^ 1.4), folder)
-					p.Name = "CometSeg"
-					p.Size = Vector3.new(thick, 0.07, plen)
-					p.CFrame = CFrame.new(aroundPos(th, dashR)) * tangentRot(th)
-					weldToHub(p, pv)
-				end
-				-- kepala comet: kilau emas + inti putih panas berbentuk wajik
-				local thHead = startTh + arcSpan + 0.05
-				local glowHead = mkParrySeg(Color3.fromRGB(255, 200, 90), 0.56, 0.62, folder)
-				glowHead.Name = "CometHalo"
-				glowHead.Size = Vector3.new(0.56, 0.05, 0.56)
-				glowHead.CFrame = CFrame.new(aroundPos(thHead, dashR)) * CFrame.Angles(0, math.rad(45), 0)
-				weldToHub(glowHead, pv)
-				local head = mkParrySeg(Color3.fromRGB(255, 252, 235), 0.30, 0.0, folder)
-				head.Name = "CometHead"
-				head.Size = Vector3.new(0.30, 0.06, 0.30)
-				head.CFrame = CFrame.new(aroundPos(thHead, dashR)) * CFrame.Angles(0, math.rad(45), 0)
-				weldToHub(head, pv)
-				cometPivots[#cometPivots + 1] = pv
-				cometHalos[#cometHalos + 1] = glowHead
-				cometHeads[#cometHeads + 1] = head
-			end
-			parryDashes = { pivots = cometPivots, halos = cometHalos, heads = cometHeads }
-			-- spark cyan muter berlawanan arah
-			local sparkPv = mkPivot("Sparks")
-			local sparkN = 16
-			for i = 1, sparkN do
-				local th = ((i - 1) / sparkN) * math.pi * 2
-				local bright = (i % 2 == 0)
-				local sz = bright and 0.26 or 0.16
-				local p = mkParrySeg(Color3.fromRGB(140, 245, 255), sz, bright and 0.04 or 0.40, folder)
-				p.Name = "Spark"
-				p.Size = Vector3.new(sz, 0.07, sz)
-				p.CFrame = CFrame.new(aroundPos(th, math.max(2, radius - 0.9))) * CFrame.Angles(0, math.rad(45), 0)
-				weldToHub(p, sparkPv)
-			end
-			parrySparks = { pivot = sparkPv }
-			-- garis tipis cyan di sisi dalam comet (hairline mewah), kedip pelan
-			local hairR = math.max(2, radius - 2.8)
-			local hairList = {}
-			local hairN = 24
-			for i = 1, hairN do
-				local th = ((i - 1) / hairN) * math.pi * 2
-				local p = mkParrySeg(Color3.fromRGB(150, 235, 255), 0.07, 0.34, folder)
-				p.Name = "Hairline"
-				p.Size = Vector3.new(0.07, 0.05, (2 * math.pi * hairR / hairN) * 1.6)
-				p.CFrame = CFrame.new(aroundPos(th, hairR)) * tangentRot(th)
-				weldToHub(p, hub)
-				hairList[i] = p
-			end
-			parryHairline = hairList
-		end
-	end
-
-	local function updateParryClock(pm, center)
-		local ext = (pm == "vip") and safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25) or 0
-		local R = (pm == "vip") and safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45) or safeClamp(tonumber(FeatureState.ParryFreeRange) or 14, 5, 35)
-		if parryRingMode ~= pm or not (parryHub and parryHub.Parent) or math.abs(R - parryBuiltR) > 0.2 or math.abs(ext - parryBuiltExt) > 0.2 then
-			buildParryRing(pm, R, ext)
-		end
-		if not parryHub then return end
-		parryHub.CFrame = CFrame.new(center)
-		local tNow = os.clock()
-		if parryGlowList and (tNow - lastGlowT) >= 0.2 and ((GUIRefs and GUIRefs.currentFps or 60) >= 20) then
-			lastGlowT = tNow
-			local a = 0.80 + 0.08 * math.sin(tNow * 2.4)
-			for _, p in ipairs(parryGlowList) do p.Transparency = a end
-			if parryHairline then
-				local ha = 0.36 + 0.20 * math.sin(tNow * 2.4 + 1.0)
-				for _, p in ipairs(parryHairline) do p.Transparency = ha end
-			end
-		end
-		if parryDashes then
-			-- [PIVOT SPIN] muter terus, kecepatan tetap, halus tiap frame
-			local baseCF = parryHub.CFrame
-			local ang = tNow * 1.35
-			local pvs = parryDashes.pivots
-			local halos, heads = parryDashes.halos, parryDashes.heads
-			for i = 1, #pvs do
-				pvs[i].CFrame = baseCF * CFrame.Angles(0, ang, 0)
-				local ph = tNow * 3.2 + i * 2.1
-				if halos and halos[i] then halos[i].Transparency = 0.52 + 0.26 * math.sin(ph) end
-				if heads and heads[i] then heads[i].Transparency = 0.16 - 0.16 * math.sin(ph) end
-			end
-		end
-		if parrySparks then
-			parrySparks.pivot.CFrame = parryHub.CFrame * CFrame.Angles(0, -tNow * 0.85, 0)
-		end
-	end
-
-	local parryWarnMap = setmetatable({}, { __mode = "k" })
-	local function buildParryWarningGui()
-		local bb = Instance.new("BillboardGui")
-		bb.Name, bb.AlwaysOnTop, bb.ResetOnSpawn, bb.Enabled = "HanxHubV4_ParryWarn", true, false, false
-		bb.Size, bb.StudsOffset, bb.MaxDistance = UDim2.fromOffset(62, 76), Vector3.new(0, 3.8, 0), 350
-
-		local diamond = Instance.new("Frame")
-		diamond.Name, diamond.AnchorPoint, diamond.Rotation, diamond.BorderSizePixel = "Diamond", Vector2.new(0.5, 0.5), 45, 0
-		diamond.Position, diamond.Size, diamond.BackgroundColor3 = UDim2.fromOffset(31, 26), UDim2.fromOffset(34, 34), Color3.fromRGB(235, 55, 55)
-		diamond.Parent = bb
-		corner(diamond, 7); stroke(diamond, WHITE, 2.2, 0.05)
-
-		local bangBar = Instance.new("Frame")
-		bangBar.Name, bangBar.AnchorPoint, bangBar.BorderSizePixel = "BangBar", Vector2.new(0.5, 0.5), 0
-		bangBar.Position, bangBar.Size, bangBar.BackgroundColor3 = UDim2.fromOffset(31, 21), UDim2.fromOffset(5, 15), WHITE
-		bangBar.Parent = bb; corner(bangBar, 2)
-
-		local bangDot = Instance.new("Frame")
-		bangDot.Name, bangDot.AnchorPoint, bangDot.BorderSizePixel = "BangDot", Vector2.new(0.5, 0.5), 0
-		bangDot.Position, bangDot.Size, bangDot.BackgroundColor3 = UDim2.fromOffset(31, 34), UDim2.fromOffset(5, 5), WHITE
-		bangDot.Parent = bb; corner(bangDot, 99)
-
-		local distLbl = Instance.new("TextLabel")
-		distLbl.Name, distLbl.BackgroundTransparency, distLbl.Text = "DistTag", 1, ""
-		distLbl.Position, distLbl.Size = UDim2.fromOffset(0, 52), UDim2.fromOffset(62, 16)
-		distLbl.Font, distLbl.TextSize, distLbl.TextColor3, distLbl.TextStrokeTransparency = Enum.Font.GothamBold, fsz(11.5), WHITE, 0.25
-		distLbl.Parent = bb
-
-		local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
-		if parent then pcall(function() bb.Parent = parent end) end
-		return bb
-	end
-
-	local function hideAllParryWarn()
-		for _, bb in pairs(parryWarnMap) do if bb then pcall(function() bb.Enabled = false end) end end
-	end
-	local function destroyAllParryWarn()
-		for k, bb in pairs(parryWarnMap) do if bb then pcall(function() bb:Destroy() end) end; parryWarnMap[k] = nil end
-	end
-
-	-- [RELEASE PARRY] kalau survivor lepas dari gendongan killer (waktu angkat habis / diturunkan),
-	-- auto parry langsung ke killer terdekat.
-	local function parryAttrFlag(inst, keys)
-		if not inst then return false end
-		local ok, attrs = pcall(function() return inst:GetAttributes() end)
-		if not ok or type(attrs) ~= "table" then return false end
-		for k, v in pairs(attrs) do
-			if v == true then
-				local n = string.lower(tostring(k))
-				if not (string.find(n, "can", 1, true) or string.find(n, "has", 1, true) or string.find(n, "was", 1, true)) then
-					for _, kw in ipairs(keys) do
-						if string.find(n, kw, 1, true) then return true end
-					end
-				end
-			end
-		end
-		return false
-	end
-
-	local function isParryHooked(char)
-		if not char then return false end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		for _, inst in ipairs({ char, LP, hum }) do
-			if parryAttrFlag(inst, { "hooked", "onhook", "isdead" }) then return true end
-		end
-		return false
-	end
-
-	local function isParryCarried(char, killers)
-		if not char then return false end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		for _, inst in ipairs({ char, LP, hum }) do
-			if parryAttrFlag(inst, { "carried", "carrying", "grabbed", "grabbing", "pickedup", "beingheld" }) then return true end
-		end
-		if hum then
-			local okSt, st = pcall(function() return hum:GetState() end)
-			if okSt and (st == Enum.HumanoidStateType.Physics or st == Enum.HumanoidStateType.PlatformStanding) then return true end
-			if hum.PlatformStand == true then return true end
-		end
-		if killers then
-			for _, k in ipairs(killers) do
-				local kh = k:FindFirstChildOfClass("Humanoid")
-				for _, inst in ipairs({ k, kh }) do
-					if inst then
-						local ok, attrs = pcall(function() return inst:GetAttributes() end)
-						if ok and type(attrs) == "table" then
-							for key, v in pairs(attrs) do
-								local n = string.lower(tostring(key))
-								if string.find(n, "carr", 1, true) or string.find(n, "grab", 1, true) or string.find(n, "hold", 1, true) or string.find(n, "pick", 1, true) then
-									if v == char or v == LP or v == hum then return true end
-									if typeof(v) == "Instance" and (v == char or v == hum or (v.Parent and v.Parent == char)) then return true end
-									if type(v) == "string" and (string.lower(v) == string.lower(safeToString(LP.Name, "")) or string.lower(v) == string.lower(safeToString(char.Name, ""))) then return true end
-								end
-							end
-						end
-					end
-				end
-			end
-		end
-		return false
-	end
-
-	local function nearestParryKiller(myHRP, killers)
-		local best, bestD = nil, math.huge
-		for _, k in ipairs(killers) do
-			local kh = k:FindFirstChild("HumanoidRootPart")
-			if kh then
-				local d = (kh.Position - myHRP.Position).Magnitude
-				if d < bestD then bestD, best = d, k end
-			end
-		end
-		return best, bestD
-	end
-
-	local parryCarryWas, parryCarrySince, parryReleaseUntil, parryReleaseNext, parryHookedWas = false, 0, 0, 0, false
-	trackConn(task.spawn(function()
-		while not unloaded do
-			pcall(function()
-				local m = getParryMode()
-				local char = LP.Character
-				local myHRP = char and char:FindFirstChild("HumanoidRootPart")
-				if not (m and char and myHRP and isTokenValid()) then
-					parryCarryWas, parryReleaseUntil, parryHookedWas = false, 0, false
-					return
-				end
-				local nowT = os.clock()
-				local killers = getParryKillers()
-				local hooked = isParryHooked(char)
-				-- [UNHOOK PARRY] baru lepas dari hook -> buka jendela parry langsung ke killer terdekat
-				if hooked then
-					parryHookedWas = true
-				elseif parryHookedWas then
-					parryHookedWas = false
-					parryReleaseUntil = math.max(parryReleaseUntil, nowT + 0.9)
-					parryReleaseNext = 0
-				end
-				local carried = (not hooked) and isParryCarried(char, killers)
-				if carried then
-					if not parryCarryWas then parryCarrySince = nowT end
-					parryCarryWas = true
-				else
-					if parryCarryWas then
-						parryCarryWas = false
-						if (nowT - parryCarrySince) >= 0.12 then
-							parryReleaseUntil = nowT + 0.7
-							parryReleaseNext = 0
-						end
-					end
-					-- [ANTI DAGGER SIA-SIA] saat lepas gendongan / unhook: JANGAN tembak parry ke killer terdekat.
-					-- Parry hanya keluar kalau killer benar-benar memulai ayunan serangan yang valid
-					-- (diproses monitor animasi + evaluateParryVerdict yang ketat).
-				end
-			end)
-			task.wait(0.15)
-		end
-	end))
-
-	local lastParryWarnAt = 0
-	trackConn(RunService.Heartbeat:Connect(function()
-		if unloaded or not isTokenValid() then clearParryRing(); hideAllParryWarn(); return end
-		local ch = LP.Character
-		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-		if hum and hum.AutoRotate == false and os.clock() > parryState.RotUntil then pcall(function() hum.AutoRotate = true end) end
-		local pm = getParryMode()
-		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-		if not pm or not hrp then clearParryRing(); hideAllParryWarn(); return end
-
-		local wantRing = (pm == "vip" and isOn(FeatureState.ParryVipRing)) or (pm == "free" and isOn(FeatureState.ParryFreeRing))
-		if wantRing then
-			updateParryClock(pm, hrp.Position + Vector3.new(0, -2.8, 0))
-		else
-			clearParryRing()
-		end
-
-		if pm == "vip" and isOn(FeatureState.ParryVipWarn) then
-			local nowT = os.clock()
-			if (nowT - lastParryWarnAt) >= 0.12 then
-				lastParryWarnAt = nowT
-				local baseV = safeClamp(tonumber(FeatureState.ParryVipRange) or 16, 8, 45)
-				local extV = safeClamp(tonumber(FeatureState.ParryVipExtend) or 6, 0, 25)
-				local highPing = isOn(FeatureState.ParryVipHighPing)
-				local pingSec = (highPing or isOn(FeatureState.ParryVipPing)) and (getParryPingMs() / 1000) or 0
-				if highPing and pingSec < 0.12 then pingSec = 0.12 end
-				local compScale = safeClamp((tonumber(FeatureState.ParryVipPingComp) or 75) / 100, 0, 2)
-				if highPing then compScale = math.max(compScale, 1.15) end
-				local warnRadius = baseV + extV + safeClamp(pingSec * 14.0 * compScale, 0, 6.0)
-				local activeKillers = {}
-				for _, k in ipairs(getParryKillers()) do
-					local kh = k:FindFirstChild("HumanoidRootPart")
-					if kh then
-						local d = (kh.Position - hrp.Position).Magnitude
-						if d <= warnRadius then
-							activeKillers[k] = true
-							local bb = parryWarnMap[k]
-							if not bb or not bb.Parent then bb = buildParryWarningGui(); parryWarnMap[k] = bb end
-							if bb and bb.Parent then
-								bb.Adornee = k:FindFirstChild("Head") or kh
-								bb.Enabled = true
-								local dia = bb:FindFirstChild("Diamond")
-								if dia then local sz = 34 + math.sin(nowT * 12) * 3; dia.Size = UDim2.fromOffset(sz, sz) end
-								local lb = bb:FindFirstChild("DistTag")
-								if lb then lb.Text = string.format("%dm", math.floor(d + 0.5)) end
-							end
-						end
-					end
-				end
-				for k, bb in pairs(parryWarnMap) do if bb and not activeKillers[k] then pcall(function() bb.Enabled = false end) end end
-			end
-		else
-			hideAllParryWarn()
-		end
-	end))
 
 	-- ====== Tracker kecepatan killer: disampling TIAP FRAME (bukan cuma saat menembak) ======
 	local velHist = setmetatable({}, { __mode = "k" })
@@ -13107,8 +11667,6 @@ local function buildSurvivor()
 
 	local function destroyVisuals()
 		cleanupVisuals()
-		clearParryRing()
-		destroyAllParryWarn()
 		if laserPart then pcall(function() laserPart:Destroy() end); laserPart = nil end
 		if boxGui then pcall(function() boxGui:Destroy() end); boxGui = nil end
 		if fovGui then pcall(function() fovGui:Destroy() end); fovGui = nil end
@@ -13209,18 +11767,13 @@ local function buildSurvivor()
 
 	table.insert(TOFDowngradeHooks, function()
 		FeatureState.TofVipEnable = false
-		FeatureState.ParryVipEnable = false
 		hideBoxGui()
 		hideLaser()
-		hideAllParryWarn()
-		if parryRingMode == "vip" then clearParryRing() end
 	end)
 
 	table.insert(TOFCleanupHooks, function()
 		FeatureState.TofFreeEnable = false
 		FeatureState.TofVipEnable = false
-		FeatureState.ParryFreeEnable = false
-		FeatureState.ParryVipEnable = false
 		destroyVisuals()
 	end)
 
@@ -13312,90 +11865,6 @@ local function buildSurvivor()
 		FeatureState.TofVipHitText = isOn(v)
 	end
 
-	-- Callbacks Auto Parry (FREE & VIP)
-	Callbacks["Parry / FreeEnable"] = function(v)
-		FeatureState.ParryFreeEnable = isOn(v)
-		if isOn(v) then
-			pcall(getParryClient, true)
-		elseif not getParryMode() then
-			clearParryRing()
-			hideAllParryWarn()
-		end
-	end
-	Callbacks["Parry / FreeRange"] = function(v)
-		FeatureState.ParryFreeRange = safeClamp(tonumber(v) or 14, 5, 35)
-	end
-	Callbacks["Parry / FreeFace"] = function(v)
-		FeatureState.ParryFreeFace = safeClamp(tonumber(v) or 8, 0, 10)
-	end
-	Callbacks["Parry / FreeFaceOn"] = function(v)
-		FeatureState.ParryFreeFaceOn = isOn(v)
-	end
-	Callbacks["Parry / FreeAggr"] = function(v)
-		FeatureState.ParryFreeAggr = safeClamp(tonumber(v) or 0, 0, 100)
-	end
-	Callbacks["Parry / FreeRing"] = function(v)
-		FeatureState.ParryFreeRing = isOn(v)
-		if not isOn(v) and parryRingMode == "free" then clearParryRing() end
-	end
-
-	Callbacks["Parry / VipEnable"] = function(v)
-		if not isVipUnlocked() then
-			FeatureState.ParryVipEnable = false
-			return
-		end
-		FeatureState.ParryVipEnable = isOn(v)
-		if isOn(v) then
-			pcall(getParryClient, true)
-		else
-			hideAllParryWarn()
-			if parryRingMode == "vip" then clearParryRing() end
-		end
-	end
-	Callbacks["Parry / VipRange"] = function(v)
-		FeatureState.ParryVipRange = safeClamp(tonumber(v) or 16, 8, 45)
-	end
-	Callbacks["Parry / VipDelayMs"] = function(v)
-		FeatureState.ParryVipDelayMs = safeClamp(tonumber(v) or 0, 0, 350)
-	end
-	Callbacks["Parry / VipExtend"] = function(v)
-		FeatureState.ParryVipExtend = safeClamp(tonumber(v) or 6, 0, 25)
-	end
-	Callbacks["Parry / VipFace"] = function(v)
-		FeatureState.ParryVipFace = safeClamp(tonumber(v) or 9, 0, 10)
-	end
-	Callbacks["Parry / VipPingComp"] = function(v)
-		FeatureState.ParryVipPingComp = safeClamp(tonumber(v) or 75, 0, 200)
-	end
-	Callbacks["Parry / VipOffset"] = function(v)
-		FeatureState.ParryVipOffset = safeClamp(tonumber(v) or 0, -80, 80)
-	end
-	Callbacks["Parry / VipRing"] = function(v)
-		FeatureState.ParryVipRing = isOn(v)
-		if not isOn(v) and parryRingMode == "vip" then clearParryRing() end
-	end
-	Callbacks["Parry / VipWarn"] = function(v)
-		FeatureState.ParryVipWarn = isOn(v)
-		if not isOn(v) then hideAllParryWarn() end
-	end
-	Callbacks["Parry / VipAntiFake"] = function(v)
-		FeatureState.ParryVipAntiFake = isOn(v)
-	end
-	Callbacks["Parry / VipAntiMiss"] = function(v)
-		FeatureState.ParryVipAntiMiss = isOn(v)
-	end
-	Callbacks["Parry / VipPing"] = function(v)
-		FeatureState.ParryVipPing = isOn(v)
-	end
-	Callbacks["Parry / VipPingHigh"] = function(v)
-		FeatureState.ParryVipHighPing = isOn(v)
-	end
-	Callbacks["Parry / VipNewAnim"] = function(v)
-		FeatureState.ParryVipNewAnim = isOn(v)
-	end
-	Callbacks["Parry / VipAggr"] = function(v)
-		FeatureState.ParryVipAggr = isOn(v)
-	end
 
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
 	local freeSec = sectionCard(GUIRefs.LeftColumn, "TWIST OF FATE (FREE)")
@@ -13442,59 +11911,38 @@ local function buildSurvivor()
 		},
 	})
 
-	local parryFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
-	addFeatureRow(parryFreeSec, {
-		Title = "Auto Parry Ring",
-		Subtitle = "Cincin parry • FREE",
+	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
+	addFeatureRow(apFreeSec, {
+		Title = "Auto Parry (Free)",
+		Subtitle = "Parry otomatis saat killer menyerang • scanner animasi",
 		Icon = "shield",
-		Key = "Parry / FreeEnable",
+		Key = "Survivor / AutoParryFree",
 		Vip = false,
-		SyncKey = "ParryFreeEnable",
-		GetState = function() return isOn(FeatureState.ParryFreeEnable) end,
+		SyncKey = "AutoParryFreeEnable",
+		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
+		OnToggle = function(v)
+			if HanxAutoParry then HanxAutoParry.SetFree(v == true) end
+		end,
 		Controls = {
 			{
 				Type = "slider",
-				Label = "Ring Size",
-				Min = 5,
-				Max = 35,
-				Default = FeatureState.ParryFreeRange or 14,
-				Suffix = "m",
-				Key = "Parry / FreeRange",
-				GetState = function() return FeatureState.ParryFreeRange end,
-			},
-			{
-				Type = "toggle",
-				Label = "Face Killer",
-				Default = true,
-				Key = "Parry / FreeFaceOn",
-				GetState = function() return FeatureState.ParryFreeFaceOn ~= false end,
+				Label = "Parry Range",
+				Min = 1,
+				Max = 15,
+				Default = 5,
+				Suffix = " studs",
+				Key = "Survivor / AutoParryFreeRange",
+				GetState = function() return FeatureState.AutoParryFreeRange or 5 end,
 			},
 			{
 				Type = "slider",
-				Label = "Face Sensitivity",
+				Label = "Parry Timing",
 				Min = 0,
-				Max = 10,
-				Default = FeatureState.ParryFreeFace or 8,
-				Suffix = "",
-				Key = "Parry / FreeFace",
-				GetState = function() return FeatureState.ParryFreeFace end,
-			},
-			{
-				Type = "slider",
-				Label = "Aggressive Slider",
-				Min = 0,
-				Max = 100,
-				Default = FeatureState.ParryFreeAggr or 0,
-				Suffix = "%",
-				Key = "Parry / FreeAggr",
-				GetState = function() return FeatureState.ParryFreeAggr end,
-			},
-			{
-				Type = "toggle",
-				Label = "Show Ring",
-				Default = false,
-				Key = "Parry / FreeRing",
-				GetState = function() return isOn(FeatureState.ParryFreeRing) end,
+				Max = 400,
+				Default = 150,
+				Suffix = " ms",
+				Key = "Survivor / AutoParryFreeTiming",
+				GetState = function() return FeatureState.AutoParryFreeTiming or 150 end,
 			},
 		},
 	})
@@ -13719,7 +12167,59 @@ local function buildSurvivor()
 		},
 	})
 
-	local parryVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
+
+	local apVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
+	addFeatureRow(apVipSec, {
+		Title = "Auto Parry (VIP)",
+		Subtitle = "Range lebih jauh • hitbox detect • extra ping offset",
+		Icon = "shield",
+		Key = "Survivor / AutoParryVip",
+		Vip = true,
+		SyncKey = "AutoParryVipEnable",
+		GetState = function() return isVipUnlocked() and FeatureState.AutoParryVipEnable == true end,
+		OnToggle = function(v)
+			if HanxAutoParry then HanxAutoParry.SetVip(v == true) end
+		end,
+		Controls = {
+			{
+				Type = "slider",
+				Label = "Parry Range",
+				Min = 1,
+				Max = 30,
+				Default = 5,
+				Suffix = " studs",
+				Key = "Survivor / AutoParryVipRange",
+				GetState = function() return FeatureState.AutoParryVipRange or 5 end,
+			},
+			{
+				Type = "toggle",
+				Label = "Hitbox Detect",
+				Default = false,
+				Key = "Survivor / AutoParryVipHitbox",
+				GetState = function() return FeatureState.AutoParryVipHitbox == true end,
+			},
+			{
+				Type = "slider",
+				Label = "Parry Timing",
+				Min = 0,
+				Max = 400,
+				Default = 150,
+				Suffix = " ms",
+				Key = "Survivor / AutoParryVipTiming",
+				GetState = function() return FeatureState.AutoParryVipTiming or 150 end,
+			},
+			{
+				Type = "slider",
+				Label = "Extra Ping Offset",
+				Min = 0,
+				Max = 150,
+				Default = 0,
+				Suffix = " ms",
+				Key = "Survivor / AutoParryVipPing",
+				GetState = function() return FeatureState.AutoParryVipPing or 0 end,
+			},
+		},
+	})
 
 	local trapSec = sectionCard(GUIRefs.RightColumn, "SKILL CHECK TRAPS")
 	addFeatureRow(trapSec, {
@@ -13747,135 +12247,6 @@ local function buildSurvivor()
 			},
 		},
 	})
-	addFeatureRow(parryVipSec, {
-		Title = "Auto Parry VIP",
-		Subtitle = "Cincin ganda • anti fake • anti miss",
-		Icon = "shield-check",
-		Key = "Parry / VipEnable",
-		Vip = true,
-		SyncKey = "ParryVipEnable",
-		GetState = function() return isOn(FeatureState.ParryVipEnable) and isVipUnlocked() end,
-		Controls = {
-			{
-				Type = "slider",
-				Label = "Parry Range",
-				Min = 8,
-				Max = 45,
-				Default = FeatureState.ParryVipRange or 16,
-				Suffix = "m",
-				Key = "Parry / VipRange",
-				GetState = function() return FeatureState.ParryVipRange end,
-			},
-			{
-				Type = "slider",
-				Label = "Delay Timing",
-				Min = 0,
-				Max = 350,
-				Default = FeatureState.ParryVipDelayMs or 0,
-				Suffix = "ms",
-				Key = "Parry / VipDelayMs",
-				GetState = function() return FeatureState.ParryVipDelayMs end,
-			},
-			{
-				Type = "slider",
-				Label = "Offset Parry",
-				Min = -80,
-				Max = 80,
-				Default = FeatureState.ParryVipOffset or 0,
-				Suffix = "ms",
-				Key = "Parry / VipOffset",
-				StepButtons = true,
-				Step = 5,
-				GetState = function() return FeatureState.ParryVipOffset end,
-			},
-			{
-				Type = "slider",
-				Label = "Reach Extend",
-				Min = 0,
-				Max = 25,
-				Default = FeatureState.ParryVipExtend or 6,
-				Suffix = "m",
-				Key = "Parry / VipExtend",
-				GetState = function() return FeatureState.ParryVipExtend end,
-			},
-			{
-				Type = "slider",
-				Label = "Face Sensitivity",
-				Min = 0,
-				Max = 10,
-				Default = FeatureState.ParryVipFace or 9,
-				Suffix = "",
-				Key = "Parry / VipFace",
-				GetState = function() return FeatureState.ParryVipFace end,
-			},
-			{
-				Type = "slider",
-				Label = "Ping Compensation",
-				Min = 0,
-				Max = 200,
-				Default = FeatureState.ParryVipPingComp or 75,
-				Suffix = "%",
-				Key = "Parry / VipPingComp",
-				GetState = function() return FeatureState.ParryVipPingComp end,
-			},
-			{
-				Type = "toggle",
-				Label = "Show VIP Dual Ring",
-				Default = false,
-				Key = "Parry / VipRing",
-				GetState = function() return isOn(FeatureState.ParryVipRing) end,
-			},
-			{
-				Type = "toggle",
-				Label = "Killer Warning Icon",
-				Default = false,
-				Key = "Parry / VipWarn",
-				GetState = function() return isOn(FeatureState.ParryVipWarn) end,
-			},
-			{
-				Type = "toggle",
-				Label = "Anti Fake Hit",
-				Default = false,
-				Key = "Parry / VipAntiFake",
-				GetState = function() return isOn(FeatureState.ParryVipAntiFake) end,
-			},
-			{
-				Type = "toggle",
-				Label = "Anti Miss Dagger",
-				Default = false,
-				Key = "Parry / VipAntiMiss",
-				GetState = function() return isOn(FeatureState.ParryVipAntiMiss) end,
-			},
-			{
-				Type = "toggle",
-				Label = "Anti Delay Timing",
-				Default = false,
-				Key = "Parry / VipPing",
-				GetState = function() return isOn(FeatureState.ParryVipPing) end,
-			},
-			{
-				Type = "toggle",
-				Label = "High Ping Mode (100ms+)",
-				Default = false,
-				Key = "Parry / VipPingHigh",
-				GetState = function() return isOn(FeatureState.ParryVipHighPing) end,
-			},
-			{
-				Type = "toggle",
-				Label = "Detect New Anim",
-				Default = false,
-				Key = "Parry / VipNewAnim",
-				GetState = function() return isOn(FeatureState.ParryVipNewAnim) end,
-			},
-			{
-				Type = "toggle",
-				Label = "Aggressive Mode",
-				Default = false,
-				Key = "Parry / VipAggr",
-				GetState = function() return isOn(FeatureState.ParryVipAggr) end,
-			},
-		},
-	})
 end
 
 -- ============================================================================
@@ -13883,7 +12254,7 @@ end
 -- ============================================================================
 GUIRefs.Pages = {
 	{ Name = "Home",     Subtitle = "Script information, links & redeem key",        Icon = "home",     Color = Color3.fromRGB(167, 139, 250), Build = buildHome },
-	{ Name = "Survivor", Subtitle = "Twist of Fate • Parry • Skill Check", Icon = "shield",   Color = Color3.fromRGB(56, 218, 227), Build = buildSurvivor },
+	{ Name = "Survivor", Subtitle = "Twist of Fate • Skill Check", Icon = "shield",   Color = Color3.fromRGB(56, 218, 227), Build = buildSurvivor },
 	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(96, 165, 250), Build = buildVisuals },
 	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(251, 113, 133), Build = buildKiller },
 	{ Name = "Misc",     Subtitle = "Server setting, anti lag & anti AFK",            Icon = "layers",   Color = Color3.fromRGB(250, 204, 21), Build = buildMisc },
@@ -13924,6 +12295,7 @@ local function selectPage(page)
 	end
 	GUIRefs.PageSubTitle.TextColor3 = NAV_TEXT
 end
+GUIRefs.SelectPage = selectPage
 
 local navGap = 10
 local navRowHeight = UDim2.new(1, 0, 1 / #GUIRefs.Pages, -((#GUIRefs.Pages - 1) * navGap + navGap) / #GUIRefs.Pages)
