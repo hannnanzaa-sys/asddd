@@ -10590,7 +10590,7 @@ HanxAutoParryV2 = (function()
 		local facingDot = (kLookFlat.Magnitude > 0.05 and flatToMe.Magnitude > 0.15) and kLookFlat.Unit:Dot(flatToMe.Unit) or 1
 
 		local isBehindOrNotFacing = (facingDot < 0.15) or (killerChar and self:IsBehindSurvivor(myHRP, killerChar) and facingDot < 0.35)
-		if isBehindOrNotFacing and not self.AnyDirection then
+		if isBehindOrNotFacing then
 			if not isGenuineAttackState(self, killerChar, track) then
 				return false
 			end
@@ -10605,7 +10605,8 @@ HanxAutoParryV2 = (function()
 		end
 
 		if self.AntiFakeHit then
-			if not self.AnyDirection and (approachSpeed < -1.0 or facingDot < -0.20) then
+			-- Killer harus benar-benar mengarah/mendekat ke kita (bukan fake swing / lunge ke arah lain).
+			if approachSpeed < -1.0 or facingDot < -0.20 then
 				return false
 			end
 			if flatVel.Magnitude < 0.15 and not hasAttackTrack then
@@ -10641,7 +10642,7 @@ HanxAutoParryV2 = (function()
 		end
 
 		local maxBoxDist = self.PingComp and math.clamp(3.6 + pingSec * 2.0, 3.6, 4.8) or 3.6
-		if self.AnyDirection then maxBoxDist = maxBoxDist + 0.9 end
+		if self.AnyDirection then maxBoxDist = maxBoxDist + 0.4 end
 		local hitNow = checkSweptHitbox(myChar, myHRP, posRaw, posPred, maxBoxDist)
 		-- VIP strict: kalau badan kita tidak terancam hitbox, tolak total (tidak ada parry/dagger meleset).
 		if self.StrictBody then
