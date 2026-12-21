@@ -327,14 +327,13 @@ local FeatureState = {
 	CamDBDV2FOV        = 70,
 	HDMode             = false,
 	TofFreeEnable      = false,
-	GenSkill           = false,
-	GenSkillMode       = "SUCCESS",
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
-	PalletDrop         = false,
-	PalletDropDist     = 20,
-	PalletDropReach    = 12,
-	PalletDropMode     = "Pallet",
+	GenSkill           = false,
+	GenSkillMode       = "Legit",
+	GenSkillSpeed      = 1,
+	AutoPallet         = false,
+	AutoPalletDistance = 9,
 	VaultEnabled       = false,
 	VaultMode          = "Fast",
 	VaultUnlimited     = false,
@@ -946,14 +945,13 @@ do
 			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
 			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			SkipLoading = FeatureState.SkipLoading == true,
-			GenSkill = FeatureState.GenSkill == true,
-			GenSkillMode = FeatureState.GenSkillMode or "SUCCESS",
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
-			PalletDrop = FeatureState.PalletDrop == true,
-			PalletDropDist = safeClamp(tonumber(FeatureState.PalletDropDist) or 20, 5, 60),
-			PalletDropReach = safeClamp(tonumber(FeatureState.PalletDropReach) or 12, 3, 40),
-			PalletDropMode = (FeatureState.PalletDropMode == "Player") and "Player" or "Pallet",
+			GenSkill = FeatureState.GenSkill == true,
+			GenSkillMode = (FeatureState.GenSkillMode == "Instant") and "Instant" or "Legit",
+			GenSkillSpeed = safeClamp(math.floor((tonumber(FeatureState.GenSkillSpeed) or 1) + 0.5), 1, 3),
+			AutoPallet = FeatureState.AutoPallet == true,
+			AutoPalletDistance = safeClamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60),
 			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
 			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
@@ -1180,14 +1178,14 @@ do
 		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
 		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
 		FeatureState.SkipLoading = (data.SkipLoading == true)
-		FeatureState.GenSkill = (data.GenSkill == true)
-		FeatureState.GenSkillMode = (data.GenSkillMode == "NEUTRAL" or data.GenSkillMode == "INSTANT") and data.GenSkillMode or "SUCCESS"
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
-		FeatureState.PalletDrop = (data.PalletDrop == true)
-		FeatureState.PalletDropDist = safeClamp(tonumber(data.PalletDropDist) or 20, 5, 60)
-		FeatureState.PalletDropReach = safeClamp(tonumber(data.PalletDropReach) or 12, 3, 40)
-		FeatureState.PalletDropMode = (data.PalletDropMode == "Player") and "Player" or "Pallet"
+		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang TianHub: Legit | Instant
+		FeatureState.GenSkillMode = (string.upper(tostring(data.GenSkillMode or "Legit")) == "INSTANT") and "Instant" or "Legit"
+		FeatureState.GenSkill = (data.GenSkill == true)
+		FeatureState.GenSkillSpeed = safeClamp(math.floor((tonumber(data.GenSkillSpeed) or 1) + 0.5), 1, 3)
+		FeatureState.AutoPallet = (data.AutoPallet == true)
+		FeatureState.AutoPalletDistance = safeClamp(tonumber(data.AutoPalletDistance) or 9, 5, 60)
 		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
 		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
@@ -1273,25 +1271,21 @@ do
 		invokeCallback("Misc / CamDBDV2FOV", FeatureState.CamDBDV2FOV)
 		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
-		if FeatureState.GenSkillMode == "INSTANT" then
+		if FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
-		elseif FeatureState.GenSkillMode == "NEUTRAL" then
-			invokeCallback("Survivor / GenNeutral", true)
 		else
-			invokeCallback("Survivor / GenSuccess", true)
+			invokeCallback("Survivor / GenLegit", true)
 		end
+		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
 		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
+		invokeCallback("Survivor / AutoPalletDistance", FeatureState.AutoPalletDistance)
+		invokeCallback("Survivor / AutoPallet", FeatureState.AutoPallet)
 		if FeatureState.TrapSkillMode == "Instant" then
 			invokeCallback("Survivor / TrapInstant", true)
 		else
 			invokeCallback("Survivor / TrapLegit", true)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
-		invokeCallback("Survivor / PalletDropDist", FeatureState.PalletDropDist)
-		invokeCallback("Survivor / PalletDropReach", FeatureState.PalletDropReach)
-		invokeCallback("Survivor / PalletDropModePallet", FeatureState.PalletDropMode ~= "Player")
-		invokeCallback("Survivor / PalletDropModePlayer", FeatureState.PalletDropMode == "Player")
-		invokeCallback("Survivor / PalletDrop", FeatureState.PalletDrop)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
@@ -2385,7 +2379,6 @@ local ID_DICT = {
 	["Combat & killer tracking tools"] = "Alat tempur & pelacak killer",
 	["Save presets, multi load & auto load"] = "Simpan preset, multi load & auto load",
 	["OBJECTS"] = "OBJEK", ["KILLER COMBAT"] = "TEMPUR KILLER", ["KILLER TRACKING"] = "PELACAK KILLER",
-	["SKILL CHECK GENERATOR"] = "GENERATOR SKILL CHECK",
 	["CONFIG PRESETS (SAVE & MULTI LOAD)"] = "PRESET CONFIG (SIMPAN & MULTI LOAD)",
 	["AUTO LOAD & WINDOW"] = "AUTO LOAD & JENDELA",
 	["SESSION & QUICK ACTIONS"] = "SESI & AKSI CEPAT", ["Feature Status"] = "Feature Status",
@@ -2514,13 +2507,15 @@ local ID_DICT = {
 	["Auto crouch when killer plays attack animation • FREE"] = "Crouch otomatis saat killer pakai animasi serangan • FREE",
 	["Auto side step when Veil spear aims at you • FREE"] = "Geser samping otomatis saat tombak Veil mengarah ke kamu • FREE",
 	["Block fall damage (health stays full) • FREE"] = "Tahan damage jatuh (health tidak berkurang) • FREE",
-	["Distance Mode: To Pallet"] = "Mode Jarak: Ke Pallet",
-	["Distance Mode: To Survivor (You)"] = "Mode Jarak: Ke Survivor (Lo)",
-	["Killer distance"] = "Jarak killer", ["Survivor to pallet distance"] = "Jarak survivor ke pallet",
 	["Longer range • hitbox detect • extra ping offset"] = "Range lebih jauh • deteksi hitbox • offset ping",
 	["Strict anti fake hit • close range • no miss dagger"] = "Anti fake hit ketat • jarak dekat • no miss dagger",
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
+	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
+	["Legit • Instant (TianHub Premium) • FREE"] = "Legit • Instant (TianHub Premium) • FREE",
+	["Mode Legit"] = "Mode Legit", ["Check Speed"] = "Kecepatan Check",
+	["AUTO PALLET"] = "AUTO PALLET", ["Auto Pallet"] = "Auto Pallet", ["Killer Distance"] = "Jarak Killer",
+	["Drop instan saat killer masuk area pallet • TianHub • FREE"] = "Drop instan saat killer masuk area pallet • TianHub • FREE",
 	["Auto escape bear trap skillchecks • FREE"] = "Otomatis lewati skillcheck bear trap • FREE",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["DBD style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
 	["Side"] = "Samping", ["Height"] = "Tinggi", ["Lean"] = "Miring", ["Camera Delay"] = "Delay Kamera",
@@ -2539,14 +2534,12 @@ local ID_DICT = {
 	["Trace Length"] = "Panjang Trace", ["Fast Vault"] = "Vault Cepat",
 	["Fast • Always • Unlimited"] = "Cepat • Selalu • Tanpa Batas",
 	["Mode Always Vault"] = "Mode Selalu Vault", ["Unlimited Vault"] = "Vault Tanpa Batas",
-	["Auto Generator"] = "Generator Otomatis", ["Mode Success"] = "Mode Sukses",
-	["Mode Neutral"] = "Mode Netral", ["Mode Instant"] = "Mode Instan", ["Mode Legit"] = "Mode Legit",
+	["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instan",
 	["ESP Generator"] = "ESP Generator", ["ESP Pallet"] = "ESP Pallet", ["ESP Vault"] = "ESP Vault",
 	["ESP SCP"] = "ESP SCP", ["ESP Bear Trap"] = "ESP Bear Trap",
 	["FPS Booster"] = "FPS Booster", ["Ping Booster"] = "Ping Booster", ["Moonwalk V1"] = "Moonwalk V1",
 	["Moonwalk V2"] = "Moonwalk V2", ["TOF FOV Aim"] = "TOF FOV Aim", ["Twist of Fate • Skill Check"] = "Twist of Fate • Skill Check",
 	["Auto Parry V2 (Free)"] = "Auto Parry V2 (Gratis)", ["Auto Parry V2 (VIP)"] = "Auto Parry V2 (VIP)",
-	["Auto Drop Pallet"] = "Auto Drop Pallet", ["Remote Auto • Pallet/Player • FREE"] = "Remote Auto • Pallet/Player • FREE",
 	["TOF VIP Omni-Aim"] = "TOF VIP Omni-Aim", ["Auto Dagger"] = "Auto Dagger",
 	["Silent Aim Butcher (VIP)"] = "Silent Aim Butcher (VIP)", ["Silent Veil (VIP)"] = "Silent Veil (VIP)",
 	["SILENT VEIL"] = "SILENT VEIL", ["REDEEM KEY"] = "REDEEM KEY", ["VIP"] = "VIP",
@@ -6724,8 +6717,7 @@ end)()
 -- ===== AUTO SKILL CHECK TRAP (FREE) — Legit / Instant =====
 -- Deteksi skillcheck trap (TrapPerfect / TrapGoal) lalu tekan tombol skillcheck
 -- (AS_PressSkill / tombol "check" HP / Space PC). Mode Legit ikut jarum,
--- Instant langsung pas di target. Tidak bentrok dengan Auto Generator karena
--- generator mengabaikan skillcheck trap.
+-- Instant langsung pas di target. Prompt trap punya frame sendiri.
 do
 	local PG = PlayerGui
 	local VIM = nil
@@ -6885,71 +6877,23 @@ do
 		return true
 	end
 
-	-- [FIX LAG2] Dulu fungsi ini FindFirstChild rekursif ke seluruh PlayerGui tiap frame.
-	-- Sekarang prompt/check/line/target di-cache; pencarian ulang hanya kalau belum ada
-	-- (maks tiap 0.05 dtk) atau kalau objeknya sudah hancur/diganti.
-	local trapPromptCache, trapPromptRefs, trapPromptMissAt = nil, nil, 0
-
-	local function trapRefsFor(prompt)
-		local check = prompt:FindFirstChild("Check", true)
-		if not check then return nil end
-		local line = check:FindFirstChild("Line", true)
-		if not line then return nil end
-		local perfect = check:FindFirstChild("TrapPerfect", true)
-		local goal = check:FindFirstChild("TrapGoal", true)
-		return { prompt = prompt, check = check, line = line, perfect = perfect, goal = goal }
-	end
-
 	local function findTrapPrompt(pg)
-		-- Jalur cepat: pakai cache kalau prompt masih valid dan skillcheck tampil.
-		local prompt, refs = trapPromptCache, trapPromptRefs
-		if prompt and prompt.Parent and prompt.Enabled ~= false
-			and refs and refs.prompt == prompt and refs.check.Parent and refs.line.Parent then
-			if refs.check.Visible then
-				if refs.perfect and refs.perfect.Parent and refs.perfect.Visible then
-					return refs.line, refs.perfect
-				end
-				if refs.goal and refs.goal.Parent and refs.goal.Visible then
-					return refs.line, refs.goal
-				end
-				-- target belum muncul / dibuat ulang oleh game: cek ulang objeknya.
-				local r2 = trapRefsFor(prompt)
-				if r2 then
-					trapPromptRefs = r2
-					if r2.check.Visible then
-						if r2.perfect and r2.perfect.Visible then return r2.line, r2.perfect end
-						if r2.goal and r2.goal.Visible then return r2.line, r2.goal end
-					end
-				end
-			end
-		end
-
-		-- Cache tidak valid atau tidak ada skillcheck tampil: cari ulang seperti logic
-		-- asli (FindFirstChild rekursif), dibatasi maksimal 20x per detik biar ringan.
-		local nowF = os.clock()
-		if (nowF - trapPromptMissAt) < 0.05 then return nil end
-		trapPromptMissAt = nowF
 		for _, guiName in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
-			local p = pg:FindFirstChild(guiName, true)
-			if p and p.Enabled ~= false then
-				local r = trapRefsFor(p)
-				if r and r.check.Visible then
-					local target = nil
-					if r.perfect and r.perfect.Visible then
-						target = r.perfect
-					elseif r.goal and r.goal.Visible then
-						target = r.goal
+			local prompt = pg:FindFirstChild(guiName, true)
+			if prompt and prompt.Enabled ~= false then
+				local check = prompt:FindFirstChild("Check", true)
+				if check and check.Visible then
+					local line = check:FindFirstChild("Line", true)
+					local target = check:FindFirstChild("TrapPerfect", true)
+					if not (target and target.Visible) then
+						target = check:FindFirstChild("TrapGoal", true)
 					end
-					if target then
-						trapPromptCache = p
-						trapPromptRefs = r
-						return r.line, target
+					if line and target and target.Visible then
+						return line, target
 					end
 				end
 			end
 		end
-		trapPromptCache = nil
-		trapPromptRefs = nil
 		return nil
 	end
 
@@ -7131,796 +7075,681 @@ do
 	end
 end
 
--- ===== AUTO SKILL CHECK GENERATOR (HANX) =====
--- Diambil dari 2satu(1).lua: Auto Generator / SkillCheck section. Logic tidak diubah.
--- Semua mode FREE: SUCCESS / NEUTRAL / INSTANT.
+-- ===== AUTO SKILL CHECK GENERATOR (engine TianHub Premium) =====
+-- Mode: Legit | Instant (engine dari TianHub). Toggle, mode, dan speed lewat kartu hub; state disimpan di FeatureState.
 do
-	local PG = PlayerGui
-	local VirtualInputManager = nil
-	pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
-	getgenv().VD_ScriptRunning = true
-	getgenv().MasterConnections = getgenv().MasterConnections or {}
-	getgenv().AutoGenON = FeatureState.GenSkill == true
-	getgenv().AutoGenMode = FeatureState.GenSkillMode or "SUCCESS"
-	local genFinishNow = nil
-	local installAutoGenHook = nil
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local VIM = game:GetService("VirtualInputManager")
 
-	-- Auto Generator System
-	do
-		local KingScourgeStart, KingScourgeEnd;
-		task.spawn(function()
-			pcall(function()
-				local KillerPerks = ReplicatedStorage:WaitForChild("Remotes", 3):WaitForChild("KillerPerks", 3);
-				local KingScourge = KillerPerks:WaitForChild("kingscourge", 3);
-				KingScourgeStart = KingScourge:WaitForChild("KingScourgeStart", 3);
-				KingScourgeEnd = KingScourge:WaitForChild("KingScourgeEnd", 3);
-			end);
-		end);
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-		-- [FIX LAG BESAR] Hook __namecall Auto Generator dulu dipasang saat script dimuat,
-		-- jadi semua namecall game lewat Lua (pcall getnamecallmethod + tabel {...} tiap
-		-- panggilan) walau fitur generator mati. Sekarang hook baru dipasang saat fitur
-		-- Auto Skill Check Generator dinyalakan, dan jalur cepatnya tanpa pcall saat mati.
-		installAutoGenHook = function()
-			if getgenv().AutoGenHooked or not (hookmetamethod and getnamecallmethod) then return end
-			getgenv().AutoGenHooked = true;
-			local oldNamecall;
-			oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-				if getgenv().AutoGenON then
-					local mOk, method = pcall(getnamecallmethod)
-					if mOk and method == "FireServer" and not checkcaller() then
-						local okC, nm = pcall(function() return self.Name end)
-						if okC then
-							if (nm == "SkillCheckFailEvent") then
-								local valid = self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent");
-								if valid then
-									return oldNamecall(valid, true);
-								end
-								return;
-							elseif ((nm == "SkillCheckResultEvent") or (nm == "Skillcheckvalidated")) then
-								local args = {...};
-								args[1] = true;
-								return oldNamecall(self, unpack(args));
-							end
-						end
-					end
-				end
-				return oldNamecall(self, ...);
-			end);
-		end
-		if getgenv().AutoGenON then installAutoGenHook() end
+-- re-execute: matikan instance lama dulu supaya koneksi/hook tidak dobel
+if SharedEnv.HanxGenSkillStop then pcall(SharedEnv.HanxGenSkillStop) end
 
-		local SUCCESS_MIN, SUCCESS_MAX = 102, 116;
-		local NEUTRAL_MIN, NEUTRAL_MAX = 116, 159;
-		local TriggerDelay = 0.035;
-		local LastTrigger = 0;
-		local Busy, ScourgeActive, ScourgeRound, PreviousVisible = false, false, 0, false;
-		local Check, Line, Goal, Action;
+local function normGenMode(m)
+    return (m == "Instant") and "Instant" or "Legit"
+end
 
-		-- Fix: cari GUI skillcheck secara rekursif (nama bisa "SkillCheckPromptGui" atau
-		-- "SkillCheckPromptGui-con", dan Check/Line/Goal bisa bertingkat). Sebelumnya
-		-- pencarian cuma 1 level, jadi Check/Line/Goal = nil dan generator tidak pernah menekan.
-		local function RefreshReferences()
-			pcall(function()
-				local SkillGui
-				for _, gn in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
-					local r = PG:FindFirstChild(gn, true);
-					if r and r.Enabled ~= false then
-						local c = r:FindFirstChild("Check", true);
-						if c and c.Visible then
-							SkillGui = r;
-							Check = c;
-							break;
-						end
-					end
-				end
-				if SkillGui and Check then
-					Line = Check:FindFirstChild("Line", true);
-					Goal = Check:FindFirstChild("Goal", true);
-					-- Skill check trap diurus fitur Trap; generator jangan ikut campur.
-					local trapTarget = Check:FindFirstChild("TrapPerfect", true);
-					if not (trapTarget and trapTarget.Visible) then trapTarget = Check:FindFirstChild("TrapGoal", true); end
-					if trapTarget and trapTarget.Visible then
-						Check, Line, Goal = nil, nil, nil;
-					end
-				else
-					Check, Line, Goal = nil, nil, nil;
-				end
-				local Survivor = PG:FindFirstChild("Survivor-mob", true);
-				if Survivor then
-					local Controls = Survivor:FindFirstChild("Controls", true);
-					if Controls then
-						Action = Controls:FindFirstChild("action", true);
-					end
-				end
-			end);
-		end
+local STATE = { Enabled = false, Mode = "Legit", Speed = 1 }
+SharedEnv.HanxGenSkill = STATE
+STATE.Enabled = FeatureState.GenSkill == true
+STATE.Mode = normGenMode(FeatureState.GenSkillMode)
+STATE.Speed = math.clamp(math.floor((tonumber(FeatureState.GenSkillSpeed) or 1) + 0.5), 1, 3)
 
-		task.spawn(function()
-			while getgenv().VD_ScriptRunning do
-				RefreshReferences();
-				task.wait(1);
-			end
-		end);
+local MasterConnections = {}
+local function track(conn) table.insert(MasterConnections, conn); return conn end
 
-		-- Fix (lag): cache tombol "check" biar gak nyusurin seluruh PlayerGui tiap
-		-- trigger. Refresh cuma kalau referensinya udah invalid/ilang.
-		local CachedCheckBtn = nil;
-		local function getCheckButton()
-			if (CachedCheckBtn and CachedCheckBtn.Parent) then
-				return CachedCheckBtn;
-			end
-			local ok, btn = pcall(function() return PG:FindFirstChild("check", true); end);
-			if (ok and btn) then
-				CachedCheckBtn = btn;
-			end
-			return CachedCheckBtn;
-		end
+-- ===== konstanta engine TianHub =====
+local SC_TouchID = 8822
+local SC_CENTER = 113.00
+local SC_HALF = 7
+local SC_LEAD = 0
+local SC_INSTANT_OFFSET = 109   -- titik complete (dari TianHub)
+local SC_TRIGGER_DELAY = 0.035  -- jeda minimal antar trigger (dari TianHub)
+local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
-		local function TriggerAction()
-			local Now = os.clock();
-			if ((Now - LastTrigger) < TriggerDelay) then
-				return false;
-			end
-			LastTrigger = Now;
-			-- Fix: jalur HP. Tombol "check" ditekan pakai touch + firesignal.
-			-- Fix (lag): bagian yang nunggu (task.wait) dipindah ke task.spawn sendiri biar
-			-- gak nge-block pemanggil (RenderStepped / loop 0.005s), jadi gak numpuk delay.
-			local btn = getCheckButton();
-			if (btn and btn:IsA("GuiObject") and btn.Visible) then
-				local p, sz = btn.AbsolutePosition, btn.AbsoluteSize;
-				local ins = game:GetService("GuiService"):GetGuiInset();
-				local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y;
-				if VirtualInputManager then
-					task.spawn(function()
-						pcall(function()
-							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y);
-							task.wait(0.01);
-							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y);
-						end);
-					end);
-				end
-				if btn:IsA("GuiButton") then
-					pcall(function() btn:Activate(); end);
-					if (typeof(firesignal) == "function") then
-						pcall(function() firesignal(btn.MouseButton1Click); end);
-					end
-				end
-			end
-			-- Jalur PC: Space. Aman kalau VirtualInputManager tidak tersedia.
-			if VirtualInputManager then
-				task.spawn(function()
-					pcall(function()
-						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
-						task.wait(0.01);
-						VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
-					end);
-				end);
-			end
-			-- Fix (nyangkut gak bisa lari): `Action` = tombol HOLD-TO-REPAIR yang sama
-			-- dipakai buat mulai/nerusin repair (Survivor-mob.Controls.action), BUKAN
-			-- tombol skillcheck. Nembak Activate/MouseButton1Down-Up ke tombol ini tiap
-			-- skillcheck sukses bikin game nganggep tombol itu "ditekan ulang", jadi
-			-- state hold-repair ke-refresh terus dan karakter kekunci sampe gen kelar
-			-- walau jari/real-input lu udah lepas. Cukup "check" + Space buat lewatin
-			-- skillcheck-nya; tombol Action dibiarin ngikutin input asli lu aja.
-			return true;
-		end
+local SC = {
+    Busy = false,
+    Locked = nil,
+    PrevRot = nil,
+    LastTrigger = 0,
+    rootCache = nil,
+    rootAt = 0,
+    -- speed
+    speedChar = nil,
+    speedOrig = nil,
+    appliedSpd = nil,
+    appliedChar = nil,
+    lastApplySpeed = nil,
+}
+-- dibaca hook remote (selalu menunjuk state terbaru walau script di-execute ulang)
+SharedEnv.HanxGenSkillSC = { State = STATE }
 
-		-- Fix: kalau generator dimatikan saat skillcheck masih tampil, tekan sekali biar
-		-- pemain langsung lepas (tidak beku sampai skillcheck habis).
-		genFinishNow = function()
-			if Check and Check.Visible then
-				TriggerAction();
-			end
-		end
+-- ===== pencarian prompt skill check =====
+local function getCheck()
+    local pg = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")) or PlayerGui
+    if not pg then return nil end
+    local root = SC.rootCache
+    if not (root and root.Parent) then
+        root = nil
+        local now = os.clock()
+        if (now - SC.rootAt) >= 0.5 then
+            SC.rootAt = now
+            for _, gn in ipairs(GUI_NAMES) do
+                local r = pg:FindFirstChild(gn) or pg:FindFirstChild(gn, true)
+                if r then root = r; break end
+            end
+            SC.rootCache = root
+        end
+    end
+    if not root or root.Enabled == false then return nil end
+    local check = root:FindFirstChild("Check") or root:FindFirstChild("Check", true)
+    if check and check.Visible then return check end
+    return nil
+end
 
-		local function GetAngle()
-			if (not Line or not Goal) then
-				return nil;
-			end
-			return tonumber(Line.Rotation) or 0, tonumber(Goal.Rotation) or 0;
-		end
+-- Prompt trap punya frame sendiri (ditangani kartu TRAP). Generator tidak boleh menyentuhnya.
+local function isTrapCheck(chk)
+    if not chk then return false end
+    local tp = chk:FindFirstChild("TrapPerfect", true)
+    local tg = chk:FindFirstChild("TrapGoal", true)
+    if tp and tp:IsA("GuiObject") and tp.Visible then return true end
+    if tg and tg:IsA("GuiObject") and tg.Visible then return true end
+    return false
+end
 
-		local function IsSuccess()
-			local LRot, GRot = GetAngle();
-			if not LRot then
-				return false;
-			end
-			return (LRot >= (GRot + SUCCESS_MIN)) and (LRot <= (GRot + SUCCESS_MAX));
-		end
+-- ===== input (Legit) =====
+local function SC_PressSpace()
+    pcall(function()
+        VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+        task.wait()
+        VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+    end)
+end
 
-		local function IsNeutral()
-			local LRot, GRot = GetAngle();
-			if not LRot then
-				return false;
-			end
-			return (LRot > (GRot + NEUTRAL_MIN)) and (LRot <= NEUTRAL_MAX);
-		end
+local SC_ActionPath = "Survivor-mob.Controls.action.check"
+local function SC_GetActionTarget()
+    local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if not pGui then return nil end
+    local current = pGui
+    for seg in string.gmatch(SC_ActionPath, "[^%.]+") do
+        current = current and current:FindFirstChild(seg)
+    end
+    return current
+end
 
-		local function InstantNormal()
-			if (not Check or not Line or not Goal or not Check.Visible) then
-				return;
-			end
-			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
-			TriggerAction();
-			task.delay(0.05, function()
-				if Check then
-					Check.Visible = false;
-				end
-			end);
-		end
+local function SC_TriggerMobileButton()
+    local b = SC_GetActionTarget()
+    if b and b:IsA("GuiObject") then
+        local p, sz = b.AbsolutePosition, b.AbsoluteSize
+        local i = GuiService:GetGuiInset()
+        local cx, cy = p.X + (sz.X / 2) + i.X, p.Y + (sz.Y / 2) + i.Y
+        pcall(function()
+            VIM:SendTouchEvent(SC_TouchID, 0, cx, cy)
+            task.wait(0.01)
+            VIM:SendTouchEvent(SC_TouchID, 2, cx, cy)
+        end)
+    end
+end
 
-		local function InstantScourge()
-			if (not getgenv().AutoGenON or not ScourgeActive) then
-				return;
-			end
-			if (not Line or not Goal) then
-				RefreshReferences();
-			end
-			if (not Line or not Goal) then
-				return;
-			end
-			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
-			TriggerAction();
-			task.delay(0.05, function()
-				if Check then
-					Check.Visible = false;
-				end
-			end);
-			ScourgeRound += 1;
-		end
+local function SC_Click()
+    if UserInputService.TouchEnabled then SC_TriggerMobileButton() else SC_PressSpace() end
+end
 
-		if KingScourgeStart then
-			table.insert(getgenv().MasterConnections, KingScourgeStart.OnClientEvent:Connect(function()
-				if not getgenv().AutoGenON then
-					return;
-				end
-				ScourgeActive = true;
-				ScourgeRound = 0;
-				Busy = false;
-				task.defer(function()
-					if (getgenv().AutoGenON and (getgenv().AutoGenMode == "INSTANT")) then
-						InstantScourge();
-					end
-				end);
-			end));
-		end
-		if KingScourgeEnd then
-			table.insert(getgenv().MasterConnections, KingScourgeEnd.OnClientEvent:Connect(function()
-				ScourgeActive = false;
-				Busy = false;
-			end));
-		end
+-- ===== engine Instant (TianHub: needle lock + action button) =====
+local function SC_GetAction()
+    local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    local sm = pGui and pGui:FindFirstChild("Survivor-mob")
+    local ctrl = sm and sm:FindFirstChild("Controls")
+    return ctrl and ctrl:FindFirstChild("action")
+end
 
-		local renderConn = RunService.RenderStepped:Connect(function()
-			if not getgenv().AutoGenON then
-				PreviousVisible = false;
-				return;
-			end
-			if not Check then
-				RefreshReferences();
-			end
-			if not Check then
-				return;
-			end
-			-- Jangan trigger saat yang tampil adalah skill check trap.
-			local trapNow = Check:FindFirstChild("TrapPerfect", true);
-			if not (trapNow and trapNow.Visible) then trapNow = Check:FindFirstChild("TrapGoal", true); end
-			if trapNow and trapNow.Visible then
-				PreviousVisible = false;
-				return;
-			end
-			local Visible = Check.Visible;
-			if (Visible and not PreviousVisible) then
-				Busy = false;
-				if (not ScourgeActive and (getgenv().AutoGenMode == "INSTANT")) then
-					InstantNormal();
-				end
-			end
-			PreviousVisible = Visible;
-			if (Visible and not ScourgeActive) then
-				if not Busy then
-					local ShouldTrigger = false;
-					if (getgenv().AutoGenMode == "SUCCESS") then
-						ShouldTrigger = IsSuccess();
-					elseif (getgenv().AutoGenMode == "NEUTRAL") then
-						ShouldTrigger = IsNeutral();
-					end
-					if ShouldTrigger then
-						Busy = true;
-						TriggerAction();
-						task.delay(0.07, function()
-							Busy = false;
-						end);
-					end
-				end
-			end
-			if (ScourgeActive and Visible) then
-				if (getgenv().AutoGenMode == "SUCCESS") then
-					if (not Busy and IsSuccess()) then
-						Busy = true;
-						TriggerAction();
-						task.delay(0.06, function()
-							Busy = false;
-						end);
-					end
-				elseif (getgenv().AutoGenMode == "NEUTRAL") then
-					if (not Busy and IsNeutral()) then
-						Busy = true;
-						TriggerAction();
-						task.delay(0.06, function()
-							Busy = false;
-						end);
-					end
-				elseif (getgenv().AutoGenMode == "INSTANT") then
-					local CurrentGoal = tonumber(Goal.Rotation) or 0;
-					local CurrentLine = tonumber(Line.Rotation) or 0;
-					if (math.abs(CurrentLine - CurrentGoal) > 130) then
-						Busy = false;
-					end
-				end
-			end
-		end);
-		table.insert(getgenv().MasterConnections, renderConn);
+local function SC_TriggerAction(line, snapRot)
+    local now = os.clock()
+    if (now - SC.LastTrigger) < SC_TRIGGER_DELAY then return false end
+    SC.LastTrigger = now
+    if snapRot and line and line.Parent then line.Rotation = snapRot end
+    local action = SC_GetAction()
+    if action and action.Parent then
+        if typeof(firesignal) == "function" then
+            pcall(function() firesignal(action.MouseButton1Down) end)
+        elseif action:IsA("GuiButton") then
+            pcall(function() action:Activate() end)
+        end
+    end
+    task.spawn(function()
+        pcall(function()
+            VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+            task.wait(0.01)
+            VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+        end)
+    end)
+    return true
+end
 
-		task.spawn(function()
-			local LastGoalRotation = nil;
-			while getgenv().VD_ScriptRunning do
-				if (getgenv().AutoGenON and ScourgeActive and (getgenv().AutoGenMode == "INSTANT")) then
-					RefreshReferences();
-					if (Check and Check.Visible and Goal and Line) then
-						local CurrentGoal = tonumber(Goal.Rotation) or 0;
-						if ((LastGoalRotation == nil) or (math.abs(CurrentGoal - LastGoalRotation) > 1)) then
-							LastGoalRotation = CurrentGoal;
-							InstantScourge();
-						end
-					end
-				else
-					LastGoalRotation = nil;
-				end
-				-- [FIX LAG] Saat tidak aktif, jangan bangun tiap 5 ms.
-				task.wait((getgenv().AutoGenON and ScourgeActive) and 0.005 or 0.05);
-			end
-		end);
+-- ===== hook remote skill check (TianHub) — hanya aktif saat Auto SkillCheck ON + mode Instant =====
+-- Dipasang sekali per executor session; state dibaca dari SharedEnv.HanxGenSkillSC.
+local function installHook()
+    if SharedEnv.HanxGenSkillHooked then return end
+    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
+    SharedEnv.HanxGenSkillHooked = true
+    local okHook = pcall(function()
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            local method = getnamecallmethod()
+            if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller()) then
+                local sc = SharedEnv.HanxGenSkillSC
+                local st = sc and sc.State
+                if st and st.Enabled and st.Mode == "Instant" then
+                    local okN, rName = pcall(function() return self.Name end)
+                    if okN then
+                        if rName == "SkillCheckFailEvent" then
+                            local valid = self.Parent and (self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent"))
+                            if valid then
+                                if setnamecallmethod then pcall(setnamecallmethod, method) end
+                                return oldNamecall(valid, true)
+                            end
+                            return
+                        elseif rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated" then
+                            local args = { ... }
+                            args[1] = true
+                            if setnamecallmethod then pcall(setnamecallmethod, method) end
+                            return oldNamecall(self, table.unpack(args))
+                        elseif rName == "KingScourgeHit" then
+                            local args = { ... }
+                            for i, v in ipairs(args) do
+                                if type(v) == "boolean" then args[i] = true end
+                            end
+                            if setnamecallmethod then pcall(setnamecallmethod, method) end
+                            return oldNamecall(self, table.unpack(args))
+                        end
+                    end
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+    end)
+    if not okHook then SharedEnv.HanxGenSkillHooked = nil end
+end
+
+-- ===== Check Speed (slider hub) =====
+local function applySpeed(on)
+    local char = LocalPlayer.Character
+    if on and char then
+        if SC.speedChar ~= char then
+            if SC.speedChar and SC.speedOrig then
+                pcall(function()
+                    SC.speedChar:SetAttribute("skillcheckspeed", SC.speedOrig.lower)
+                    SC.speedChar:SetAttribute("SkillCheckSpeed", SC.speedOrig.upper)
+                end)
+            end
+            SC.speedChar = char
+            SC.speedOrig = {
+                lower = char:GetAttribute("skillcheckspeed"),
+                upper = char:GetAttribute("SkillCheckSpeed"),
+            }
+        end
+        local spd = math.clamp(tonumber(STATE.Speed) or 1, 1, 3)
+        if SC.appliedSpd ~= spd or SC.appliedChar ~= char then
+            SC.appliedSpd, SC.appliedChar = spd, char
+            if spd <= 1 then
+                pcall(function()
+                    char:SetAttribute("skillcheckspeed", SC.speedOrig and SC.speedOrig.lower)
+                    char:SetAttribute("SkillCheckSpeed", SC.speedOrig and SC.speedOrig.upper)
+                end)
+            else
+                pcall(function() char:SetAttribute("skillcheckspeed", spd) end)
+                pcall(function() char:SetAttribute("SkillCheckSpeed", spd) end)
+            end
+        end
+    elseif SC.speedChar then
+        local oldChar, oldVals = SC.speedChar, SC.speedOrig
+        pcall(function()
+            oldChar:SetAttribute("skillcheckspeed", oldVals and oldVals.lower)
+            oldChar:SetAttribute("SkillCheckSpeed", oldVals and oldVals.upper)
+        end)
+        SC.speedChar, SC.speedOrig = nil, nil
+        SC.appliedSpd, SC.appliedChar = nil, nil
+    end
+end
+
+local function resetSC()
+    SC.Busy = false
+    SC.Locked = nil
+    SC.PrevRot = nil
+end
+
+-- ===== loop utama (engine TianHub: Legit / Instant) =====
+track(RunService.RenderStepped:Connect(function(dt)
+    pcall(function()
+        local on = STATE.Enabled == true
+        if SC.lastApplySpeed ~= on then
+            SC.lastApplySpeed = on
+            applySpeed(on)
+        end
+        if not on then return end
+        installHook()
+
+        local check = getCheck()
+        if not check then
+            SC.PrevRot = nil
+            SC.Locked = nil
+            return
+        end
+        if isTrapCheck(check) then return end -- skill check trap ditangani card TRAP
+        local line = check:FindFirstChild("Line", true)
+        local goal = check:FindFirstChild("Goal", true)
+        if not line or not goal then return end
+
+        if STATE.Mode == "Instant" then
+            -- jarum dikunci di titik complete selama proses hit
+            if SC.Locked ~= nil then line.Rotation = SC.Locked end
+            if SC.Busy then return end
+            SC.Busy = true
+            local completeRot = ((tonumber(goal.Rotation) or 0) + SC_INSTANT_OFFSET) % 360
+            SC.Locked = completeRot
+            SC_TriggerAction(line, completeRot)
+            task.delay(0.08, function()
+                SC.Locked = nil
+                SC.Busy = false
+            end)
+        else
+            local lr = line.Rotation % 360
+            local gr = goal.Rotation % 360
+            local prev = SC.PrevRot
+            SC.PrevRot = lr
+            if SC.Busy then return end
+            local sR = (gr + SC_CENTER - SC_HALF) % 360
+            local eR = (gr + SC_CENTER + SC_HALF) % 360
+            local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
+            if not success and prev and dt and dt > 0 then
+                local step = ((lr - prev + 180) % 360) - 180
+                if math.abs(step) < 120 then
+                    local win = (gr + SC_CENTER) % 360
+                    if SC_LEAD > 0 then
+                        local ahead = lr + (step / dt) * SC_LEAD
+                        success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
+                    end
+                    if not success then
+                        local d = ((win - prev + 180) % 360) - 180
+                        if step >= 0 then success = d >= 0 and d <= step
+                        else success = d <= 0 and d >= step end
+                    end
+                end
+            end
+            if success then
+                SC.Busy = true
+                task.spawn(function()
+                    SC_Click()
+                    task.wait(0.05)
+                    SC.Busy = false
+                end)
+            end
+        end
+    end)
+end))
+
+local function setEnabled(state)
+    STATE.Enabled = state == true
+    resetSC()
+    if STATE.Enabled then
+        pcall(installHook)
+    end
+end
+
+local function setMode(mode)
+    STATE.Mode = normGenMode(mode)
+    resetSC()
+end
+
+getgenv().HanxGenSkill_SetEnabled = setEnabled
+getgenv().HanxGenSkill_SetMode = setMode
+
+	-- ===== Bridge hub (toggle, mode, speed, save/load) =====
+	local function setGenMode(mode)
+		mode = normGenMode(mode)
+		FeatureState.GenSkillMode = mode
+		if STATE.Mode ~= mode then setMode(mode) end
+		pcall(refreshToggleVisuals)
 	end
 
-	-- Bridge toggle hub ke logic generator (semua mode gratis).
 	Callbacks["Survivor / GenSkill"] = function(v)
 		FeatureState.GenSkill = (v == true)
-		getgenv().AutoGenON = FeatureState.GenSkill
-		if FeatureState.GenSkill then installAutoGenHook() end
-		if not FeatureState.GenSkill and genFinishNow then
-			pcall(genFinishNow)
-		end
+		setEnabled(FeatureState.GenSkill)
 	end
-	local function setGenMode(mode)
-		FeatureState.GenSkillMode = mode
-		getgenv().AutoGenMode = mode
-		refreshToggleVisuals()
-	end
-	Callbacks["Survivor / GenSuccess"] = function()
-		setGenMode("SUCCESS")
-	end
-	Callbacks["Survivor / GenNeutral"] = function(v)
+	Callbacks["Survivor / GenLegit"] = function(v)
 		if v == true then
-			setGenMode("NEUTRAL")
-		elseif FeatureState.GenSkillMode == "NEUTRAL" then
-			setGenMode("SUCCESS")
+			setGenMode("Legit")
+		elseif FeatureState.GenSkillMode == "Legit" then
+			-- satu mode harus tetap aktif: matikan Legit = pindah ke Instant
+			setGenMode("Instant")
 		else
-			refreshToggleVisuals()
+			pcall(refreshToggleVisuals)
 		end
 	end
 	Callbacks["Survivor / GenInstant"] = function(v)
 		if v == true then
-			setGenMode("INSTANT")
-		elseif FeatureState.GenSkillMode == "INSTANT" then
-			setGenMode("SUCCESS")
+			setGenMode("Instant")
+		elseif FeatureState.GenSkillMode == "Instant" then
+			setGenMode("Legit")
 		else
-			refreshToggleVisuals()
+			pcall(refreshToggleVisuals)
 		end
 	end
+	Callbacks["Survivor / GenSkillSpeed"] = function(v)
+		local spd = math.clamp(math.floor((tonumber(v) or 1) + 0.5), 1, 3)
+		FeatureState.GenSkillSpeed = spd
+		STATE.Speed = spd
+		pcall(refreshToggleVisuals)
+	end
+
+	local function stopGenSkill()
+		STATE.Enabled = false
+		FeatureState.GenSkill = false
+		resetSC()
+		applySpeed(false)
+		for _, c in ipairs(MasterConnections) do pcall(function() c:Disconnect() end) end
+		table.clear(MasterConnections)
+		SharedEnv.HanxGenSkillStop = nil
+	end
+	SharedEnv.HanxGenSkillStop = stopGenSkill
 end
 
--- ===== AUTO DROP PALLET (FREE, HP + PC) =====
--- Logic inti dari script Auto Pallet (deteksi pallet PalletPoint/PalletPointSlide/
--- Pallet/Palletwrong, deteksi killer Player + NPC workspace.Killers, mode jarak
--- "Pallet" / "Player", drop lewat Remote lalu ProximityPrompt). Panel floating
--- dihapus: toggle, mode jarak, dan slider jarak ada di GUI HANX. Tanpa print.
--- Optimasi (tanpa ubah logika): scan/step hanya jalan saat fitur ON, hasil lookup
--- titik/prompt di-cache, cache killer tetap 0.25s.
-;(function()
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local RS = game:GetService("ReplicatedStorage")
-	local CollectionService = game:GetService("CollectionService")
-	local LP = Players.LocalPlayer
+-- ===== AUTO PALLET (engine TianHub) =====
+-- Killer masuk area pallet (dan beneran mendekat, bukan fake) -> pallet langsung di-drop lewat remote.
+-- Default OFF. Toggle + slider "Killer Distance" ada di kartu AUTO PALLET (tab Survivor).
+do
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local LP = Players.LocalPlayer
 
-	local oldPallet = SharedEnv and SharedEnv.HanxPallet
-	if oldPallet and oldPallet.Stop then pcall(oldPallet.Stop) end
+-- re-execute: matikan instance lama biar gak dobel
+if SharedEnv.HanxAutoPalletStop then pcall(SharedEnv.HanxAutoPalletStop) end
 
-	local CONFIG = {
-		Distance = safeClamp(tonumber(FeatureState.PalletDropDist) or 20, 5, 60),
-		Method = "Remote",
-		Reach = safeClamp(tonumber(FeatureState.PalletDropReach) or 12, 3, 40),
-		Cooldown = 0.3,
-		PerPallet = 1.4,
-		MaxTries = 4,
-		Lead = 0.1,
-		DistanceMode = (FeatureState.PalletDropMode == "Player") and "Player" or "Pallet",
-	}
+local CFG = {
+    Distance  = math.clamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60), -- killer masuk radius ini -> drop
+    Method    = "Remote",
+    Reach     = 12,    -- jarak maksimal lo ke pallet
+    Cooldown  = 0,     -- 0 = tanpa delay antar drop
+    PerPallet = 1.4,   -- jeda retry pada pallet yang SAMA (drop pertama tetap instan)
+    MaxTries  = 4,
+    Lead      = 0.1,   -- prediksi gerak killer (detik)
+    AntiFake   = true, -- filter killer yang cuma fake (maju-mundur)
+    FakeWindow = 0.12, -- killer harus terus mendekat selama X detik
+    MinClose   = 1.0,  -- minimal jarak mendekat dalam window (studs)
+}
 
-	local enabled = (FeatureState.PalletDrop == true)
-	local active = true
-	local pallets = {}
-	local used = {}
-	local tries = {}
-	local prompts = {}
-	local lastFire = 0
-	local connections = {}
-	local S = { Config = CONFIG, Debug = false, LastAction = "-" }
-	SharedEnv.HanxPallet = S
+local pallets, used, tries, prompts = {}, {}, {}, {}
+local lastFire = 0
+local active = false
+local conns = {}
 
-	-- ===== deteksi pallet =====
-	local function findPalletRoot(point)
-		local anc = point.Parent
-		while anc and anc ~= workspace do
-			if anc:IsA("Model") or anc:IsA("Folder") then
-				return anc
-			end
-			anc = anc.Parent
-		end
-		return point.Parent
-	end
+local function findPalletRoot(point)
+    local anc = point.Parent
+    while anc and anc ~= workspace do
+        if anc:IsA("Model") or anc:IsA("Folder") then return anc end
+        anc = anc.Parent
+    end
+    return point.Parent
+end
 
-	local function addPallet(obj)
-		if not obj then return end
-		if (obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide") then
-			local root = findPalletRoot(obj)
-			if root and not pallets[root] then
-				pallets[root] = true
-			end
-		elseif (obj.Name == "Pallet" or obj.Name == "Palletwrong")
-			and (obj:IsA("Model") or obj:IsA("Folder")) then
-			-- tetep diterima kalau kebetulan namanya match (kompatibel map lama)
-			if not pallets[obj] then pallets[obj] = true end
-		end
-	end
+local function addPallet(obj)
+    if obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide" then
+        local root = findPalletRoot(obj)
+        if root and not pallets[root] then pallets[root] = true end
+    elseif (obj.Name == "Pallet" or obj.Name == "Palletwrong")
+        and (obj:IsA("Model") or obj:IsA("Folder")) then
+        if not pallets[obj] then pallets[obj] = true end
+    end
+end
 
-	local function scan()
-		if not active then return 0 end
-		local map = workspace:FindFirstChild("Map") or workspace
-		if not map then return 0 end
-		for _, obj in ipairs(map:GetDescendants()) do
-			if not active then break end
-			addPallet(obj)
-		end
-		local c = 0
-		for _ in pairs(pallets) do c += 1 end
-		return c
-	end
+local function scan()
+    local map = workspace:FindFirstChild("Map") or workspace
+    for _, obj in ipairs(map:GetDescendants()) do
+        if not active then break end
+        addPallet(obj)
+    end
+end
 
-	-- Cache lookup titik pallet (hemat FindFirstChild rekursif tiap frame)
-	local pointCache = {}
-	local slideCache = {}
+local function getPoint(pal)
+    return pal:FindFirstChild("PalletPoint", true)
+        or pal:FindFirstChild("PalletPointSlide", true)
+        or pal:FindFirstChildWhichIsA("BasePart", true)
+end
 
-	local function getPoint(pal)
-		local c = pointCache[pal]
-		if c and c.Parent then return c end
-		local p = pal:FindFirstChild("PalletPoint", true)
-			or pal:FindFirstChild("PalletPointSlide", true)
-			or pal:FindFirstChildWhichIsA("BasePart", true)
-		pointCache[pal] = p
-		return p
-	end
+local function getSlidePoint(pal)
+    return pal:FindFirstChild("PalletPointSlide", true)
+        or pal:FindFirstChild("PalletPoint", true)
+end
 
-	local function getSlidePoint(pal)
-		local c = slideCache[pal]
-		if c and c.Parent then return c end
-		local p = pal:FindFirstChild("PalletPointSlide", true)
-			or pal:FindFirstChild("PalletPoint", true)
-		slideCache[pal] = p
-		return p
-	end
+local function getPrompt(pal)
+    if prompts[pal] and prompts[pal].Parent then return prompts[pal] end
+    for _, obj in ipairs(pal:GetDescendants()) do
+        if obj:IsA("ProximityPrompt") then prompts[pal] = obj; return obj end
+    end
+end
 
-	local function getPrompt(pal)
-		if prompts[pal] and prompts[pal].Parent then
-			return prompts[pal]
-		end
-		for _, obj in ipairs(pal:GetDescendants()) do
-			if obj:IsA("ProximityPrompt") then
-				prompts[pal] = obj
-				return obj
-			end
-		end
-	end
+local HINTS = {
+    "zombie", "slasher", "monster", "killer", "veil", "stalker",
+    "masked", "abysswalker", "hunter", "butcher", "nina"
+}
 
-	-- ===== deteksi killer =====
-	local KILLER_NAME_HINTS = {
-		"zombie", "slasher", "monster", "killer", "veil", "stalker",
-		"masked", "abysswalker", "hunter", "butcher", "nina"
-	}
+local function isKillerChar(char)
+    if not char then return false end
+    if not char:FindFirstChildOfClass("Humanoid") then return false end
+    local ok1, role = pcall(function() return char:GetAttribute("Role") end)
+    local ok2, isK = pcall(function() return char:GetAttribute("IsKiller") end)
+    if (ok1 and role == "Killer") or (ok2 and isK == true) then return true end
+    local okTag, tagged = pcall(CollectionService.HasTag, CollectionService, char, "Killer")
+    if okTag and tagged then return true end
+    local plr = Players:GetPlayerFromCharacter(char)
+    if plr and plr.Team and string.lower(plr.Team.Name):find("killer", 1, true) then
+        return true
+    end
+    local n = string.lower(char.Name)
+    for _, kw in ipairs(HINTS) do
+        if n:find(kw, 1, true) then return true end
+    end
+    return false
+end
 
-	local killerCharCache, killerCacheAt = {}, 0
+local killerCache, killerCacheAt = {}, 0
+local function getKillers()
+    local now = os.clock()
+    if (now - killerCacheAt) < 0.25 then return killerCache end
+    killerCacheAt = now
+    local list = {}
+    local function push(model, hrp)
+        if not hrp then return end
+        for _, e in ipairs(list) do if e.hrp == hrp then return end end
+        list[#list + 1] = { hrp = hrp, name = model.Name }
+    end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LP and player.Character and isKillerChar(player.Character) then
+            push(player.Character, player.Character:FindFirstChild("HumanoidRootPart"))
+        end
+    end
+    local K = workspace:FindFirstChild("Killers")
+    if K then
+        for _, d in ipairs(K:GetDescendants()) do
+            if d:IsA("Model") and isKillerChar(d) then
+                push(d, d:FindFirstChild("HumanoidRootPart"))
+            end
+        end
+    end
+    for _, c in ipairs(workspace:GetChildren()) do
+        if c:IsA("Model") and not Players:GetPlayerFromCharacter(c) and isKillerChar(c) then
+            push(c, c:FindFirstChild("HumanoidRootPart"))
+        end
+    end
+    killerCache = list
+    return list
+end
 
-	local function isKillerChar(char)
-		if not char then return false end
-		if not (char:FindFirstChildOfClass("Humanoid")) then return false end
+-- riwayat posisi killer buat deteksi fake (maju-mundur)
+local hist = setmetatable({}, { __mode = "k" })
 
-		if char:GetAttribute("Role") == "Killer" or char:GetAttribute("IsKiller") == true then
-			return true
-		end
-		local okTag, tagged = pcall(CollectionService.HasTag, CollectionService, char, "Killer")
-		if okTag and tagged then return true end
+local function recordKillers()
+    local now = os.clock()
+    for _, entry in ipairs(getKillers()) do
+        local hrp = entry.hrp
+        if hrp and hrp.Parent then
+            local h = hist[hrp]
+            if not h then h = {}; hist[hrp] = h end
+            h[#h + 1] = { t = now, pos = hrp.Position }
+            while #h > 1 and now - h[1].t > 0.6 do table.remove(h, 1) end
+        end
+    end
+end
 
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr and plr.Team then
-			local teamName = string.lower(plr.Team.Name)
-			if teamName:find("killer", 1, true) then return true end
-		end
+-- true kalau killer beneran commit: jaraknya ke pallet terus mengecil selama window
+local function isCommitted(hrp, point)
+    if not CFG.AntiFake or CFG.FakeWindow <= 0 then return true end
+    local h = hist[hrp]
+    if not h or #h < 3 then return false end
+    local W = CFG.FakeWindow
+    local pp = point.Position
+    local newest = h[#h]
+    local dNow = (newest.pos - pp).Magnitude
+    local prevD = dNow
+    local oldestT, oldestD = newest.t, dNow
+    for i = #h - 1, 1, -1 do
+        local sm = h[i]
+        if newest.t - sm.t > W then break end
+        local d = (sm.pos - pp).Magnitude
+        if d < prevD - 0.3 then return false end
+        prevD = d
+        oldestT, oldestD = sm.t, d
+    end
+    if newest.t - oldestT < W * 0.6 then return false end
+    return (oldestD - dNow) >= CFG.MinClose
+end
 
-		-- nama-based match cuma dipake sebagai fallback TERAKHIR, dan tetap wajib
-		-- lolos syarat Humanoid di atas (jadi gak bakal kena prop/dekorasi statis).
-		local n = string.lower(char.Name)
-		for _, kw in ipairs(KILLER_NAME_HINTS) do
-			if n:find(kw, 1, true) then return true end
-		end
-		return false
-	end
+-- killer masuk area pallet (radius slider) DAN beneran mendekat
+local function killerEntering(point)
+    for _, entry in ipairs(getKillers()) do
+        local hrp = entry.hrp
+        if hrp and hrp.Parent then
+            local vel = hrp.AssemblyLinearVelocity or Vector3.zero
+            local pos = hrp.Position + vel * CFG.Lead
+            if (pos - point.Position).Magnitude <= CFG.Distance and isCommitted(hrp, point) then
+                return true
+            end
+        end
+    end
+    return false
+end
 
-	local function getAllKillerRoots()
-		local now = os.clock()
-		if (now - killerCacheAt) < 0.25 then
-			return killerCharCache
-		end
-		killerCacheAt = now
-		local list = {}
+local function dropPallet(pal)
+    local fired = false
+    if CFG.Method ~= "Prompt" then
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        local folder = remotes and remotes:FindFirstChild("Pallet")
+        local event = folder and folder:FindFirstChild("PalletDropEvent")
+        local target = getSlidePoint(pal)
+        if event and target then
+            fired = pcall(function() event:FireServer(target) end)
+        end
+    end
+    if CFG.Method ~= "Remote" then
+        local prompt = getPrompt(pal)
+        if prompt and typeof(fireproximityprompt) == "function" then
+            local ok = pcall(fireproximityprompt, prompt)
+            fired = fired or ok
+        end
+    end
+    return fired
+end
 
-		local function pushHRP(model, hrp)
-			if not hrp then return end
-			for _, e in ipairs(list) do
-				if e.hrp == hrp then return end
-			end
-			list[#list + 1] = { hrp = hrp, name = model.Name }
-		end
+local function step()
+    if not active or os.clock() - lastFire < CFG.Cooldown then return end
 
-		-- Player killer
-		for _, player in ipairs(Players:GetPlayers()) do
-			if player ~= LP and player.Character and isKillerChar(player.Character) then
-				pushHRP(player.Character, player.Character:FindFirstChild("HumanoidRootPart"))
-			end
-		end
+    -- kalau lo sendiri killer, jangan jalan
+    local myTeam = LP.Team
+    if myTeam and string.lower(myTeam.Name):find("killer", 1, true) then return end
 
-		-- NPC killer di workspace.Killers
-		local K = workspace:FindFirstChild("Killers")
-		if K then
-			for _, d in ipairs(K:GetDescendants()) do
-				if d:IsA("Model") and isKillerChar(d) then
-					pushHRP(d, d:FindFirstChild("HumanoidRootPart"))
-				end
-			end
-		end
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health <= 0 then return end
+    if #getKillers() == 0 then return end
+    recordKillers()
 
-		-- fallback: model lepas langsung di workspace (tetap wajib ada Humanoid asli)
-		for _, c in ipairs(workspace:GetChildren()) do
-			if c:IsA("Model") and not Players:GetPlayerFromCharacter(c) and isKillerChar(c) then
-				pushHRP(c, c:FindFirstChild("HumanoidRootPart"))
-			end
-		end
+    local best, bestDist = nil, CFG.Reach
+    for pal in pairs(pallets) do
+        if not pal.Parent then
+            pallets[pal] = nil
+        elseif not used[pal] or os.clock() - used[pal] >= CFG.PerPallet then
+            local point = getPoint(pal)
+            local destroyed = pal:GetAttribute("Destroyed") or pal:GetAttribute("Broken")
+            if point and not destroyed and (tries[pal] or 0) < CFG.MaxTries then
+                local playerDist = (root.Position - point.Position).Magnitude
+                if playerDist < bestDist then
+                    if killerEntering(point) then
+                        best, bestDist = pal, playerDist
+                    end
+                end
+            end
+        end
+    end
 
-		killerCharCache = list
-		return list
-	end
+    if best then
+        lastFire = os.clock()
+        used[best] = lastFire
+        tries[best] = (tries[best] or 0) + 1
+        dropPallet(best)
+    end
+end
 
-	-- decode: killer deket palet itu sendiri (bukan radius player)
-	local function killerDistToPoint(point)
-		local best = nil
-		for _, entry in ipairs(getAllKillerRoots()) do
-			local hrp = entry.hrp
-			if hrp and hrp.Parent then
-				local vel = hrp.AssemblyLinearVelocity or Vector3.zero
-				local pos = hrp.Position + vel * CONFIG.Lead
-				local d = (pos - point.Position).Magnitude
-				if (not best) or d < best then best = d end
-			end
-		end
-		return best
-	end
+local function stop()
+    active = false
+    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+    conns = {}
+    pallets, used, tries = {}, {}, {}
+    hist = setmetatable({}, { __mode = "k" })
+end
 
-	-- jarak killer ke kita
-	local function killerDistToPlayer(root)
-		local best = nil
-		for _, entry in ipairs(getAllKillerRoots()) do
-			local hrp = entry.hrp
-			if hrp and hrp.Parent then
-				local vel = hrp.AssemblyLinearVelocity or Vector3.zero
-				local pos = hrp.Position + vel * CONFIG.Lead
-				local d = (pos - root.Position).Magnitude
-				if (not best) or d < best then best = d end
-			end
-		end
-		return best
-	end
+local function start()
+    if active then return end
+    active = true
+    scan()
+    conns[#conns + 1] = workspace.DescendantAdded:Connect(addPallet)
+    conns[#conns + 1] = RunService.Heartbeat:Connect(function() pcall(step) end)
+    conns[#conns + 1] = LP.CharacterAdded:Connect(function() used, tries = {}, {} end)
+end
 
-	local function dropPallet(pal)
-		local method = CONFIG.Method
-		local fired = false
+SharedEnv.HanxAutoPalletStop = function()
+    stop()
+    FeatureState.AutoPallet = false
+    SharedEnv.HanxAutoPalletStop = nil
+end
 
-		if method ~= "Prompt" then
-			local remotes = RS:FindFirstChild("Remotes")
-			local folder = remotes and remotes:FindFirstChild("Pallet")
-			local event = folder and folder:FindFirstChild("PalletDropEvent")
-			local target = getSlidePoint(pal)
-
-			if event and target then
-				fired = pcall(function()
-					event:FireServer(target)
-				end)
-			end
-		end
-
-		if method ~= "Remote" then
-			local prompt = getPrompt(pal)
-			if prompt and typeof(fireproximityprompt) == "function" then
-				local ok = pcall(fireproximityprompt, prompt)
-				fired = fired or ok
-			end
-		end
-
-		S.LastAction = fired and "fired" or "gagal"
-		return fired
-	end
-
-	local function step()
-		if not active or not enabled or os.clock() - lastFire < CONFIG.Cooldown then
-			return
-		end
-
-		local char = LP.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-		if not root or not hum or hum.Health <= 0 then return end
-
-		local killerRoots = getAllKillerRoots()
-		if #killerRoots == 0 then return end
-
-		-- Mode "Player": killer cuma perlu deket LO (sekali cek per frame, bukan per pallet)
-		-- Mode "Pallet": killer harus deket titik yang mau di-drop (default, lebih presisi)
-		local playerGateOk = true
-		if CONFIG.DistanceMode == "Player" then
-			local kdPlayer = killerDistToPlayer(root)
-			playerGateOk = kdPlayer ~= nil and kdPlayer <= CONFIG.Distance
-		end
-
-		if not playerGateOk then return end
-
-		local now = os.clock()
-		local best, bestDist = nil, CONFIG.Reach
-
-		for pal in pairs(pallets) do
-			if not pal.Parent then
-				pallets[pal] = nil
-				pointCache[pal] = nil
-				slideCache[pal] = nil
-				prompts[pal] = nil
-			elseif not used[pal]
-				or now - used[pal] >= CONFIG.PerPallet then
-
-				local point = getPoint(pal)
-				local destroyed = pal:GetAttribute("Destroyed")
-					or pal:GetAttribute("Broken")
-
-				if point and not destroyed
-					and (tries[pal] or 0) < CONFIG.MaxTries then
-
-					local playerDist = (root.Position - point.Position).Magnitude
-					if playerDist < bestDist then
-						if CONFIG.DistanceMode == "Player" then
-							-- gate killer-ke-player udah dicek di atas, tinggal ambil pallet terdekat
-							best = pal
-							bestDist = playerDist
-						else
-							-- killer harus udah masuk radius titik PALLET ini (bukan radius player)
-							local kd = killerDistToPoint(point)
-							if kd and kd <= CONFIG.Distance then
-								best = pal
-								bestDist = playerDist
-							end
-						end
-					end
-				end
-			end
-		end
-
-		if best then
-			lastFire = os.clock()
-			used[best] = lastFire
-			tries[best] = (tries[best] or 0) + 1
-			dropPallet(best)
-		end
-	end
-
-	local function forceDropNearest()
-		local char = LP.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if not root then return false end
-		local best, bestDist = nil, math.huge
-		for pal in pairs(pallets) do
-			if pal.Parent then
-				local point = getPoint(pal)
-				if point then
-					local dist = (root.Position - point.Position).Magnitude
-					if dist < bestDist then best, bestDist = pal, dist end
-				end
-			end
-		end
-		if best then
-			used[best] = os.clock()
-			tries[best] = (tries[best] or 0) + 1
-			return dropPallet(best), bestDist
-		end
-		return false, nil
-	end
-
-	-- ===== bridge hub (toggle, slider, mode) =====
-	local function setDistanceMode(mode)
-		CONFIG.DistanceMode = (mode == "Player") and "Player" or "Pallet"
-		FeatureState.PalletDropMode = CONFIG.DistanceMode
-		pcall(refreshToggleVisuals)
-	end
-
-	Callbacks["Survivor / PalletDrop"] = function(v)
-		enabled = (v == true)
-		FeatureState.PalletDrop = enabled
-		lastFire = 0
-		if enabled then task.spawn(function() pcall(scan) end) end
-		pcall(refreshToggleVisuals)
-	end
-	Callbacks["Survivor / PalletDropDist"] = function(v)
-		CONFIG.Distance = safeClamp(tonumber(v) or 20, 5, 60)
-		FeatureState.PalletDropDist = CONFIG.Distance
-	end
-	Callbacks["Survivor / PalletDropReach"] = function(v)
-		CONFIG.Reach = safeClamp(tonumber(v) or 12, 3, 40)
-		FeatureState.PalletDropReach = CONFIG.Reach
-	end
-	Callbacks["Survivor / PalletDropModePallet"] = function(v)
-		if v == true then setDistanceMode("Pallet")
-		elseif CONFIG.DistanceMode == "Pallet" then setDistanceMode("Pallet")
-		else refreshToggleVisuals() end
-	end
-	Callbacks["Survivor / PalletDropModePlayer"] = function(v)
-		if v == true then setDistanceMode("Player")
-		elseif CONFIG.DistanceMode == "Player" then setDistanceMode("Pallet")
-		else refreshToggleVisuals() end
-	end
-	S.Try = dropPallet
-	S.Drop = dropPallet
-	S.Scan = scan
-	S.Step = step
-	S.ForceDrop = forceDropNearest
-	S.Stop = function()
-		active = false
-		for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
-		table.clear(connections)
-	end
-
-	if enabled then task.spawn(function() pcall(scan) end) end
-	connections[#connections + 1] = workspace.DescendantAdded:Connect(function(obj)
-		-- Jangan proses objek baru saat Auto Drop Pallet mati.
-		-- Saat fitur dinyalakan, scan() memindai ulang Map.
-		if enabled and active then pcall(addPallet, obj) end
-	end)
-	connections[#connections + 1] = RunService.Heartbeat:Connect(function()
-		if enabled and active then pcall(step) end
-	end)
-	connections[#connections + 1] = LP.CharacterAdded:Connect(function()
-		used = {}
-		tries = {}
-		lastFire = 0
-	end)
-end)()
+-- ===== Bridge hub =====
+Callbacks["Survivor / AutoPallet"] = function(v)
+    FeatureState.AutoPallet = (v == true)
+    if FeatureState.AutoPallet then
+        local okS, errS = pcall(start)
+        if not okS then
+            active = false
+            warn("[HANX] Auto Pallet gagal start: " .. tostring(errS))
+        end
+    else
+        stop()
+    end
+end
+Callbacks["Survivor / AutoPalletDistance"] = function(v)
+    local d = math.clamp(tonumber(v) or 9, 5, 60)
+    FeatureState.AutoPalletDistance = d
+    CFG.Distance = d
+    pcall(refreshToggleVisuals)
+end
+end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
 local rejoinBusy = false
@@ -16482,8 +16311,8 @@ local function buildSurvivor()
 
 	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
 	addFeatureRow(genFreeSec, {
-		Title = "Auto Generator",
-		Subtitle = "Success â¢ Neutral â¢ Instant â¢ FREE",
+		Title = "Auto SkillCheck Generator",
+		Subtitle = "Legit • Instant (TianHub Premium) • FREE",
 		Icon = "wrench",
 		Key = "Survivor / GenSkill",
 		Vip = false,
@@ -16492,24 +16321,50 @@ local function buildSurvivor()
 		Controls = {
 			{
 				Type = "toggle",
-				Label = "Mode Success",
+				Label = "Mode Legit",
 				Default = true,
-				Key = "Survivor / GenSuccess",
-				GetState = function() return (FeatureState.GenSkillMode or "SUCCESS") == "SUCCESS" end,
-			},
-			{
-				Type = "toggle",
-				Label = "Mode Neutral",
-				Default = false,
-				Key = "Survivor / GenNeutral",
-				GetState = function() return FeatureState.GenSkillMode == "NEUTRAL" end,
+				Key = "Survivor / GenLegit",
+				GetState = function() return (FeatureState.GenSkillMode or "Legit") == "Legit" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Instant",
 				Default = false,
 				Key = "Survivor / GenInstant",
-				GetState = function() return FeatureState.GenSkillMode == "INSTANT" end,
+				GetState = function() return FeatureState.GenSkillMode == "Instant" end,
+			},
+			{
+				Type = "slider",
+				Label = "Check Speed",
+				Min = 1,
+				Max = 3,
+				Default = 1,
+				Suffix = "x",
+				Key = "Survivor / GenSkillSpeed",
+				GetState = function() return FeatureState.GenSkillSpeed or 1 end,
+			},
+		},
+	})
+
+	local palletSec = sectionCard(GUIRefs.LeftColumn, "AUTO PALLET")
+	addFeatureRow(palletSec, {
+		Title = "Auto Pallet",
+		Subtitle = "Drop instan saat killer masuk area pallet • TianHub • FREE",
+		Icon = "shield",
+		Key = "Survivor / AutoPallet",
+		Vip = false,
+		SyncKey = "AutoPallet",
+		GetState = function() return FeatureState.AutoPallet == true end,
+		Controls = {
+			{
+				Type = "slider",
+				Label = "Killer Distance",
+				Min = 5,
+				Max = 60,
+				Default = 9,
+				Suffix = " studs",
+				Key = "Survivor / AutoPalletDistance",
+				GetState = function() return FeatureState.AutoPalletDistance or 9 end,
 			},
 		},
 	})
@@ -16538,23 +16393,6 @@ local function buildSurvivor()
 				Key = "Survivor / TrapInstant",
 				GetState = function() return FeatureState.TrapSkillMode == "Instant" end,
 			},
-		},
-	})
-
-	local palletSec = sectionCard(GUIRefs.LeftColumn, "AUTO DROP PALLET")
-	addFeatureRow(palletSec, {
-		Title = "Auto Drop Pallet",
-		Subtitle = "Remote Auto • Pallet/Player • FREE",
-		Icon = "wrench",
-		Key = "Survivor / PalletDrop",
-		Vip = false,
-		SyncKey = "PalletDrop",
-		GetState = function() return FeatureState.PalletDrop == true end,
-		Controls = {
-			{ Type = "toggle", Label = "Distance Mode: To Pallet", Default = true, Key = "Survivor / PalletDropModePallet", GetState = function() return (FeatureState.PalletDropMode or "Pallet") == "Pallet" end },
-			{ Type = "toggle", Label = "Distance Mode: To Survivor (You)", Default = false, Key = "Survivor / PalletDropModePlayer", GetState = function() return FeatureState.PalletDropMode == "Player" end },
-			{ Type = "slider", Label = "Killer distance", Min = 5, Max = 60, Default = 20, Suffix = " studs", Key = "Survivor / PalletDropDist", GetState = function() return FeatureState.PalletDropDist or 20 end },
-			{ Type = "slider", Label = "Survivor to pallet distance", Min = 3, Max = 40, Default = 12, Suffix = " studs", Key = "Survivor / PalletDropReach", GetState = function() return FeatureState.PalletDropReach or 12 end },
 		},
 	})
 
@@ -17310,14 +17148,9 @@ trackConn(GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	if unloaded then return end
 	unloaded = true
 	pcall(function()
-		getgenv().AutoGenON = false
-		getgenv().VD_ScriptRunning = false
-		if SharedEnv.HanxPallet and SharedEnv.HanxPallet.Stop then SharedEnv.HanxPallet.Stop() end
+		if SharedEnv.HanxGenSkillStop then SharedEnv.HanxGenSkillStop() end
+			if SharedEnv.HanxAutoPalletStop then SharedEnv.HanxAutoPalletStop() end
 		if SharedEnv.HanxTrap and SharedEnv.HanxTrap.Stop then SharedEnv.HanxTrap.Stop() end
-		if getgenv().MasterConnections then
-			for _, c in ipairs(getgenv().MasterConnections) do pcall(function() c:Disconnect() end) end
-			table.clear(getgenv().MasterConnections)
-		end
 	end)
 	GUIRefs.winDragging = false
 	GUIRefs.floatDragging = false
