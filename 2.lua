@@ -303,6 +303,17 @@ local FeatureState = {
 	PlayerESP          = false,
 	KillerOutline      = false,
 	Tracker            = false,
+	KillerAntiBlind    = false,
+	KillerAntiLoop     = false,
+	KillerAimM1        = false,
+	KillerAimM1Distance = 700,
+	KillerAimM1Smooth  = 1,
+	KillerAimM1Head    = false,
+	KillerAimM1Hold    = false,
+	KillerAimM1Zombie  = false,
+	KillerAimM2        = false,
+	KillerAimM2Smooth  = 1,
+	KillerPerksInfo    = false,
 	AntiAFK            = false,
 	BoostFPS           = false,
 	PingBooster        = false,
@@ -931,6 +942,17 @@ do
 			VeilVipDrop = safeClamp(tonumber(FeatureState.VeilVipDrop) or 0.5, 0, 1),
 			VeilVipMarker = FeatureState.VeilVipMarker ~= false,
 			VeilVipLine = FeatureState.VeilVipLine ~= false,
+			KillerAntiBlind = FeatureState.KillerAntiBlind == true,
+			KillerAntiLoop = FeatureState.KillerAntiLoop == true,
+			KillerAimM1 = FeatureState.KillerAimM1 == true,
+			KillerAimM1Distance = safeClamp(tonumber(FeatureState.KillerAimM1Distance) or 700, 20, 700),
+			KillerAimM1Smooth = safeClamp(tonumber(FeatureState.KillerAimM1Smooth) or 1, 0.01, 1),
+			KillerAimM1Head = FeatureState.KillerAimM1Head == true,
+			KillerAimM1Hold = FeatureState.KillerAimM1Hold == true,
+			KillerAimM1Zombie = FeatureState.KillerAimM1Zombie == true,
+			KillerAimM2 = FeatureState.KillerAimM2 == true,
+			KillerAimM2Smooth = safeClamp(tonumber(FeatureState.KillerAimM2Smooth) or 1, 0.05, 1),
+			KillerPerksInfo = FeatureState.KillerPerksInfo == true,
 			CamDBD = FeatureState.CamDBD == true,
 			CamDBDSide = FeatureState.CamDBDSide or 1,
 			CamDBDSideOffset = FeatureState.CamDBDSideOffset or 2.6,
@@ -1168,6 +1190,17 @@ do
 		FeatureState.VeilVipDrop = safeClamp(tonumber(data.VeilVipDrop) or 0.5, 0, 1)
 		FeatureState.VeilVipMarker = (data.VeilVipMarker ~= false)
 		FeatureState.VeilVipLine = (data.VeilVipLine ~= false)
+		FeatureState.KillerAntiBlind = (data.KillerAntiBlind == true)
+		FeatureState.KillerAntiLoop = (data.KillerAntiLoop == true)
+		FeatureState.KillerAimM1 = (data.KillerAimM1 == true)
+		FeatureState.KillerAimM1Distance = safeClamp(tonumber(data.KillerAimM1Distance) or 700, 20, 700)
+		FeatureState.KillerAimM1Smooth = safeClamp(tonumber(data.KillerAimM1Smooth) or 1, 0.01, 1)
+		FeatureState.KillerAimM1Head = (data.KillerAimM1Head == true)
+		FeatureState.KillerAimM1Hold = (data.KillerAimM1Hold == true)
+		FeatureState.KillerAimM1Zombie = (data.KillerAimM1Zombie == true)
+		FeatureState.KillerAimM2 = (data.KillerAimM2 == true)
+		FeatureState.KillerAimM2Smooth = safeClamp(tonumber(data.KillerAimM2Smooth) or 1, 0.05, 1)
+		FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
 		FeatureState.CamDBD = (data.CamDBD == true)
 		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
 		FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
@@ -1369,6 +1402,17 @@ do
 		invokeCallback("Killer / VeilDrop", math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5))
 		invokeCallback("Killer / VeilMarker", FeatureState.VeilVipMarker)
 		invokeCallback("Killer / VeilLine", FeatureState.VeilVipLine)
+		invokeCallback("Killer / AntiBlind", FeatureState.KillerAntiBlind)
+		invokeCallback("Killer / AntiLoop", FeatureState.KillerAntiLoop)
+		invokeCallback("Killer / AimM1Distance", FeatureState.KillerAimM1Distance)
+		invokeCallback("Killer / AimM1Smooth", FeatureState.KillerAimM1Smooth)
+		invokeCallback("Killer / AimM1Head", FeatureState.KillerAimM1Head)
+		invokeCallback("Killer / AimM1Hold", FeatureState.KillerAimM1Hold)
+		invokeCallback("Killer / AimM1Zombie", FeatureState.KillerAimM1Zombie)
+		invokeCallback("Killer / AimM1", FeatureState.KillerAimM1)
+		invokeCallback("Killer / AimM2Smooth", FeatureState.KillerAimM2Smooth)
+		invokeCallback("Killer / AimM2", FeatureState.KillerAimM2)
+		invokeCallback("Killer / PerksInfo", FeatureState.KillerPerksInfo)
 		
 		-- Terapkan setting halaman Visuals (toggle + slider + warna).
 		local viz = (type(data.Visuals) == "table") and data.Visuals or nil
@@ -2559,6 +2603,18 @@ local ID_DICT = {
 	["ESP SCP"] = "ESP SCP", ["ESP Bear Trap"] = "ESP Bear Trap",
 	["FPS Booster"] = "FPS Booster", ["Ping Booster"] = "Ping Booster", ["Moonwalk V1"] = "Moonwalk V1",
 	["Fake Perks"] = "Fake Perks", ["Perk Cooldown"] = "Cooldown Perk",
+	["KILLER TOOLS"] = "ALAT KILLER", ["Anti Blind"] = "Anti Blind", ["Anti Looping"] = "Anti Looping",
+	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
+	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
+	["Auto Drop All Pallets"] = "Jatuhkan Semua Pallet", ["Drop all pallets on the map • FREE"] = "Jatuhkan semua pallet di map • FREE",
+	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
+	["Lock camera to nearest survivor (legit aim lock) • FREE"] = "Kunci kamera ke survivor terdekat (aim lock legit) • FREE",
+	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
+	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
+	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
+	["Auto lock survivor terdekat saat prepare M2 Hidden • FREE"] = "Auto lock survivor terdekat saat prepare M2 Hidden • FREE",
+	["Smoothness"] = "Kehalusan", ["Killer Perks Info"] = "Info Perk Killer",
+	["Show killer perks panel • FREE"] = "Tampilkan panel perk killer • FREE",
 	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush",
 	["Simulasi efek perk (cooldown + buff speed) • FREE"] = "Simulasi efek perk (cooldown + buff speed) • FREE",
 	["Moonwalk V2"] = "Moonwalk V2", ["TOF FOV Aim"] = "TOF FOV Aim", ["Twist of Fate • Skill Check"] = "Twist of Fate • Skill Check",
@@ -10831,6 +10887,120 @@ local function buildKiller()
 		},
 	})
 
+	-- ===== KILLER TOOLS (Anti Blind, Anti Looping, Aimlock M1/M2, Killer Perks Info) =====
+	local kTools = sectionCard(GUIRefs.LeftColumn, "KILLER TOOLS")
+	addFeatureRow(kTools, {
+		Title = "Anti Blind",
+		Subtitle = "Block flashlight blind (Blinded) • FREE",
+		Icon = "eye",
+		Key = "Killer / AntiBlind",
+		Vip = false,
+		SyncKey = "KillerAntiBlind",
+		GetState = function() return FeatureState.KillerAntiBlind == true end,
+	})
+	addFeatureRow(kTools, {
+		Title = "Anti Looping",
+		Subtitle = "Lock all map windows so looping is blocked • FREE",
+		Icon = "lock",
+		Key = "Killer / AntiLoop",
+		Vip = false,
+		SyncKey = "KillerAntiLoop",
+		GetState = function() return FeatureState.KillerAntiLoop == true end,
+	})
+
+	local function killerToolButton(parent, titleText, subText, iconName, onClick)
+		local btn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.3,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 48),
+			Text = "",
+			LayoutOrder = nextOrder(parent),
+		}, parent)
+		corner(btn, 14)
+		local bStroke = stroke(btn, Theme.Stroke, 1, 0.44)
+		addIcon(btn, iconName, 14, WHITE, UDim2.fromOffset(12, 24), Vector2.new(0, 0.5))
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(34, 7),
+			Size = UDim2.new(1, -92, 0, 17),
+			Text = titleText,
+			TextColor3 = WHITE,
+			TextSize = fsz(11.5),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, btn)
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(34, 26),
+			Size = UDim2.new(1, -92, 0, 15),
+			Text = subText,
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9.5),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, btn)
+		addIcon(btn, "chevron-right", 12, WHITE, UDim2.new(1, -14, 0.5, 0), Vector2.new(1, 0.5))
+		addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
+		trackConn(btn.MouseButton1Click:Connect(function()
+			pcall(onClick)
+		end))
+		return btn
+	end
+
+	killerToolButton(kTools, "Auto Drop All Pallets", "Drop all pallets on the map • FREE", "zap", function()
+		if Callbacks["Killer / DropPallets"] then Callbacks["Killer / DropPallets"](true) end
+	end)
+
+	addFeatureRow(kTools, {
+		Title = "Aimlock M1 Killer",
+		Subtitle = "Lock camera to nearest survivor (legit aim lock) • FREE",
+		Icon = "crosshair",
+		Key = "Killer / AimM1",
+		Vip = false,
+		SyncKey = "KillerAimM1",
+		GetState = function() return FeatureState.KillerAimM1 == true end,
+		Controls = {
+			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 700, Suffix = "m", Key = "Killer / AimM1Distance",
+			  GetState = function() return FeatureState.KillerAimM1Distance or 700 end },
+			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 1, Decimals = 2, Default = 1, Suffix = "", Key = "Killer / AimM1Smooth",
+			  GetState = function() return FeatureState.KillerAimM1Smooth or 1 end },
+			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
+			  GetState = function() return FeatureState.KillerAimM1Head == true end },
+			{ Type = "toggle", Label = "Hold to Lock", Default = false, Key = "Killer / AimM1Hold",
+			  GetState = function() return FeatureState.KillerAimM1Hold == true end },
+			{ Type = "toggle", Label = "Target Zombie/SCP", Default = false, Key = "Killer / AimM1Zombie",
+			  GetState = function() return FeatureState.KillerAimM1Zombie == true end },
+		},
+	})
+
+	addFeatureRow(kTools, {
+		Title = "Aimlock M2 Skill Hidden",
+		Subtitle = "Auto lock survivor terdekat saat prepare M2 Hidden • FREE",
+		Icon = "target",
+		Key = "Killer / AimM2",
+		Vip = false,
+		SyncKey = "KillerAimM2",
+		GetState = function() return FeatureState.KillerAimM2 == true end,
+		Controls = {
+			{ Type = "slider", Label = "Smoothness", Min = 0.05, Max = 1, Decimals = 2, Default = 1, Suffix = "", Key = "Killer / AimM2Smooth",
+			  GetState = function() return FeatureState.KillerAimM2Smooth or 1 end },
+		},
+	})
+
+	addFeatureRow(kTools, {
+		Title = "Killer Perks Info",
+		Subtitle = "Show killer perks panel • FREE",
+		Icon = "info",
+		Key = "Killer / PerksInfo",
+		Vip = false,
+		SyncKey = "KillerPerksInfo",
+		GetState = function() return FeatureState.KillerPerksInfo == true end,
+	})
+
 
 end
 
@@ -12547,6 +12717,1315 @@ HanxFakePerks = (function()
 	SharedEnv.HanxFakePerks = API
 	return API
 end)()
+
+-- ============================================================================
+-- HANX KILLER TOOLS -- logic sama dengan BolongHub: Anti Blind, Anti Looping,
+-- Aimlock M1 Killer, Aimlock M2 Skill Hidden, Killer Perks Info
+-- ============================================================================
+HanxKillerTools = (function()
+	local CollectionService = game:GetService("CollectionService")
+	local API = {}
+
+	-- ===== ROLE HELPER =====
+	local function roleOf(plr)
+		if not plr then return "survivor" end
+		local okT, teamName = pcall(function()
+			return plr.Team and plr.Team.Name or ""
+		end)
+		if okT and type(teamName) == "string" and string.find(string.lower(teamName), "killer", 1, true) then
+			return "killer"
+		end
+		local char = plr.Character
+		if char then
+			local okA, r = pcall(function() return char:GetAttribute("Role") end)
+			if okA and type(r) == "string" and string.lower(r) == "killer" then return "killer" end
+			local okB, k = pcall(function() return char:GetAttribute("IsKiller") end)
+			if okB and k == true then return "killer" end
+		end
+		local okP, pk = pcall(function() return plr:GetAttribute("IsKiller") end)
+		if okP and pk == true then return "killer" end
+		local okR, pr = pcall(function() return plr:GetAttribute("Role") end)
+		if okR and type(pr) == "string" and string.lower(pr) == "killer" then return "killer" end
+		return "survivor"
+	end
+	local function localIsKiller()
+		return roleOf(LocalPlayer) == "killer"
+	end
+
+	-- ===== 1. ANTI BLIND =====
+	local antiBlind = { On = false, Hooked = false, RoleKiller = false, Conns = {}, Gen = 0, Tracked = setmetatable({}, { __mode = "k" }) }
+
+	local function hideBlindGui(g)
+		if not g or not g.Parent then return end
+		if g.Name ~= "Blind" then return end
+		antiBlind.Tracked[g] = true
+		pcall(function()
+			if g:IsA("ScreenGui") then
+				if g.Enabled then g.Enabled = false end
+			elseif g:IsA("GuiObject") then
+				if g.Visible then g.Visible = false end
+				if g.BackgroundTransparency ~= 1 then g.BackgroundTransparency = 1 end
+			end
+		end)
+	end
+
+	local function scanBlindGui(root)
+		if not root then return end
+		local ok, list = pcall(function() return root:GetDescendants() end)
+		if not ok or type(list) ~= "table" then return end
+		for i = 1, #list do hideBlindGui(list[i]) end
+	end
+
+	local function setupAntiBlindHook()
+		if antiBlind.Hooked then return end
+		pcall(function()
+			assert(type(hookmetamethod) == "function", "hookmetamethod missing")
+			assert(type(getnamecallmethod) == "function", "getnamecallmethod missing")
+			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+			local items = remotes and remotes:FindFirstChild("Items")
+			local flashlight = items and items:FindFirstChild("Flashlight")
+			local gotBlinded = flashlight and flashlight:FindFirstChild("GotBlinded")
+			if not (gotBlinded and gotBlinded:IsA("RemoteEvent")) then return end
+			local wrap = (type(newcclosure) == "function") and newcclosure or function(f) return f end
+			local original
+			original = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+				if antiBlind.On and antiBlind.RoleKiller and rawequal(self, gotBlinded) and getnamecallmethod() == "FireServer" then
+					local isOurs = false
+					if type(checkcaller) == "function" then
+						local okC, res = pcall(checkcaller)
+						isOurs = okC and res == true
+					end
+					if not isOurs then return end
+				end
+				return original(self, ...)
+			end))
+			antiBlind.Hooked = true
+		end)
+	end
+
+	function API.SetAntiBlind(on)
+		on = (on == true)
+		if antiBlind.On == on then
+			if on then
+				antiBlind.RoleKiller = localIsKiller()
+				setupAntiBlindHook()
+			end
+			return
+		end
+		antiBlind.On = on
+		if on then
+			antiBlind.RoleKiller = localIsKiller()
+			setupAntiBlindHook()
+			scanBlindGui(PlayerGui)
+			if #antiBlind.Conns == 0 then
+				table.insert(antiBlind.Conns, PlayerGui.DescendantAdded:Connect(function(inst)
+					if antiBlind.On then hideBlindGui(inst) end
+				end))
+			end
+			antiBlind.Gen = antiBlind.Gen + 1
+			local gen = antiBlind.Gen
+			task.spawn(function()
+				while antiBlind.On and antiBlind.Gen == gen and not unloaded do
+				antiBlind.RoleKiller = localIsKiller()
+					for inst in pairs(antiBlind.Tracked) do
+						if inst.Parent then hideBlindGui(inst) else antiBlind.Tracked[inst] = nil end
+					end
+					task.wait(0.5)
+				end
+			end)
+		else
+			antiBlind.Gen = antiBlind.Gen + 1
+			for _, c in ipairs(antiBlind.Conns) do pcall(function() c:Disconnect() end) end
+			table.clear(antiBlind.Conns)
+		end
+	end
+
+	-- ===== 2. ANTI LOOPING + AUTO DROP ALL PALLETS =====
+	local loopWindows = { On = false, Inited = false, Cache = {}, Map = {}, PalletList = {}, PalletMap = {}, Conns = {} }
+
+	local function isWindowObject(obj)
+		if not obj then return false end
+		local name = obj.Name
+		if name == "Window" or name == "VaultPoint" then return true end
+		if type(name) == "string" and string.find(name, "Window", 1, true) then return true end
+		return false
+	end
+	local function isPalletPoint(obj)
+		if not obj then return false end
+		local name = obj.Name
+		return name == "PalletPointSlide" or name == "palletDropPoint" or name == "PalletDropPoint" or name == "PalletPoint"
+	end
+
+	local function trackWindowObj(obj)
+		if not obj or loopWindows.Map[obj] then return end
+		local okType, isInst = pcall(function() return typeof(obj) == "Instance" end)
+		if not okType or not isInst then return end
+		if not isWindowObject(obj) then return end
+		local okPart = pcall(function() return obj:IsA("BasePart") or obj:IsA("Model") end)
+		if not okPart then return end
+		loopWindows.Map[obj] = true
+		loopWindows.Cache[#loopWindows.Cache + 1] = obj
+	end
+	local function trackPalletObj(obj)
+		if not obj or loopWindows.PalletMap[obj] then return end
+		if not isPalletPoint(obj) then return end
+		loopWindows.PalletMap[obj] = true
+		loopWindows.PalletList[#loopWindows.PalletList + 1] = obj
+	end
+
+	local function loopWindowsScan(root)
+		if not root then return end
+		local stack = { root }
+		local count = 0
+		while #stack > 0 do
+			local node = table.remove(stack)
+			local ok, kids = pcall(function() return node:GetChildren() end)
+			if ok and type(kids) == "table" then
+				for i = 1, #kids do
+					local child = kids[i]
+					trackPalletObj(child)
+					trackWindowObj(child)
+					stack[#stack + 1] = child
+				end
+			end
+			count = count + 1
+			if count % 80 == 0 then task.wait() end
+		end
+	end
+
+	local function ensureLoopTracking()
+		if loopWindows.Inited then return end
+		loopWindows.Inited = true
+		table.insert(loopWindows.Conns, workspace.DescendantAdded:Connect(function(inst)
+			if typeof(inst) ~= "Instance" then return end
+			trackPalletObj(inst)
+			trackWindowObj(inst)
+		end))
+		table.insert(loopWindows.Conns, workspace.DescendantRemoving:Connect(function(inst)
+			if loopWindows.Map[inst] then
+				loopWindows.Map[inst] = nil
+				for i = #loopWindows.Cache, 1, -1 do
+					if loopWindows.Cache[i] == inst then table.remove(loopWindows.Cache, i) end
+				end
+			end
+			if loopWindows.PalletMap[inst] then
+				loopWindows.PalletMap[inst] = nil
+				for i = #loopWindows.PalletList, 1, -1 do
+					if loopWindows.PalletList[i] == inst then table.remove(loopWindows.PalletList, i) end
+				end
+			end
+		end))
+		table.insert(loopWindows.Conns, workspace.ChildAdded:Connect(function(child)
+			if child and child.Name == "Map" then
+				task.wait(2)
+				loopWindowsScan(child)
+				if loopWindows.On then API.ApplyAntiLoop() end
+			end
+		end))
+	end
+
+	local function collectWindows()
+		local list, seen = {}, {}
+		for i = 1, #loopWindows.Cache do
+			local w = loopWindows.Cache[i]
+			if w and w.Parent and not seen[w] then
+				seen[w] = true
+				list[#list + 1] = w
+			end
+		end
+		pcall(function()
+			for _, tagObj in ipairs(CollectionService:GetTagged("VaultPoint")) do
+				if tagObj and tagObj.Parent and not seen[tagObj] then
+					seen[tagObj] = true
+					list[#list + 1] = tagObj
+				end
+			end
+		end)
+		return list
+	end
+
+	function API.ApplyAntiLoop()
+		if not loopWindows.On then return end
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		if not remotes then return end
+		local window = remotes:FindFirstChild("Window")
+		if not window then return end
+		local vaultEvent = window:FindFirstChild("VaultEvent")
+		if not vaultEvent then return end
+		task.spawn(function()
+			task.wait(1)
+			if not loopWindows.On then return end
+			local list = collectWindows()
+			for i = 1, #list do
+				if not loopWindows.On then return end
+				local w = list[i]
+				task.spawn(function()
+					pcall(function() vaultEvent:FireServer(w, true) end)
+				end)
+				task.wait(0.05)
+			end
+		end)
+	end
+
+	function API.DisableAntiLoop()
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		if not remotes then return end
+		local window = remotes:FindFirstChild("Window")
+		if not window then return end
+		local vaultCompleteEvent = window:FindFirstChild("VaultCompleteEvent")
+		local vaultCompleteEventpart1 = window:FindFirstChild("VaultCompleteEventpart1")
+		task.spawn(function()
+			local list = collectWindows()
+			for i = 1, #list do
+				local w = list[i]
+				task.spawn(function()
+					pcall(function()
+						if vaultCompleteEvent then vaultCompleteEvent:FireServer(w, false) end
+						if vaultCompleteEventpart1 then vaultCompleteEventpart1:FireServer() end
+					end)
+				end)
+				task.wait(0.05)
+			end
+		end)
+	end
+
+	function API.SetAntiLoop(on)
+		on = (on == true)
+		if loopWindows.On == on then
+			if on then API.ApplyAntiLoop() end
+			return
+		end
+		ensureLoopTracking()
+		loopWindows.On = on
+		if on then
+			task.spawn(function()
+				local map = workspace:FindFirstChild("Map") or workspace
+				loopWindowsScan(map)
+				if loopWindows.On then API.ApplyAntiLoop() end
+			end)
+		else
+			API.DisableAntiLoop()
+		end
+	end
+
+	function API.DropAllPallets()
+		ensureLoopTracking()
+		task.spawn(function()
+			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+			if not remotes then return end
+			local pallet = remotes:FindFirstChild("Pallet")
+			pallet = pallet and pallet:FindFirstChild("PalletDropEvent")
+			if not pallet then return end
+			local list, seen = {}, {}
+			if type(getnilinstances) == "function" then
+				local ok, nilList = pcall(getnilinstances)
+				if ok and type(nilList) == "table" then
+					for i = 1, #nilList do
+						local obj = nilList[i]
+						local okI, isInst = pcall(function() return typeof(obj) == "Instance" end)
+						if okI and isInst and isPalletPoint(obj) and not seen[obj] then
+							seen[obj] = true
+							list[#list + 1] = obj
+						end
+					end
+				end
+			end
+			local map = workspace:FindFirstChild("Map") or workspace
+			local stack = { map }
+			local count = 0
+			while #stack > 0 do
+				local node = table.remove(stack)
+				local ok, kids = pcall(function() return node:GetChildren() end)
+				if ok and type(kids) == "table" then
+					for i = 1, #kids do
+						local child = kids[i]
+						stack[#stack + 1] = child
+						if isPalletPoint(child) then
+							trackPalletObj(child)
+							if not seen[child] then
+								seen[child] = true
+								list[#list + 1] = child
+							end
+						end
+					end
+				end
+				count = count + 1
+				if count % 80 == 0 then task.wait() end
+			end
+			for i = 1, #loopWindows.PalletList do
+				local obj = loopWindows.PalletList[i]
+				if obj and obj.Parent and not seen[obj] then
+					seen[obj] = true
+					list[#list + 1] = obj
+				end
+			end
+			for i = 1, #list do
+				pcall(function() pallet:FireServer(list[i]) end)
+			end
+		end)
+	end
+
+	-- ===== 3. AIMLOCK M2 SKILL HIDDEN =====
+	local aimM2 = { On = false, Smooth = 1, Conn = nil, Heartbeat = nil, ActiveUntil = 0, HookTries = 0 }
+
+	local function validSurvivorChar(char)
+		if not char then return false end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 then return false end
+		local ok1, knocked = pcall(function() return char:GetAttribute("Knocked") end)
+		if ok1 and knocked then return false end
+		local ok2, hooked = pcall(function() return char:GetAttribute("IsHooked") end)
+		if ok2 and hooked then return false end
+		local ok3, carried = pcall(function() return char:GetAttribute("IsCarried") end)
+		if ok3 and carried then return false end
+		return true
+	end
+
+	local function nearestSurvivorForM2()
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return nil end
+		local bestPart, bestDist = nil, math.huge
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr.Character and validSurvivorChar(plr.Character) then
+				if roleOf(plr) ~= "killer" then
+					local part = plr.Character:FindFirstChild("HumanoidRootPart") or plr.Character:FindFirstChild("Head")
+					if part and part:IsA("BasePart") then
+						local d = (hrp.Position - part.Position).Magnitude
+						if d <= 50 and d < bestDist then
+							bestDist = d
+							bestPart = part
+						end
+					end
+				end
+			end
+		end
+		return bestPart
+	end
+
+	local function aimM2Loop()
+		if not aimM2.On then return end
+		if os.clock() > aimM2.ActiveUntil then return end
+		if not localIsKiller() then return end
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local part = nearestSurvivorForM2()
+		if not part then return end
+		local targetPos = part.Position
+		local smooth = safeClamp(tonumber(aimM2.Smooth) or 1, 0.05, 1)
+		pcall(function()
+			cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, targetPos), smooth)
+		end)
+		pcall(function()
+			local char = LocalPlayer.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				hrp.CFrame = CFrame.new(hrp.Position, Vector3.new(targetPos.X, hrp.Position.Y, targetPos.Z))
+			end
+		end)
+	end
+
+	local function onPrepareM2()
+		if not aimM2.On then return end
+		if not localIsKiller() then return end
+		aimM2.ActiveUntil = os.clock() + 1.5
+	end
+
+	local function connectAimM2()
+		if aimM2.Conn then return end
+		pcall(function()
+			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+			local killers = remotes and remotes:FindFirstChild("Killers")
+			local hidden = killers and killers:FindFirstChild("Hidden")
+			local prep = hidden and hidden:FindFirstChild("preparem2")
+			if prep and prep:IsA("BindableEvent") then
+				aimM2.Conn = prep.Event:Connect(onPrepareM2)
+			elseif prep and prep:IsA("RemoteEvent") then
+				aimM2.Conn = prep.OnClientEvent:Connect(onPrepareM2)
+			end
+		end)
+	end
+
+	function API.SetAimM2Smooth(v)
+		aimM2.Smooth = safeClamp(tonumber(v) or 1, 0.05, 1)
+	end
+
+	function API.SetAimM2(on)
+		on = (on == true)
+		if aimM2.On == on then return end
+		aimM2.On = on
+		if on then
+			aimM2.ActiveUntil = 0
+			connectAimM2()
+			task.spawn(function()
+				local tries = 0
+				while aimM2.On and not aimM2.Conn and tries < 20 do
+					connectAimM2()
+					if aimM2.Conn then break end
+					tries = tries + 1
+					task.wait(0.5)
+				end
+			end)
+			if not aimM2.Heartbeat then
+				aimM2.Heartbeat = RunService.Heartbeat:Connect(function()
+					if aimM2.On then pcall(aimM2Loop) end
+				end)
+			end
+		else
+			if aimM2.Conn then
+				pcall(function() aimM2.Conn:Disconnect() end)
+				aimM2.Conn = nil
+			end
+			if aimM2.Heartbeat then
+				pcall(function() aimM2.Heartbeat:Disconnect() end)
+				aimM2.Heartbeat = nil
+			end
+			aimM2.ActiveUntil = 0
+		end
+	end
+
+	-- ===== 4. AIMLOCK M1 KILLER (Aim Lock Legit) =====
+	local aimM1 = {
+		On = false, Distance = 700, Smooth = 1, Head = false, HoldMode = false, ZombieTarget = false,
+		Conn = nil, Target = nil, LastDir = nil, Timer = 0, Holding = false,
+		InputInited = false, InputConns = {}, ButtonsHooked = {},
+		RoleKiller = false, RoleCheckT = 0,
+	}
+
+	-- Cache model zombie/SCP (sama seperti BolongHub)
+	local zombieList, zombieMap = {}, {}
+	local zombieInited = false
+	local function isZombieName(name)
+		if type(name) ~= "string" or name == "" then return false end
+		local lower = string.lower(name)
+		if string.find(lower, "zombie", 1, true) then return true end
+		if lower == "scp" then return true end
+		for i = 1, 9 do
+			if lower == "scp" .. i or string.find(lower, "^scp%-" .. i) then return true end
+		end
+		return false
+	end
+	local function getModelRoot(model)
+		if not model then return nil end
+		local root = model.PrimaryPart
+		if not root then
+			local hrp = model:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then root = hrp end
+		end
+		if not root then
+			local ok, kids = pcall(function() return model:GetChildren() end)
+			if ok and type(kids) == "table" then
+				for i = 1, #kids do
+					if kids[i]:IsA("BasePart") then root = kids[i] break end
+				end
+			end
+		end
+		return root
+	end
+	local function isPlayerCharacter(model)
+		if LocalPlayer.Character and model == LocalPlayer.Character then return true end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr.Character and model == plr.Character then return true end
+		end
+		return false
+	end
+	local function ensureZombieCache()
+		if zombieInited then return end
+		zombieInited = true
+		workspace.DescendantAdded:Connect(function(obj)
+			if not aimM1.ZombieTarget then return end
+			if zombieMap[obj] then return end
+			local okM, isM = pcall(function() return obj:IsA("Model") end)
+			if not okM or not isM then return end
+			if isPlayerCharacter(obj) then return end
+			if not isZombieName(obj.Name) then return end
+			zombieMap[obj] = true
+			zombieList[#zombieList + 1] = obj
+		end)
+		workspace.DescendantRemoving:Connect(function(obj)
+			if not zombieMap[obj] then return end
+			zombieMap[obj] = nil
+			for i = #zombieList, 1, -1 do
+				if zombieList[i] == obj then table.remove(zombieList, i) end
+			end
+		end)
+		task.spawn(function()
+			local stack = { workspace }
+			local count = 0
+			while #stack > 0 do
+				local node = table.remove(stack)
+				local ok, kids = pcall(function() return node:GetChildren() end)
+				if ok and type(kids) == "table" then
+					for i = 1, #kids do
+						local child = kids[i]
+						local okM, isM = pcall(function() return child:IsA("Model") end)
+						if okM and isM and not zombieMap[child] and not isPlayerCharacter(child) and isZombieName(child.Name) then
+							zombieMap[child] = true
+							zombieList[#zombieList + 1] = child
+						end
+						stack[#stack + 1] = child
+					end
+				end
+				count = count + 1
+				if count % 80 == 0 then task.wait() end
+			end
+		end)
+	end
+
+	local function aimPartPos(char)
+		if not char then return nil end
+		if aimM1.Head then
+			local head = char:FindFirstChild("Head")
+			if head and head:IsA("BasePart") then return head.Position end
+		end
+		local upper = char:FindFirstChild("UpperTorso")
+		if upper and upper:IsA("BasePart") then return upper.Position end
+		local torso = char:FindFirstChild("Torso")
+		if torso and torso:IsA("BasePart") then return torso.Position end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			return hrp.Position + (aimM1.Head and Vector3.new(0, 2.5, 0) or Vector3.new(0, 1.2, 0))
+		end
+		return nil
+	end
+
+	local function aimTargetValid(plr, char, hum)
+		if not char or not hum or hum.Health <= 0 then return false end
+		if hum.Health < 50 then return false end
+		local okH, hooked = pcall(function() return char:GetAttribute("IsHooked") end)
+		if okH and hooked then return false end
+		local okC, carried = pcall(function() return char:GetAttribute("IsCarried") end)
+		if okC and carried then return false end
+		if plr then
+			local okPH, ph = pcall(function() return plr:GetAttribute("IsHooked") end)
+			if okPH and ph then return false end
+			local okPC, pc = pcall(function() return plr:GetAttribute("IsCarried") end)
+			if okPC and pc then return false end
+		end
+		local okS, st = pcall(function() return hum:GetState() end)
+		if okS and st == Enum.HumanoidStateType.PlatformStanding then return false end
+		if okS and st == Enum.HumanoidStateType.Physics and hum.PlatformStand then return false end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp.Anchored then return false end
+		return true
+	end
+
+	local function findAimTarget(currentTarget)
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return nil end
+		local pos = hrp.Position
+		local margin = 0.1
+		local best, bestDist = nil, aimM1.Distance
+		if aimM1.ZombieTarget then
+			ensureZombieCache()
+			if currentTarget and typeof(currentTarget) == "Instance" and not currentTarget:IsA("Player") then
+				local root = getModelRoot(currentTarget)
+				if root and root:IsA("BasePart") and currentTarget.Parent then
+					local d = (root.Position - pos).Magnitude
+					if d <= aimM1.Distance then
+						best = currentTarget
+						bestDist = d - margin
+					end
+				end
+			end
+			for i = #zombieList, 1, -1 do
+				local model = zombieList[i]
+				if not model or not model.Parent then
+					zombieMap[model] = nil
+					table.remove(zombieList, i)
+				else
+					local root = getModelRoot(model)
+					if root and root:IsA("BasePart") then
+						local d = (root.Position - pos).Magnitude
+						if d < bestDist then
+							bestDist = d
+							best = model
+						end
+					end
+				end
+			end
+			return best
+		end
+		local function consider(player)
+			if not player or not player:IsA("Player") then return end
+			local ch = player.Character
+			if not ch then return end
+			local hum = ch:FindFirstChildOfClass("Humanoid")
+			if not aimTargetValid(player, ch, hum) then return end
+			if roleOf(player) == "killer" then return end
+			local p = aimPartPos(ch)
+			if not p then return end
+			local d = (p - pos).Magnitude
+			if d < bestDist then
+				bestDist = d
+				best = player
+			end
+		end
+		if currentTarget then consider(currentTarget) end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr ~= currentTarget then consider(plr) end
+		end
+		return best
+	end
+
+	local function startAimM1Loop()
+		if aimM1.Conn then return end
+		aimM1.Timer = 0
+		aimM1.Target = nil
+		aimM1.LastDir = nil
+		aimM1.RoleKiller = localIsKiller()
+		aimM1.RoleCheckT = os.clock()
+		aimM1.Conn = RunService.RenderStepped:Connect(function(dt)
+			if not aimM1.On then return end
+			local now = os.clock()
+			if now - aimM1.RoleCheckT >= 0.5 then
+				aimM1.RoleCheckT = now
+				aimM1.RoleKiller = localIsKiller()
+			end
+			local char = LocalPlayer.Character
+			if not char then return end
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if not hrp then return end
+			if aimM1.HoldMode then
+				local okA, aiming = pcall(function() return char:GetAttribute("Aiming") end)
+				if not (aimM1.Holding or (okA and aiming == true)) then
+					aimM1.Target = nil
+					aimM1.LastDir = nil
+					return
+				end
+			end
+			if not aimM1.RoleKiller then return end
+			aimM1.Timer = aimM1.Timer + (tonumber(dt) or 0.016)
+			if aimM1.Timer >= 0.15 then
+				aimM1.Timer = 0
+				aimM1.Target = findAimTarget(aimM1.Target)
+			end
+			local target = aimM1.Target
+			if not target then
+				aimM1.LastDir = nil
+				return
+			end
+			local targetPos
+			if typeof(target) == "Instance" and not target:IsA("Player") then
+				local root = getModelRoot(target)
+				if not root or not root:IsA("BasePart") or not target.Parent then
+					aimM1.Target = nil
+					aimM1.LastDir = nil
+					return
+				end
+				targetPos = root.Position
+			else
+				local tChar = target.Character
+				if not tChar then
+					aimM1.Target = nil
+					aimM1.LastDir = nil
+					return
+				end
+				local tHum = tChar:FindFirstChildOfClass("Humanoid")
+				if not aimTargetValid(target, tChar, tHum) then
+					aimM1.Target = nil
+					aimM1.LastDir = nil
+					return
+				end
+				targetPos = aimPartPos(tChar)
+			end
+			if not targetPos then
+				aimM1.Target = nil
+				aimM1.LastDir = nil
+				return
+			end
+			local cam = workspace.CurrentCamera
+			if not cam then return end
+			local camCF = cam.CFrame
+			local camPos = camCF.Position
+			local look = camCF.LookVector
+			local smooth = safeClamp(tonumber(aimM1.Smooth) or 1, 0.01, 1)
+			local want = targetPos - camPos
+			local camDist = want.Magnitude
+			local targetDist = (targetPos - hrp.Position).Magnitude
+			local dir
+			if camDist >= 4 and targetDist >= 1.5 then
+				dir = want.Unit
+				aimM1.LastDir = dir
+			elseif aimM1.LastDir then
+				dir = aimM1.LastDir
+			else
+				dir = look
+			end
+			local newLook = look:Lerp(dir, smooth)
+			if newLook.Magnitude < 0.001 then return end
+			cam.CFrame = CFrame.new(camPos, camPos + newLook)
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum and not hum.AutoRotate then
+				local lookVec = cam.CFrame.LookVector
+				local pos6 = hrp.Position
+				local flat = Vector3.new(lookVec.X, 0, lookVec.Z)
+				if flat.Magnitude > 0.001 then
+					local curYaw = math.atan2(hrp.CFrame.LookVector.X, hrp.CFrame.LookVector.Z)
+					local wantYaw = math.atan2(flat.X, flat.Z)
+					local diff = wantYaw - curYaw
+					diff = (diff + math.pi) % (2 * math.pi) - math.pi
+					local yaw = curYaw + diff * 0.15
+					local farPos = pos6 + Vector3.new(math.sin(yaw), 0, math.cos(yaw)) * 900
+					hrp.CFrame = CFrame.new(pos6, Vector3.new(farPos.X, pos6.Y, farPos.Z))
+				end
+			end
+		end)
+	end
+
+	local function hookHoldButton(btn)
+		if not btn or aimM1.ButtonsHooked[btn] then return end
+		aimM1.ButtonsHooked[btn] = true
+		pcall(function()
+			btn.InputBegan:Connect(function(inp)
+				if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+					aimM1.Holding = true
+				end
+			end)
+			btn.InputEnded:Connect(function(inp)
+				if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+					aimM1.Holding = false
+				end
+			end)
+		end)
+	end
+
+	local function isAttackButton(btn)
+		if not btn or not btn:IsA("GuiButton") then return false end
+		if btn.Name ~= "attack" then return false end
+		local ok, res = pcall(function()
+			local mobNames = { ["Slasher-mob"] = true, ["Masked-mob"] = true, ["Hidden-mob"] = true, ["Killer-mob"] = true }
+			local hasMob, hasControl = false, false
+			local p = btn.Parent
+			while p do
+				if mobNames[p.Name] then hasMob = true end
+				if p.Name == "Controls" or p.Name == "Control" then hasControl = true end
+				p = p.Parent
+			end
+			return hasMob and hasControl
+		end)
+		return ok and res == true
+	end
+
+	local function hookHoldGui(root)
+		if not root then return end
+		pcall(function()
+			if isAttackButton(root) then hookHoldButton(root) end
+			local guiMob = root:FindFirstChild("Gui-mob", true)
+			if guiMob and guiMob:IsA("ImageButton") then hookHoldButton(guiMob) end
+			local ctrl = root:FindFirstChild("Control") or root:FindFirstChild("Controls")
+			if ctrl then
+				local stack = { ctrl }
+				while #stack > 0 do
+					local node = table.remove(stack)
+					local ok, kids = pcall(function() return node:GetChildren() end)
+					if ok and type(kids) == "table" then
+						for i = 1, #kids do
+							local c = kids[i]
+							if isAttackButton(c) then hookHoldButton(c) end
+							stack[#stack + 1] = c
+						end
+					end
+				end
+			end
+		end)
+	end
+
+	local function ensureHoldInputs()
+		if aimM1.InputInited then return end
+		aimM1.InputInited = true
+		table.insert(aimM1.InputConns, UserInputService.InputBegan:Connect(function(input)
+			if not aimM1.On then return end
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				if localIsKiller() then aimM1.Holding = true end
+			elseif input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.ButtonL2 then
+				aimM1.Holding = true
+			end
+		end))
+		table.insert(aimM1.InputConns, UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				aimM1.Holding = false
+			elseif input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.ButtonL2 then
+				aimM1.Holding = false
+			end
+		end))
+		table.insert(aimM1.InputConns, PlayerGui.DescendantAdded:Connect(function(inst)
+			if aimM1.On and isAttackButton(inst) then hookHoldButton(inst) end
+		end))
+		task.spawn(function() hookHoldGui(PlayerGui) end)
+	end
+
+	function API.SetAimM1Distance(v)
+		aimM1.Distance = safeClamp(tonumber(v) or 700, 20, 700)
+	end
+	function API.SetAimM1Smooth(v)
+		aimM1.Smooth = safeClamp(tonumber(v) or 1, 0.01, 1)
+	end
+	function API.SetAimM1Head(v)
+		aimM1.Head = (v == true)
+	end
+	function API.SetAimM1Hold(v)
+		aimM1.HoldMode = (v == true)
+		if not aimM1.HoldMode then aimM1.Holding = false end
+	end
+	function API.SetAimM1Zombie(v)
+		aimM1.ZombieTarget = (v == true)
+		if aimM1.ZombieTarget then ensureZombieCache() end
+		aimM1.Target = nil
+		aimM1.LastDir = nil
+	end
+	function API.SetAimM1(on)
+		on = (on == true)
+		if aimM1.On == on then
+			if on then startAimM1Loop() end
+			return
+		end
+		ensureHoldInputs()
+		if aimM1.ZombieTarget then ensureZombieCache() end
+		aimM1.On = on
+		if on then
+			aimM1.Target = nil
+			aimM1.LastDir = nil
+			aimM1.Holding = false
+			startAimM1Loop()
+		else
+			if aimM1.Conn then
+				pcall(function() aimM1.Conn:Disconnect() end)
+				aimM1.Conn = nil
+			end
+			aimM1.Target = nil
+			aimM1.LastDir = nil
+			aimM1.Holding = false
+		end
+	end
+
+	-- ===== 5. KILLER PERKS INFO =====
+	local kpi = {
+		On = false, Running = false, Gui = nil, Panel = nil, Rows = nil, HeaderTitle = nil,
+		PerkSet = {}, PerksReady = false, LastKey = nil, Pos = nil, Minimized = false,
+	}
+	local KPI_PERKS = {
+		"Predator", "Eternal Torment", "Play With Your Food", "Terror Spread", "Sloppy Mess",
+		"Resentment Clinger", "Echo Location", "Enhanced Senses", "Next in Line", "Corrupted Path",
+		"Abyssal Covenant", "Shadow Trace", "Piercing Reverie", "Blood Between Worlds", "Echo Of The Void",
+		"Excitement", "Brutal Strength", "Offscreen Scare", "Hard Swing", "Combo Streak", "Crackdown",
+		"Sustenance", "Foundation Staff", "Desire For The Living", "Deep Wound", "All Seeing Eye",
+		"Touch Of Death", "Murderous Acrobatics", "Eyes Of Hell", "Stage Fright", "Trade Off",
+		"Containment", "King's Scourge",
+	}
+
+	local function normPerkName(name)
+		if not name then return "" end
+		local s = tostring(name):lower():gsub("[^%a%d]", "")
+		s = s:gsub("excitment", "excitement")
+		return s
+	end
+
+	local function ensureKpiPerks()
+		if kpi.PerksReady then return end
+		kpi.PerksReady = true
+		local skip = { exposuretherapy = true }
+		local function addPerk(name)
+			if not name or name == "" then return end
+			local key = normPerkName(name)
+			if key == "" or skip[key] then return end
+			kpi.PerkSet[key] = name
+		end
+		for _, n in ipairs(KPI_PERKS) do addPerk(n) end
+		pcall(function()
+			local roots = {
+				ReplicatedStorage:FindFirstChild("Killers"),
+				ReplicatedStorage:FindFirstChild("ShopKillers"),
+				ReplicatedStorage:FindFirstChild("Perks"),
+				ReplicatedStorage:FindFirstChild("KillerPerks"),
+			}
+			for _, root in ipairs(roots) do
+				if root then
+					for _, c in ipairs(root:GetChildren()) do
+						if root.Name == "Perks" or root.Name == "KillerPerks" then
+							addPerk(c.Name)
+						else
+							local perks = c:FindFirstChild("Perks")
+							if perks then
+								for _, p in ipairs(perks:GetChildren()) do addPerk(p.Name) end
+							end
+						end
+					end
+				end
+			end
+		end)
+	end
+
+	local function matchPerkKey(raw, out)
+		if raw == "" then return end
+		for k, v in pairs(kpi.PerkSet) do
+			if raw == k or string.find(raw, k, 1, true) or string.find(k, raw, 1, true) then
+				out[v] = true
+				return
+			end
+		end
+	end
+
+	local function findKillerPlayer()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if roleOf(plr) == "killer" then return plr end
+		end
+		return nil
+	end
+
+	local function detectKillerPerks(killer)
+		local out = {}
+		local function addRaw(name)
+			matchPerkKey(normPerkName(name), out)
+		end
+		pcall(function()
+			for _, v in pairs(killer:GetAttributes()) do addRaw(tostring(v)) end
+			for name in pairs(killer:GetAttributes()) do addRaw(name) end
+		end)
+		pcall(function()
+			local eq = killer:FindFirstChild("EquippedPerks") or killer:FindFirstChild("Perks")
+			if eq then
+				for _, c in ipairs(eq:GetChildren()) do
+					addRaw(c.Name)
+					if c:IsA("ValueBase") and type(c.Value) == "string" then addRaw(c.Value) end
+				end
+			end
+		end)
+		local char = killer.Character
+		if char then
+			pcall(function()
+				for _, v in pairs(char:GetAttributes()) do addRaw(tostring(v)) end
+				for name in pairs(char:GetAttributes()) do addRaw(name) end
+			end)
+			pcall(function()
+				for _, c in ipairs(char:GetChildren()) do addRaw(c.Name) end
+			end)
+		end
+		return out
+	end
+
+	local function kpiGuiParent()
+		local ok, h = pcall(function()
+			if type(gethui) == "function" then return gethui() end
+			return nil
+		end)
+		if ok and typeof(h) == "Instance" then return h end
+		local ok2, cg = pcall(function() return game:GetService("CoreGui") end)
+		if ok2 and cg then
+			local ok3 = pcall(function()
+				local probe = Instance.new("Folder")
+				probe.Parent = cg
+				probe:Destroy()
+			end)
+			if ok3 then return cg end
+		end
+		return PlayerGui
+	end
+
+	local function buildKpiGui()
+		local screenGui = Instance.new("ScreenGui")
+		screenGui.Name = "HanxKillerPerksInfo"
+		screenGui.ResetOnSpawn = false
+		screenGui.IgnoreGuiInset = true
+		screenGui.DisplayOrder = 48
+		screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		screenGui.Parent = kpiGuiParent()
+
+		local panel = Instance.new("Frame")
+		panel.Name = "Panel"
+		panel.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+		panel.BackgroundTransparency = 0.06
+		panel.BorderSizePixel = 0
+		panel.Size = UDim2.fromOffset(220, 0)
+		panel.AutomaticSize = Enum.AutomaticSize.Y
+		panel.Position = kpi.Pos or UDim2.new(1, -12, 0, 12)
+		panel.AnchorPoint = Vector2.new(1, 0)
+		panel.Active = true
+		panel.Parent = screenGui
+
+		local uiCorner = Instance.new("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 8)
+		uiCorner.Parent = panel
+		local uiStroke = Instance.new("UIStroke")
+		uiStroke.Color = Color3.fromRGB(60, 60, 75)
+		uiStroke.Thickness = 1
+		uiStroke.Parent = panel
+		local uiPad = Instance.new("UIPadding")
+		uiPad.PaddingLeft = UDim.new(0, 8)
+		uiPad.PaddingRight = UDim.new(0, 8)
+		uiPad.PaddingTop = UDim.new(0, 6)
+		uiPad.PaddingBottom = UDim.new(0, 6)
+		uiPad.Parent = panel
+		local uiList = Instance.new("UIListLayout")
+		uiList.Padding = UDim.new(0, 3)
+		uiList.SortOrder = Enum.SortOrder.LayoutOrder
+		uiList.Parent = panel
+
+		local header = Instance.new("Frame")
+		header.Name = "Header"
+		header.LayoutOrder = 1
+		header.BackgroundTransparency = 1
+		header.BorderSizePixel = 0
+		header.Size = UDim2.new(1, 0, 0, 16)
+		header.Parent = panel
+
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.BackgroundTransparency = 1
+		title.BorderSizePixel = 0
+		title.Size = UDim2.new(1, -20, 0, 16)
+		title.Text = "KILLER"
+		title.TextColor3 = Color3.fromRGB(255, 255, 255)
+		title.TextSize = 11
+		title.Font = Enum.Font.GothamBold
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextYAlignment = Enum.TextYAlignment.Center
+		title.RichText = true
+		title.Parent = header
+
+		local minBtn = Instance.new("TextButton")
+		minBtn.Name = "Minimize"
+		minBtn.BackgroundTransparency = 1
+		minBtn.BorderSizePixel = 0
+		minBtn.Size = UDim2.new(0, 16, 0, 16)
+		minBtn.Position = UDim2.new(1, -16, 0, 0)
+		minBtn.Text = "-"
+		minBtn.TextColor3 = Color3.fromRGB(160, 162, 170)
+		minBtn.TextSize = 13
+		minBtn.Font = Enum.Font.GothamBold
+		minBtn.Parent = header
+
+		local divider = Instance.new("Frame")
+		divider.Name = "Divider"
+		divider.LayoutOrder = 1.5
+		divider.BackgroundColor3 = Color3.fromRGB(60, 60, 75)
+		divider.BackgroundTransparency = 0.4
+		divider.BorderSizePixel = 0
+		divider.Size = UDim2.new(1, 0, 0, 1)
+		divider.Parent = panel
+
+		local rows = Instance.new("Frame")
+		rows.Name = "Rows"
+		rows.LayoutOrder = 3
+		rows.BackgroundTransparency = 1
+		rows.BorderSizePixel = 0
+		rows.Size = UDim2.new(1, 0, 0, 0)
+		rows.AutomaticSize = Enum.AutomaticSize.Y
+		rows.Parent = panel
+		local rowsList = Instance.new("UIListLayout")
+		rowsList.Padding = UDim.new(0, 2)
+		rowsList.SortOrder = Enum.SortOrder.LayoutOrder
+		rowsList.Parent = rows
+
+		kpi.Gui = screenGui
+		kpi.Panel = panel
+		kpi.Rows = rows
+		kpi.HeaderTitle = title
+		kpi.Divider = divider
+
+		minBtn.MouseButton1Click:Connect(function()
+			kpi.Minimized = not kpi.Minimized
+			if kpi.Rows then kpi.Rows.Visible = not kpi.Minimized end
+			if kpi.Divider then kpi.Divider.Visible = not kpi.Minimized end
+		end)
+
+		local dragging, dragStart, panelStart = false, nil, nil
+		header.Active = true
+		header.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragStart = input.Position
+				panelStart = panel.Position
+			end
+		end)
+		header.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local delta = input.Position - dragStart
+				panel.Position = UDim2.new(1, panelStart.X.Offset + delta.X, 0, panelStart.Y.Offset + delta.Y)
+			end
+		end)
+		header.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+				kpi.Pos = panel.Position
+			end
+		end)
+	end
+
+	local function kpiRender()
+		if not kpi.Gui or not kpi.Gui.Parent then return end
+		local killer = findKillerPlayer()
+		local key, body
+		if not killer then
+			key = "none"
+			body = '<font color="rgb(160,162,170)">Tidak ada Killer.</font>'
+		else
+			local found = detectKillerPerks(killer)
+			local names = {}
+			for name in pairs(found) do names[#names + 1] = name end
+			table.sort(names)
+			key = killer.Name .. "|" .. table.concat(names, ",") .. "#" .. tostring(killer.Character and killer.Character.Name or "")
+			local lines = {}
+			for _, name in ipairs(names) do
+				lines[#lines + 1] = '<font color="rgb(200,200,210)">- ' .. name .. '</font>'
+			end
+			if #lines == 0 then
+				body = '<font color="rgb(160,162,170)">Tidak ada perk terdeteksi.</font>'
+			else
+				body = table.concat(lines, "\n")
+			end
+		end
+		if key == kpi.LastKey then return end
+		kpi.LastKey = key
+		if kpi.HeaderTitle then
+			if killer then
+				kpi.HeaderTitle.Text = 'KILLER <font color="rgb(255,80,80)">›</font> <font color="rgb(252,235,229)">' .. killer.Name .. '</font>'
+			else
+				kpi.HeaderTitle.Text = "KILLER"
+			end
+		end
+		if kpi.Rows then
+			kpi.Rows.Visible = not kpi.Minimized
+			for _, c in ipairs(kpi.Rows:GetChildren()) do
+				if c:IsA("TextLabel") then c:Destroy() end
+			end
+			local order = 1
+			for line in string.gmatch(body, "[^\n]+") do
+				local label = Instance.new("TextLabel")
+				label.BackgroundTransparency = 1
+				label.BorderSizePixel = 0
+				label.AutomaticSize = Enum.AutomaticSize.XY
+				label.LayoutOrder = order
+				order = order + 1
+				label.Text = line
+				label.TextColor3 = Color3.fromRGB(200, 200, 210)
+				label.TextSize = 12
+				label.Font = Enum.Font.Gotham
+				label.RichText = true
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				label.Parent = kpi.Rows
+			end
+		end
+	end
+
+	function API.SetPerksInfo(on)
+		on = (on == true)
+		if kpi.On == on then return end
+		kpi.On = on
+		if on then
+			ensureKpiPerks()
+			if kpi.Gui and kpi.Gui.Parent then
+				kpi.Gui.Enabled = true
+			else
+				buildKpiGui()
+			end
+			kpi.LastKey = nil
+			pcall(kpiRender)
+			if not kpi.Running then
+				kpi.Running = true
+				task.spawn(function()
+					while kpi.Running and not unloaded do
+						if kpi.On then
+							pcall(ensureKpiPerks)
+							pcall(kpiRender)
+						end
+						task.wait(2)
+					end
+				end)
+			end
+		else
+			if kpi.Gui then
+				pcall(function() kpi.Gui:Destroy() end)
+				kpi.Gui = nil
+				kpi.Panel = nil
+				kpi.Rows = nil
+				kpi.HeaderTitle = nil
+				kpi.Divider = nil
+			end
+			kpi.Running = false
+			kpi.LastKey = nil
+		end
+	end
+
+	-- ===== CLEANUP =====
+	function API.Destroy()
+		pcall(function() API.SetAntiBlind(false) end)
+		pcall(function() API.SetAntiLoop(false) end)
+		pcall(function() API.SetAimM1(false) end)
+		pcall(function() API.SetAimM2(false) end)
+		pcall(function() API.SetPerksInfo(false) end)
+		for _, c in ipairs(loopWindows.Conns) do pcall(function() c:Disconnect() end) end
+		table.clear(loopWindows.Conns)
+		loopWindows.Inited = false
+		for _, c in ipairs(aimM1.InputConns) do pcall(function() c:Disconnect() end) end
+		table.clear(aimM1.InputConns)
+		aimM1.InputInited = false
+		kpi.Running = false
+	end
+
+	SharedEnv.HanxKillerTools = API
+	table.insert(TOFCleanupHooks, function() pcall(API.Destroy) end)
+	return API
+end)()
+
+Callbacks["Killer / AntiBlind"] = function(v)
+	FeatureState.KillerAntiBlind = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiBlind(FeatureState.KillerAntiBlind) end
+end
+Callbacks["Killer / AntiLoop"] = function(v)
+	FeatureState.KillerAntiLoop = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiLoop(FeatureState.KillerAntiLoop) end
+end
+Callbacks["Killer / DropPallets"] = function()
+	if HanxKillerTools then pcall(HanxKillerTools.DropAllPallets) end
+end
+Callbacks["Killer / AimM1Distance"] = function(v)
+	FeatureState.KillerAimM1Distance = safeClamp(tonumber(v) or 700, 20, 700)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Distance(FeatureState.KillerAimM1Distance) end
+end
+Callbacks["Killer / AimM1Smooth"] = function(v)
+	FeatureState.KillerAimM1Smooth = safeClamp(tonumber(v) or 1, 0.01, 1)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Smooth(FeatureState.KillerAimM1Smooth) end
+end
+Callbacks["Killer / AimM1Head"] = function(v)
+	FeatureState.KillerAimM1Head = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Head(FeatureState.KillerAimM1Head) end
+end
+Callbacks["Killer / AimM1Hold"] = function(v)
+	FeatureState.KillerAimM1Hold = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Hold(FeatureState.KillerAimM1Hold) end
+end
+Callbacks["Killer / AimM1Zombie"] = function(v)
+	FeatureState.KillerAimM1Zombie = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Zombie(FeatureState.KillerAimM1Zombie) end
+end
+Callbacks["Killer / AimM1"] = function(v)
+	FeatureState.KillerAimM1 = (v == true)
+	if HanxKillerTools then
+		HanxKillerTools.SetAimM1Distance(FeatureState.KillerAimM1Distance)
+		HanxKillerTools.SetAimM1Smooth(FeatureState.KillerAimM1Smooth)
+		HanxKillerTools.SetAimM1Head(FeatureState.KillerAimM1Head)
+		HanxKillerTools.SetAimM1Hold(FeatureState.KillerAimM1Hold)
+		HanxKillerTools.SetAimM1Zombie(FeatureState.KillerAimM1Zombie)
+		HanxKillerTools.SetAimM1(FeatureState.KillerAimM1)
+	end
+end
+Callbacks["Killer / AimM2Smooth"] = function(v)
+	FeatureState.KillerAimM2Smooth = safeClamp(tonumber(v) or 1, 0.05, 1)
+	if HanxKillerTools then HanxKillerTools.SetAimM2Smooth(FeatureState.KillerAimM2Smooth) end
+end
+Callbacks["Killer / AimM2"] = function(v)
+	FeatureState.KillerAimM2 = (v == true)
+	if HanxKillerTools then
+		HanxKillerTools.SetAimM2Smooth(FeatureState.KillerAimM2Smooth)
+		HanxKillerTools.SetAimM2(FeatureState.KillerAimM2)
+	end
+end
+Callbacks["Killer / PerksInfo"] = function(v)
+	FeatureState.KillerPerksInfo = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetPerksInfo(FeatureState.KillerPerksInfo) end
+end
 
 -- ============================================================================
 -- HANX AUTO RUN (PC ONLY) -- otomatis lari terus; di HP tidak aktif (lihat API.Set)
