@@ -4384,72 +4384,160 @@ Callbacks["Misc / BoostFPS"] = function(v)
 	end
 end
 
--- ===== PING BOOSTER (FREE): kurangi spike & naik-turun ping =====
+-- ===== PING BOOSTER (FREE): optimasi lokal nyata, bukan pengubah angka ping =====
+-- Roblox tidak memberi API untuk mengatur rute jaringan, prioritas paket, atau packet loss.
+-- Modul ini hanya mengurangi beban lokal yang bisa memicu hitch: streaming radius, GC, dan FPS cap.
+local PING_STREAM_RADIUS = 192
+local PING_GC_PAUSE = 300
+local PING_FPS_CAP = 60
 local pingBoosterOn = false
 local pingBoosterTask = nil
+local pingBoosterGen = 0
 local pingSavedRadius = nil
 local pingSavedPause = nil
 local pingSavedFpsCap = nil
+local pingStats = {
+	Active = false,
+	Samples = 0,
+	AvgMs = 0,
+	JitterMs = 0,
+	MinMs = 0,
+	MaxMs = 0,
+	LastMs = 0,
+	UpdatedAt = 0,
+}
+SharedEnv.HanxPingBoosterStats = pingStats
+
+local function pingSampleMs()
+	local ms = 0
+	pcall(function()
+		local item = Stats and Stats.Network and Stats.Network.ServerStatsItem and Stats.Network.ServerStatsItem["Data Ping"]
+		if item and type(item.GetValue) == "function" then
+			ms = tonumber(item:GetValue()) or 0
+		end
+	end)
+	if ms <= 0 then
+		pcall(function()
+			ms = (tonumber(LocalPlayer:GetNetworkPing()) or 0) * 2000
+		end)
+	end
+	if ms < 0 then ms = 0 end
+	return ms
+end
+
+local function pingBoosterStopTask()
+	pingBoosterGen += 1
+	local th = pingBoosterTask
+	pingBoosterTask = nil
+	if th then pcall(function() task.cancel(th) end) end
+end
+
+local function pingBoosterStartTask()
+	if pingBoosterTask ~= nil then return end
+	pingBoosterGen += 1
+	local gen = pingBoosterGen
+	pingBoosterTask = task.spawn(function()
+		while pingBoosterOn and not unloaded and gen == pingBoosterGen do
+			local ms = pingSampleMs()
+			if ms > 0 and gen == pingBoosterGen then
+				local st = pingStats
+				local prev = st.LastMs
+				st.Samples = st.Samples + 1
+				st.LastMs = ms
+				if st.Samples == 1 then
+					st.MinMs = ms
+					st.MaxMs = ms
+				else
+					if ms < st.MinMs then st.MinMs = ms end
+					if ms > st.MaxMs then st.MaxMs = ms end
+					local d = math.abs(ms - prev)
+					st.JitterMs = st.JitterMs + (d - st.JitterMs) / (st.Samples - 1)
+				end
+				st.AvgMs = st.AvgMs + (ms - st.AvgMs) / st.Samples
+				st.UpdatedAt = os.time()
+			end
+			task.wait(1.5)
+		end
+		if gen == pingBoosterGen then
+			pingBoosterTask = nil
+		end
+	end)
+end
+
+local function pingBoosterApply()
+	-- 1) Streaming radius: hanya diturunkan jika radius saat ini lebih besar.
+	pcall(function()
+		if workspace.StreamingEnabled then
+			local ok, cur = pcall(function() return workspace.StreamingTargetRadius end)
+			if ok and type(cur) == "number" and cur > PING_STREAM_RADIUS then
+				workspace.StreamingTargetRadius = PING_STREAM_RADIUS
+				pingSavedRadius = cur
+			end
+		end
+	end)
+	-- 2) Jeda GC: nilai sedang, dan tidak menimpa bila pengaturan awal sudah lebih tinggi.
+	pcall(function()
+		local prev = collectgarbage("setpause", PING_GC_PAUSE)
+		if type(prev) == "number" then
+			if prev > PING_GC_PAUSE then
+				collectgarbage("setpause", prev)
+			elseif prev < PING_GC_PAUSE then
+				pingSavedPause = prev
+			end
+		end
+	end)
+	-- 3) FPS cap: hanya bila executor mendukung dan nilai awal di atas target (atau 0 = tanpa batas).
+	pcall(function()
+		if type(setfpscap) == "function" and type(getfpscap) == "function" then
+			local ok, cur = pcall(getfpscap)
+			if ok and type(cur) == "number" and (cur == 0 or cur > PING_FPS_CAP) then
+				local setOk = pcall(setfpscap, PING_FPS_CAP)
+				if setOk then pingSavedFpsCap = cur end
+			end
+		end
+	end)
+	pingStats.Active = true
+	pingBoosterStartTask()
+end
+
+local function pingBoosterRestore()
+	pingBoosterOn = false
+	pingStats.Active = false
+	pingBoosterStopTask()
+	pcall(function()
+		if pingSavedRadius ~= nil and workspace.StreamingEnabled then
+			workspace.StreamingTargetRadius = pingSavedRadius
+		end
+	end)
+	pingSavedRadius = nil
+	pcall(function()
+		if pingSavedPause ~= nil then collectgarbage("setpause", pingSavedPause) end
+	end)
+	pingSavedPause = nil
+	pcall(function()
+		if pingSavedFpsCap ~= nil and type(setfpscap) == "function" then
+			setfpscap(pingSavedFpsCap)
+		end
+	end)
+	pingSavedFpsCap = nil
+end
 
 Callbacks["Misc / PingBooster"] = function(v)
-	FeatureState.PingBooster = (v == true)
-	if FeatureState.PingBooster then
+	local want = (v == true)
+	FeatureState.PingBooster = want
+	if want then
+		if pingBoosterOn then return end
 		pingBoosterOn = true
-		-- Radius streaming dikecilkan supaya game tidak mengunduh map terlalu banyak sekaligus.
-		pcall(function()
-			if workspace.StreamingEnabled then
-				if pingSavedRadius == nil then
-					local ok, cur = pcall(function() return workspace.StreamingTargetRadius end)
-					if ok and type(cur) == "number" then pingSavedRadius = cur end
-				end
-				workspace.StreamingTargetRadius = 192
-			end
-		end)
-		-- GC dikurangi frekuensinya supaya tidak ada jeda mendadak.
-		pcall(function()
-			local prev = collectgarbage("setpause", 400)
-			if type(prev) == "number" then pingSavedPause = prev end
-		end)
-		-- Batasi FPS ke 60 supaya HP tidak panas dan ping lebih rata.
-		pcall(function()
-			if type(setfpscap) == "function" then
-				if pingSavedFpsCap == nil and type(getfpscap) == "function" then
-					local ok, cur = pcall(getfpscap)
-					if ok and type(cur) == "number" then pingSavedFpsCap = cur end
-				end
-				setfpscap(60)
-			end
-		end)
-		if pingBoosterTask == nil then
-			pingBoosterTask = task.spawn(function()
-				while pingBoosterOn and not unloaded do
-					pcall(function()
-						if workspace.StreamingEnabled and workspace.StreamingTargetRadius > 192 then
-							workspace.StreamingTargetRadius = 192
-						end
-					end)
-					pcall(function() collectgarbage("setpause", 400) end)
-					task.wait(2)
-				end
-				pingBoosterTask = nil
-			end)
-		end
+		pingStats.Samples = 0
+		pingStats.AvgMs = 0
+		pingStats.JitterMs = 0
+		pingStats.MinMs = 0
+		pingStats.MaxMs = 0
+		pingStats.LastMs = 0
+		pingStats.UpdatedAt = 0
+		pingBoosterApply()
 	else
-		pingBoosterOn = false
-		pcall(function()
-			if pingSavedRadius ~= nil and workspace.StreamingEnabled then
-				workspace.StreamingTargetRadius = pingSavedRadius
-			end
-		end)
-		pingSavedRadius = nil
-		pcall(function() collectgarbage("setpause", pingSavedPause or 200) end)
-		pingSavedPause = nil
-		pcall(function()
-			if pingSavedFpsCap ~= nil and type(setfpscap) == "function" then
-				setfpscap(pingSavedFpsCap)
-			end
-		end)
-		pingSavedFpsCap = nil
+		pingBoosterRestore()
 	end
 end
 
