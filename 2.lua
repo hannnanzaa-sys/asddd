@@ -20027,11 +20027,7 @@ local function setMainVisible(visible)
 		GUIRefs.Root.Visible = false
 		GUIRefs.FloatButton.Visible = true
 		lockFloatInsideScreen()
-		-- Tutup GUI = musik mati total (Sound dihapus).
-		if FeatureState.MusicEnabled == true then
-			local mcb = Callbacks["Misc / Music"]
-			if type(mcb) == "function" then pcall(mcb, false) end
-		end
+		-- Minimize GUI tidak menghentikan musik. Musik tetap jalan.
 	end
 end
 
