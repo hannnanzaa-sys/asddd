@@ -4385,6 +4385,8 @@ Callbacks["Misc / BoostFPS"] = function(v)
 end
 
 -- ===== PING BOOSTER (FREE): optimasi lokal nyata, bukan pengubah angka ping =====
+-- Blok do..end membatasi local register supaya main chunk tetap di bawah limit 200 local.
+do
 -- Roblox tidak memberi API untuk mengatur rute jaringan, prioritas paket, atau packet loss.
 -- Modul ini hanya mengurangi beban lokal yang bisa memicu hitch: streaming radius, GC, dan FPS cap.
 local PING_STREAM_RADIUS = 192
@@ -4539,6 +4541,7 @@ Callbacks["Misc / PingBooster"] = function(v)
 	else
 		pingBoosterRestore()
 	end
+end
 end
 
 -- ===== FULLBRIGHT (terang penuh, tanpa kabut & bayangan) =====
@@ -19784,7 +19787,8 @@ GUIRefs.SelectPage = selectPage
 local navGap = 10
 local navRowHeight = UDim2.new(1, 0, 1 / #GUIRefs.Pages, -((#GUIRefs.Pages - 1) * navGap + navGap) / #GUIRefs.Pages)
 
-for idx, page in ipairs(GUIRefs.Pages) do
+-- Dibuat dalam fungsi terpisah supaya local register main chunk tidak bocor lewat loop UI.
+local function buildNavButton(page, idx, rowHeight)
 	local navBtn = make("TextButton", {
 		Name = "Nav_" .. page.Name,
 		LayoutOrder = idx,
@@ -19792,7 +19796,7 @@ for idx, page in ipairs(GUIRefs.Pages) do
 		BackgroundColor3 = WHITE,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = navRowHeight,
+		Size = rowHeight,
 		Text = "",
 	}, GUIRefs.NavScroll)
 	corner(navBtn, 12)
@@ -19832,6 +19836,10 @@ for idx, page in ipairs(GUIRefs.Pages) do
 	trackConn(navBtn.MouseButton1Click:Connect(function()
 		selectPage(page)
 	end))
+end
+
+for idx, page in ipairs(GUIRefs.Pages) do
+	buildNavButton(page, idx, navRowHeight)
 end
 
 local function applySearchFilter(rawQuery)
