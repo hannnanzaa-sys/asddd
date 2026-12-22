@@ -14191,9 +14191,13 @@ HanxKillerTools = (function()
 	-- Deteksi stun (animasi + atribut + remote Parry/Dagger/TOF/WallHit) lalu lepas
 	-- kuncinya di sisi klien. Kecepatan tidak dinaikkan: kalau game mengunci ke 0,
 	-- hanya dikembalikan ke kecepatan normal yang tercatat sebelum stun.
+	-- Kecepatan saat lepas stun dikurangi sedikit dari normal (90%) supaya gerak
+	-- tetap di bawah batas game dan tidak ditarik balik ke posisi awal.
+	local RESTORE_WALK_MULT = 0.9
 	local antiStun = {
 		On = false, Gen = 0, Hooked = false,
 		Conns = {}, Char = nil, LastHealth = nil, PrevWalk = nil, PrevJump = nil,
+		WalkSamples = {}, LastStateAt = 0,
 		Until = { Pallet = 0, Parry = 0, Tof = 0, Wall = 0 },
 		Opt = { Pallet = true, Parry = true, Tof = true, Wall = true },
 	}
@@ -14330,7 +14334,7 @@ HanxKillerTools = (function()
 		end
 		-- darah turun saat kena hit = pemicu stun Twist of Fate (kalau opsinya aktif)
 		if antiStun.LastHealth and hum.Health < antiStun.LastHealth - 0.5 then
-			markStun(1.5, "Tof")
+			markStun(2.5, "Tof")
 		end
 		antiStun.LastHealth = hum.Health
 		if killerBusy(char) then return end
@@ -14352,14 +14356,31 @@ HanxKillerTools = (function()
 			end
 		end
 		if not stunned then
-			-- catat kecepatan normal sebelum stun (abaikan saat ada speedboost)
+			-- catat kecepatan normal sebelum stun (abaikan saat ada speedboost).
+			-- Yang dipakai nilai TERENDAH dari 2,5 detik terakhir supaya boost sesaat
+			-- (serangan / efek game) tidak ikut tersimpan dan killer tidak jadi lebih cepat.
 			pcall(function()
 				local ws = hum.WalkSpeed
-				local sb = tonumber(char:GetAttribute("speedboost")) or 1
-				if ws > 0.05 and ws <= 100 and sb <= 1.05 then antiStun.PrevWalk = ws end
+				local sb = tonumber(char:GetAttribute("speedboost")) or tonumber(LocalPlayer:GetAttribute("speedboost")) or 1
+				if ws > 0.05 and ws <= 100 and sb <= 1.05 then
+					local list = antiStun.WalkSamples
+					list[#list + 1] = { t = now, ws = ws }
+					local minWs, keep = nil, {}
+					for i = 1, #list do
+						local s = list[i]
+						if now - s.t <= 2.5 then
+							keep[#keep + 1] = s
+							if not minWs or s.ws < minWs then minWs = s.ws end
+						end
+					end
+					antiStun.WalkSamples = keep
+					if minWs then antiStun.PrevWalk = minWs end
+				end
 				if hum.UseJumpPower then
 					local jp = hum.JumpPower
-					if jp > 0.05 and jp <= 200 then antiStun.PrevJump = jp end
+					if jp > 0.05 and jp <= 200 then
+						antiStun.PrevJump = math.min(tonumber(antiStun.PrevJump) or jp, jp)
+					end
 				end
 			end)
 			return
@@ -14376,7 +14397,7 @@ HanxKillerTools = (function()
 		pcall(function()
 			if hum.WalkSpeed <= 0.05 then
 				local pw = tonumber(antiStun.PrevWalk)
-				if pw and pw > 0.05 then hum.WalkSpeed = pw end
+				if pw and pw > 0.05 then hum.WalkSpeed = math.max(0.5, pw * RESTORE_WALK_MULT) end
 			end
 			if hum.UseJumpPower and hum.JumpPower <= 0.05 then
 				local pj = tonumber(antiStun.PrevJump)
@@ -14385,16 +14406,20 @@ HanxKillerTools = (function()
 			if hum.PlatformStand then hum.PlatformStand = false end
 		end)
 		-- 4. kalau humanoid dilempar ke state terkunci (ragdoll / jatuh / platform), paksa bangun
-		pcall(function()
-			local st = hum:GetState()
-			if st == Enum.HumanoidStateType.PlatformStanding
-				or st == Enum.HumanoidStateType.Physics
-				or st == Enum.HumanoidStateType.FallingDown
-				or st == Enum.HumanoidStateType.GettingUp
-				or st == Enum.HumanoidStateType.Ragdoll then
-				hum:ChangeState(Enum.HumanoidStateType.Running)
-			end
-		end)
+		--    (dibatasi tiap 0,2 dtk supaya tidak memanggil ChangeState tiap frame)
+		if now - (antiStun.LastStateAt or 0) >= 0.2 then
+			pcall(function()
+				local st = hum:GetState()
+				if st == Enum.HumanoidStateType.PlatformStanding
+					or st == Enum.HumanoidStateType.Physics
+					or st == Enum.HumanoidStateType.FallingDown
+					or st == Enum.HumanoidStateType.GettingUp
+					or st == Enum.HumanoidStateType.Ragdoll then
+					antiStun.LastStateAt = now
+					hum:ChangeState(Enum.HumanoidStateType.Running)
+				end
+			end)
+		end
 		local root = char:FindFirstChild("HumanoidRootPart")
 		if root then
 			pcall(function()
@@ -14409,10 +14434,11 @@ HanxKillerTools = (function()
 		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 		if not remotes then return end
 		antiStun.Hooked = true
+		-- Semua pilihan pakai cara yang sama seperti Pallet: durasi 2,5 dtk.
 		local KEYWORDS = {
 			{ "stun", "Pallet", 2.5 },
-			{ "parry", "Parry", 4 }, { "parried", "Parry", 4 }, { "dagger", "Parry", 2.5 },
-			{ "twist", "Tof", 1.5 }, { "tof", "Tof", 1.5 },
+			{ "parry", "Parry", 2.5 }, { "parried", "Parry", 2.5 }, { "dagger", "Parry", 2.5 },
+			{ "twist", "Tof", 2.5 }, { "tof", "Tof", 2.5 },
 			{ "wallhit", "Wall", 2.5 }, { "wipe", "Wall", 2.5 }, { "machete", "Wall", 2.5 },
 		}
 		local function bindEvent(ev)
@@ -14429,7 +14455,7 @@ HanxKillerTools = (function()
 					if type(atkType) ~= "string" then return end
 					local s = string.lower(atkType)
 					if string.find(s, "parri", 1, true) or string.find(s, "dagger", 1, true) then
-						markStun(4, "Parry")
+						markStun(2.5, "Parry")
 					elseif string.find(s, "wallhit", 1, true) or string.find(s, "wipe", 1, true) or string.find(s, "machete", 1, true) then
 						markStun(2.5, "Wall")
 					elseif string.find(s, "stun", 1, true) then
@@ -14488,6 +14514,8 @@ HanxKillerTools = (function()
 			antiStun.LastHealth = nil
 			antiStun.PrevWalk = nil
 			antiStun.PrevJump = nil
+			antiStun.WalkSamples = {}
+			antiStun.LastStateAt = 0
 			pcall(setupAntiStunHooks)
 			local gen = antiStun.Gen
 			task.spawn(function()
