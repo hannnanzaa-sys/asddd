@@ -307,12 +307,12 @@ local FeatureState = {
 	KillerAntiLoop     = false,
 	KillerAimM1        = false,
 	KillerAimM1Distance = 700,
-	KillerAimM1Smooth  = 1,
+	KillerAimM1Smooth  = 0.25,
 	KillerAimM1Head    = false,
 	KillerAimM1Hold    = false,
 	KillerAimM1Zombie  = false,
 	KillerAimM2        = false,
-	KillerAimM2Smooth  = 1,
+	KillerAimM2Smooth  = 0.35,
 	KillerPerksInfo    = false,
 	AntiAFK            = false,
 	BoostFPS           = false,
@@ -928,12 +928,12 @@ do
 			KillerAntiLoop = FeatureState.KillerAntiLoop == true,
 			KillerAimM1 = FeatureState.KillerAimM1 == true,
 			KillerAimM1Distance = safeClamp(tonumber(FeatureState.KillerAimM1Distance) or 700, 20, 700),
-			KillerAimM1Smooth = safeClamp(tonumber(FeatureState.KillerAimM1Smooth) or 1, 0.01, 1),
+			KillerAimM1Smooth = safeClamp(tonumber(FeatureState.KillerAimM1Smooth) or 0.25, 0.01, 0.5),
 			KillerAimM1Head = FeatureState.KillerAimM1Head == true,
 			KillerAimM1Hold = FeatureState.KillerAimM1Hold == true,
 			KillerAimM1Zombie = FeatureState.KillerAimM1Zombie == true,
 			KillerAimM2 = FeatureState.KillerAimM2 == true,
-			KillerAimM2Smooth = safeClamp(tonumber(FeatureState.KillerAimM2Smooth) or 1, 0.05, 1),
+			KillerAimM2Smooth = safeClamp(tonumber(FeatureState.KillerAimM2Smooth) or 0.35, 0.05, 0.5),
 			KillerPerksInfo = FeatureState.KillerPerksInfo == true,
 			CamDBD = FeatureState.CamDBD == true,
 			CamDBDSide = FeatureState.CamDBDSide or 1,
@@ -1158,12 +1158,12 @@ do
 		FeatureState.KillerAntiLoop = (data.KillerAntiLoop == true)
 		FeatureState.KillerAimM1 = (data.KillerAimM1 == true)
 		FeatureState.KillerAimM1Distance = safeClamp(tonumber(data.KillerAimM1Distance) or 700, 20, 700)
-		FeatureState.KillerAimM1Smooth = safeClamp(tonumber(data.KillerAimM1Smooth) or 1, 0.01, 1)
+		FeatureState.KillerAimM1Smooth = safeClamp(tonumber(data.KillerAimM1Smooth) or 0.25, 0.01, 0.5)
 		FeatureState.KillerAimM1Head = (data.KillerAimM1Head == true)
 		FeatureState.KillerAimM1Hold = (data.KillerAimM1Hold == true)
 		FeatureState.KillerAimM1Zombie = (data.KillerAimM1Zombie == true)
 		FeatureState.KillerAimM2 = (data.KillerAimM2 == true)
-		FeatureState.KillerAimM2Smooth = safeClamp(tonumber(data.KillerAimM2Smooth) or 1, 0.05, 1)
+		FeatureState.KillerAimM2Smooth = safeClamp(tonumber(data.KillerAimM2Smooth) or 0.35, 0.05, 0.5)
 		FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
 		FeatureState.CamDBD = (data.CamDBD == true)
 		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
@@ -2534,9 +2534,8 @@ local ID_DICT = {
 	["KILLER TOOLS"] = "ALAT KILLER", ["Anti Blind"] = "Anti Blind", ["Anti Looping"] = "Anti Looping",
 	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
 	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
-	["Auto Drop All Pallets"] = "Jatuhkan Semua Pallet", ["Drop all pallets on the map • FREE"] = "Jatuhkan semua pallet di map • FREE",
 	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
-	["Lock camera to nearest survivor (legit aim lock) • FREE"] = "Kunci kamera ke survivor terdekat (aim lock legit) • FREE",
+	["Lock camera to nearest survivor • move mouse/touch to release • FREE"] = "Kunci kamera ke survivor terdekat • gerakkan mouse/sentuh untuk lepas • FREE",
 	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
 	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
 	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
@@ -10835,56 +10834,9 @@ local function buildKiller()
 		GetState = function() return FeatureState.KillerAntiLoop == true end,
 	})
 
-	local function killerToolButton(parent, titleText, subText, iconName, onClick)
-		local btn = make("TextButton", {
-			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
-			BackgroundTransparency = 0.3,
-			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, 48),
-			Text = "",
-			LayoutOrder = nextOrder(parent),
-		}, parent)
-		corner(btn, 14)
-		local bStroke = stroke(btn, Theme.Stroke, 1, 0.44)
-		addIcon(btn, iconName, 14, WHITE, UDim2.fromOffset(12, 24), Vector2.new(0, 0.5))
-		make("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(34, 7),
-			Size = UDim2.new(1, -92, 0, 17),
-			Text = titleText,
-			TextColor3 = WHITE,
-			TextSize = fsz(11.5),
-			Font = Enum.Font.GothamBold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		}, btn)
-		make("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(34, 26),
-			Size = UDim2.new(1, -92, 0, 15),
-			Text = subText,
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(9.5),
-			Font = Enum.Font.Gotham,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		}, btn)
-		addIcon(btn, "chevron-right", 12, WHITE, UDim2.new(1, -14, 0.5, 0), Vector2.new(1, 0.5))
-		addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
-		trackConn(btn.MouseButton1Click:Connect(function()
-			pcall(onClick)
-		end))
-		return btn
-	end
-
-	killerToolButton(kTools, "Auto Drop All Pallets", "Drop all pallets on the map • FREE", "zap", function()
-		if Callbacks["Killer / DropPallets"] then Callbacks["Killer / DropPallets"](true) end
-	end)
-
 	addFeatureRow(kTools, {
 		Title = "Aimlock M1 Killer",
-		Subtitle = "Lock camera to nearest survivor (legit aim lock) • FREE",
+		Subtitle = "Lock camera to nearest survivor • move mouse/touch to release • FREE",
 		Icon = "crosshair",
 		Key = "Killer / AimM1",
 		Vip = false,
@@ -10893,8 +10845,8 @@ local function buildKiller()
 		Controls = {
 			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 700, Suffix = "m", Key = "Killer / AimM1Distance",
 			  GetState = function() return FeatureState.KillerAimM1Distance or 700 end },
-			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 1, Decimals = 2, Default = 1, Suffix = "", Key = "Killer / AimM1Smooth",
-			  GetState = function() return FeatureState.KillerAimM1Smooth or 1 end },
+			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 0.5, Decimals = 2, Default = 0.25, Suffix = "", Key = "Killer / AimM1Smooth",
+			  GetState = function() return FeatureState.KillerAimM1Smooth or 0.25 end },
 			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
 			  GetState = function() return FeatureState.KillerAimM1Head == true end },
 			{ Type = "toggle", Label = "Hold to Lock", Default = false, Key = "Killer / AimM1Hold",
@@ -10913,8 +10865,8 @@ local function buildKiller()
 		SyncKey = "KillerAimM2",
 		GetState = function() return FeatureState.KillerAimM2 == true end,
 		Controls = {
-			{ Type = "slider", Label = "Smoothness", Min = 0.05, Max = 1, Decimals = 2, Default = 1, Suffix = "", Key = "Killer / AimM2Smooth",
-			  GetState = function() return FeatureState.KillerAimM2Smooth or 1 end },
+			{ Type = "slider", Label = "Smoothness", Min = 0.05, Max = 0.5, Decimals = 2, Default = 0.35, Suffix = "", Key = "Killer / AimM2Smooth",
+			  GetState = function() return FeatureState.KillerAimM2Smooth or 0.35 end },
 		},
 	})
 
@@ -12764,8 +12716,8 @@ HanxKillerTools = (function()
 		end
 	end
 
-	-- ===== 2. ANTI LOOPING + AUTO DROP ALL PALLETS =====
-	local loopWindows = { On = false, Inited = false, Cache = {}, Map = {}, PalletList = {}, PalletMap = {}, Conns = {} }
+	-- ===== 2. ANTI LOOPING =====
+	local loopWindows = { On = false, Inited = false, Cache = {}, Map = {}, Conns = {} }
 
 	local function isWindowObject(obj)
 		if not obj then return false end
@@ -12773,11 +12725,6 @@ HanxKillerTools = (function()
 		if name == "Window" or name == "VaultPoint" then return true end
 		if type(name) == "string" and string.find(name, "Window", 1, true) then return true end
 		return false
-	end
-	local function isPalletPoint(obj)
-		if not obj then return false end
-		local name = obj.Name
-		return name == "PalletPointSlide" or name == "palletDropPoint" or name == "PalletDropPoint" or name == "PalletPoint"
 	end
 
 	local function trackWindowObj(obj)
@@ -12790,12 +12737,6 @@ HanxKillerTools = (function()
 		loopWindows.Map[obj] = true
 		loopWindows.Cache[#loopWindows.Cache + 1] = obj
 	end
-	local function trackPalletObj(obj)
-		if not obj or loopWindows.PalletMap[obj] then return end
-		if not isPalletPoint(obj) then return end
-		loopWindows.PalletMap[obj] = true
-		loopWindows.PalletList[#loopWindows.PalletList + 1] = obj
-	end
 
 	local function loopWindowsScan(root)
 		if not root then return end
@@ -12807,7 +12748,6 @@ HanxKillerTools = (function()
 			if ok and type(kids) == "table" then
 				for i = 1, #kids do
 					local child = kids[i]
-					trackPalletObj(child)
 					trackWindowObj(child)
 					stack[#stack + 1] = child
 				end
@@ -12822,7 +12762,6 @@ HanxKillerTools = (function()
 		loopWindows.Inited = true
 		table.insert(loopWindows.Conns, workspace.DescendantAdded:Connect(function(inst)
 			if typeof(inst) ~= "Instance" then return end
-			trackPalletObj(inst)
 			trackWindowObj(inst)
 		end))
 		table.insert(loopWindows.Conns, workspace.DescendantRemoving:Connect(function(inst)
@@ -12830,12 +12769,6 @@ HanxKillerTools = (function()
 				loopWindows.Map[inst] = nil
 				for i = #loopWindows.Cache, 1, -1 do
 					if loopWindows.Cache[i] == inst then table.remove(loopWindows.Cache, i) end
-				end
-			end
-			if loopWindows.PalletMap[inst] then
-				loopWindows.PalletMap[inst] = nil
-				for i = #loopWindows.PalletList, 1, -1 do
-					if loopWindows.PalletList[i] == inst then table.remove(loopWindows.PalletList, i) end
 				end
 			end
 		end))
@@ -12932,65 +12865,10 @@ HanxKillerTools = (function()
 		end
 	end
 
-	function API.DropAllPallets()
-		ensureLoopTracking()
-		task.spawn(function()
-			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-			if not remotes then return end
-			local pallet = remotes:FindFirstChild("Pallet")
-			pallet = pallet and pallet:FindFirstChild("PalletDropEvent")
-			if not pallet then return end
-			local list, seen = {}, {}
-			if type(getnilinstances) == "function" then
-				local ok, nilList = pcall(getnilinstances)
-				if ok and type(nilList) == "table" then
-					for i = 1, #nilList do
-						local obj = nilList[i]
-						local okI, isInst = pcall(function() return typeof(obj) == "Instance" end)
-						if okI and isInst and isPalletPoint(obj) and not seen[obj] then
-							seen[obj] = true
-							list[#list + 1] = obj
-						end
-					end
-				end
-			end
-			local map = workspace:FindFirstChild("Map") or workspace
-			local stack = { map }
-			local count = 0
-			while #stack > 0 do
-				local node = table.remove(stack)
-				local ok, kids = pcall(function() return node:GetChildren() end)
-				if ok and type(kids) == "table" then
-					for i = 1, #kids do
-						local child = kids[i]
-						stack[#stack + 1] = child
-						if isPalletPoint(child) then
-							trackPalletObj(child)
-							if not seen[child] then
-								seen[child] = true
-								list[#list + 1] = child
-							end
-						end
-					end
-				end
-				count = count + 1
-				if count % 80 == 0 then task.wait() end
-			end
-			for i = 1, #loopWindows.PalletList do
-				local obj = loopWindows.PalletList[i]
-				if obj and obj.Parent and not seen[obj] then
-					seen[obj] = true
-					list[#list + 1] = obj
-				end
-			end
-			for i = 1, #list do
-				pcall(function() pallet:FireServer(list[i]) end)
-			end
-		end)
-	end
-
 	-- ===== 3. AIMLOCK M2 SKILL HIDDEN =====
-	local aimM2 = { On = false, Smooth = 1, Conn = nil, Heartbeat = nil, ActiveUntil = 0, HookTries = 0 }
+	local manualReleaseUntil = 0
+	local ensureManualReleaseInput
+	local aimM2 = { On = false, Smooth = 0.35, Conn = nil, Heartbeat = nil, ActiveUntil = 0, HookTries = 0 }
 
 	local function validSurvivorChar(char)
 		if not char then return false end
@@ -13029,6 +12907,7 @@ HanxKillerTools = (function()
 
 	local function aimM2Loop()
 		if not aimM2.On then return end
+		if os.clock() < manualReleaseUntil then return end
 		if os.clock() > aimM2.ActiveUntil then return end
 		if not localIsKiller() then return end
 		local cam = workspace.CurrentCamera
@@ -13036,7 +12915,7 @@ HanxKillerTools = (function()
 		local part = nearestSurvivorForM2()
 		if not part then return end
 		local targetPos = part.Position
-		local smooth = safeClamp(tonumber(aimM2.Smooth) or 1, 0.05, 1)
+		local smooth = safeClamp(tonumber(aimM2.Smooth) or 0.35, 0.05, 0.5)
 		pcall(function()
 			cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, targetPos), smooth)
 		end)
@@ -13071,7 +12950,7 @@ HanxKillerTools = (function()
 	end
 
 	function API.SetAimM2Smooth(v)
-		aimM2.Smooth = safeClamp(tonumber(v) or 1, 0.05, 1)
+		aimM2.Smooth = safeClamp(tonumber(v) or 0.35, 0.05, 0.5)
 	end
 
 	function API.SetAimM2(on)
@@ -13080,6 +12959,7 @@ HanxKillerTools = (function()
 		aimM2.On = on
 		if on then
 			aimM2.ActiveUntil = 0
+			if ensureManualReleaseInput then ensureManualReleaseInput() end
 			connectAimM2()
 			task.spawn(function()
 				local tries = 0
@@ -13110,11 +12990,29 @@ HanxKillerTools = (function()
 
 	-- ===== 4. AIMLOCK M1 KILLER (Aim Lock Legit) =====
 	local aimM1 = {
-		On = false, Distance = 700, Smooth = 1, Head = false, HoldMode = false, ZombieTarget = false,
+		On = false, Distance = 700, Smooth = 0.25, Head = false, HoldMode = false, ZombieTarget = false,
 		Conn = nil, Target = nil, LastDir = nil, Timer = 0, Holding = false,
 		InputInited = false, InputConns = {}, ButtonsHooked = {},
 		RoleKiller = false, RoleCheckT = 0,
 	}
+
+	local releaseInputInited = false
+	ensureManualReleaseInput = function()
+		if releaseInputInited then return end
+		releaseInputInited = true
+		pcall(function()
+			table.insert(aimM1.InputConns, UserInputService.InputChanged:Connect(function(input)
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+					if aimM1.On then
+						manualReleaseUntil = os.clock() + 1.2
+						aimM1.Target = nil
+						aimM1.LastDir = nil
+					end
+				end
+			end))
+		end)
+	end
 
 	-- Cache model zombie/SCP (sama seperti BolongHub)
 	local zombieList, zombieMap = {}, {}
@@ -13303,6 +13201,11 @@ HanxKillerTools = (function()
 		aimM1.Conn = RunService.RenderStepped:Connect(function(dt)
 			if not aimM1.On then return end
 			local now = os.clock()
+			if now < manualReleaseUntil then
+				aimM1.Target = nil
+				aimM1.LastDir = nil
+				return
+			end
 			if now - aimM1.RoleCheckT >= 0.5 then
 				aimM1.RoleCheckT = now
 				aimM1.RoleKiller = localIsKiller()
@@ -13364,7 +13267,7 @@ HanxKillerTools = (function()
 			local camCF = cam.CFrame
 			local camPos = camCF.Position
 			local look = camCF.LookVector
-			local smooth = safeClamp(tonumber(aimM1.Smooth) or 1, 0.01, 1)
+			local smooth = safeClamp(tonumber(aimM1.Smooth) or 0.25, 0.01, 0.5)
 			local want = targetPos - camPos
 			local camDist = want.Magnitude
 			local targetDist = (targetPos - hrp.Position).Magnitude
@@ -13484,7 +13387,7 @@ HanxKillerTools = (function()
 		aimM1.Distance = safeClamp(tonumber(v) or 700, 20, 700)
 	end
 	function API.SetAimM1Smooth(v)
-		aimM1.Smooth = safeClamp(tonumber(v) or 1, 0.01, 1)
+		aimM1.Smooth = safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
 	end
 	function API.SetAimM1Head(v)
 		aimM1.Head = (v == true)
@@ -13506,6 +13409,7 @@ HanxKillerTools = (function()
 			return
 		end
 		ensureHoldInputs()
+		if ensureManualReleaseInput then ensureManualReleaseInput() end
 		if aimM1.ZombieTarget then ensureZombieCache() end
 		aimM1.On = on
 		if on then
@@ -13901,15 +13805,12 @@ Callbacks["Killer / AntiLoop"] = function(v)
 	FeatureState.KillerAntiLoop = (v == true)
 	if HanxKillerTools then HanxKillerTools.SetAntiLoop(FeatureState.KillerAntiLoop) end
 end
-Callbacks["Killer / DropPallets"] = function()
-	if HanxKillerTools then pcall(HanxKillerTools.DropAllPallets) end
-end
 Callbacks["Killer / AimM1Distance"] = function(v)
 	FeatureState.KillerAimM1Distance = safeClamp(tonumber(v) or 700, 20, 700)
 	if HanxKillerTools then HanxKillerTools.SetAimM1Distance(FeatureState.KillerAimM1Distance) end
 end
 Callbacks["Killer / AimM1Smooth"] = function(v)
-	FeatureState.KillerAimM1Smooth = safeClamp(tonumber(v) or 1, 0.01, 1)
+	FeatureState.KillerAimM1Smooth = safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
 	if HanxKillerTools then HanxKillerTools.SetAimM1Smooth(FeatureState.KillerAimM1Smooth) end
 end
 Callbacks["Killer / AimM1Head"] = function(v)
@@ -13936,7 +13837,7 @@ Callbacks["Killer / AimM1"] = function(v)
 	end
 end
 Callbacks["Killer / AimM2Smooth"] = function(v)
-	FeatureState.KillerAimM2Smooth = safeClamp(tonumber(v) or 1, 0.05, 1)
+	FeatureState.KillerAimM2Smooth = safeClamp(tonumber(v) or 0.35, 0.05, 0.5)
 	if HanxKillerTools then HanxKillerTools.SetAimM2Smooth(FeatureState.KillerAimM2Smooth) end
 end
 Callbacks["Killer / AimM2"] = function(v)
