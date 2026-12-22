@@ -14189,25 +14189,33 @@ HanxKillerTools = (function()
 
 	-- ===== 6. ANTI STUN (KILLER) =====
 	-- Deteksi stun (animasi + atribut + remote Parry/Dagger/TOF/WallHit) lalu lepas
-	-- kuncinya di sisi klien. Tidak mengubah kecepatan: hanya melepas kunci gerak.
+	-- kuncinya di sisi klien. Kecepatan tidak dinaikkan: kalau game mengunci ke 0,
+	-- hanya dikembalikan ke kecepatan normal yang tercatat sebelum stun.
 	local antiStun = {
 		On = false, Gen = 0, Hooked = false,
-		Conns = {}, Char = nil, LastHealth = nil,
+		Conns = {}, Char = nil, LastHealth = nil, PrevWalk = nil, PrevJump = nil,
 		Until = { Pallet = 0, Parry = 0, Tof = 0, Wall = 0 },
 		Opt = { Pallet = true, Parry = true, Tof = true, Wall = true },
 	}
 
+	-- Hanya animasi stun yang jelas (jangan pakai kata umum seperti ragdoll/knockdown
+	-- karena bisa ikut kena animasi angkat survivor / hancurkan pallet).
 	local STUN_ANIM_PARTS = {
 		{ "wallhit", "Wall" }, { "wipe", "Wall" }, { "machete", "Wall" },
-		{ "parri", "Parry" }, { "dagger", "Parry" },
+		{ "parri", "Parry" },
 		{ "stun", "Pallet" },
-		{ "stagger", "Pallet" }, { "grogg", "Pallet" }, { "dizzy", "Pallet" }, { "ragdoll", "Pallet" }, { "knockdown", "Pallet" },
 	}
+	-- Atribut yang dipakai untuk MENDETEKSI stun.
 	local STUN_ATTR_LIST = {
-		{ "MovementLocked", "Pallet" }, { "Stunned", "Pallet" }, { "IsStunned", "Pallet" },
-		{ "Stun", "Pallet" }, { "StunActive", "Pallet" }, { "HitStun", "Pallet" },
-		{ "Dizzy", "Pallet" }, { "Frozen", "Pallet" }, { "Rooted", "Pallet" }, { "Immobile", "Pallet" },
-		{ "Parried", "Parry" }, { "IsParried", "Parry" },
+		{ "Stunned", "Pallet" }, { "IsStunned", "Pallet" }, { "Stun", "Pallet" },
+		{ "StunActive", "Pallet" }, { "Parried", "Parry" }, { "IsParried", "Parry" },
+	}
+	-- Atribut yang dibersihkan saat stun benar-benar terdeteksi (untuk melepas kunci).
+	-- MovementLocked / Immobile / Rooted / Frozen juga dipakai game untuk angkat survivor,
+	-- jadi atribut ini TIDAK dipakai sebagai pemicu.
+	local STUN_CLEAR_ATTRS = {
+		"Stunned", "IsStunned", "Stun", "StunActive", "Parried", "IsParried",
+		"MovementLocked", "HitStun", "Dizzy", "Frozen", "Rooted", "Immobile",
 	}
 
 	local function channelOn(ch)
@@ -14275,18 +14283,40 @@ HanxKillerTools = (function()
 	local function clearStunAttrs(char, hum)
 		for _, inst in ipairs({ char, hum }) do
 			if inst then
-				for _, row in ipairs(STUN_ATTR_LIST) do
+				for _, name in ipairs(STUN_CLEAR_ATTRS) do
 					pcall(function()
-						local v = inst:GetAttribute(row[1])
+						local v = inst:GetAttribute(name)
 						if v == true then
-							inst:SetAttribute(row[1], false)
+							inst:SetAttribute(name, false)
 						elseif type(v) == "number" and v > 0 then
-							inst:SetAttribute(row[1], 0)
+							inst:SetAttribute(name, 0)
 						end
 					end)
 				end
 			end
 		end
+	end
+
+	-- Jangan sentuh apa pun saat killer sedang angkat survivor / digendong / hooked / down.
+	-- Kalau tidak, kamera angkat survivor bisa macet di tempat.
+	local function killerBusy(char)
+		for _, a in ipairs({ "IsCarried", "IsHooked", "Knocked", "Carrying", "IsCarrying", "IsGrabbing" }) do
+			local ok, v = pcall(function() return char:GetAttribute(a) end)
+			if ok and v == true then return true end
+		end
+		local okP, plrs = pcall(function() return game:GetService("Players") end)
+		if okP and plrs then
+			for _, plr in ipairs(plrs:GetPlayers()) do
+				if plr ~= LocalPlayer then
+					local c = plr.Character
+					if c then
+						local ok, v = pcall(function() return c:GetAttribute("IsCarried") end)
+						if ok and v == true then return true end
+					end
+				end
+			end
+		end
+		return false
 	end
 
 	local function antiStunTick()
@@ -14303,6 +14333,7 @@ HanxKillerTools = (function()
 			markStun(1.5, "Tof")
 		end
 		antiStun.LastHealth = hum.Health
+		if killerBusy(char) then return end
 		local now = tick()
 		local tracks = findStunTracks(hum)
 		local stunned = false
@@ -14321,6 +14352,16 @@ HanxKillerTools = (function()
 			end
 		end
 		if not stunned then
+			-- catat kecepatan normal sebelum stun (abaikan saat ada speedboost)
+			pcall(function()
+				local ws = hum.WalkSpeed
+				local sb = tonumber(char:GetAttribute("speedboost")) or 1
+				if ws > 0.05 and ws <= 100 and sb <= 1.05 then antiStun.PrevWalk = ws end
+				if hum.UseJumpPower then
+					local jp = hum.JumpPower
+					if jp > 0.05 and jp <= 200 then antiStun.PrevJump = jp end
+				end
+			end)
 			return
 		end
 		-- 1. hapus status stun di karakter & humanoid (sisi klien)
@@ -14330,8 +14371,17 @@ HanxKillerTools = (function()
 			local t = activeTracks[i]
 			pcall(function() t:Stop(0) end)
 		end
-		-- 3. lepas state terkunci TANPA menyentuh WalkSpeed / JumpPower (tidak ada speed hack)
+		-- 3. kalau game mengunci kecepatan ke 0 saat stun, kembalikan ke kecepatan normal
+		--    yang tercatat sebelum stun (bukan speed hack / tidak menambah kecepatan)
 		pcall(function()
+			if hum.WalkSpeed <= 0.05 then
+				local pw = tonumber(antiStun.PrevWalk)
+				if pw and pw > 0.05 then hum.WalkSpeed = pw end
+			end
+			if hum.UseJumpPower and hum.JumpPower <= 0.05 then
+				local pj = tonumber(antiStun.PrevJump)
+				if pj and pj > 0.05 then hum.JumpPower = pj end
+			end
 			if hum.PlatformStand then hum.PlatformStand = false end
 		end)
 		-- 4. kalau humanoid dilempar ke state terkunci (ragdoll / jatuh / platform), paksa bangun
@@ -14362,9 +14412,8 @@ HanxKillerTools = (function()
 		local KEYWORDS = {
 			{ "stun", "Pallet", 2.5 },
 			{ "parry", "Parry", 4 }, { "parried", "Parry", 4 }, { "dagger", "Parry", 2.5 },
-			{ "twist", "Tof", 1.5 }, { "tof", "Tof", 1.5 }, { "ragdoll", "Tof", 2 }, { "knock", "Tof", 2 },
+			{ "twist", "Tof", 1.5 }, { "tof", "Tof", 1.5 },
 			{ "wallhit", "Wall", 2.5 }, { "wipe", "Wall", 2.5 }, { "machete", "Wall", 2.5 },
-			{ "freeze", "Pallet", 2 }, { "grogg", "Pallet", 2 }, { "dizzy", "Pallet", 2 },
 		}
 		local function bindEvent(ev)
 			if not ev:IsA("RemoteEvent") then return end
@@ -14437,6 +14486,8 @@ HanxKillerTools = (function()
 			for k in pairs(antiStun.Until) do antiStun.Until[k] = 0 end
 			antiStun.Char = nil
 			antiStun.LastHealth = nil
+			antiStun.PrevWalk = nil
+			antiStun.PrevJump = nil
 			pcall(setupAntiStunHooks)
 			local gen = antiStun.Gen
 			task.spawn(function()
