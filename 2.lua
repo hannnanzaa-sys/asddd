@@ -406,6 +406,11 @@ local FeatureState = {
 	AutoParryV2VipTraceLen  = 50,
 	NoFallDamage            = false,
 	AntiSlowVault           = false,
+	FakePerksEnable         = false,
+	FakePerkCooldown        = 10,
+	FakePerkQuickRecovery   = false,
+	FakePerkPerfectLanding  = false,
+	FakePerkAdrenalineRush  = false,
 	AutoRun                 = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
@@ -972,6 +977,11 @@ do
 			AutoParryV2FreeTraceLen = safeClamp(tonumber(FeatureState.AutoParryV2FreeTraceLen) or 50, 10, 100),
 			NoFallDamage = FeatureState.NoFallDamage == true,
 			AntiSlowVault = FeatureState.AntiSlowVault == true,
+			FakePerksEnable = FeatureState.FakePerksEnable == true,
+			FakePerkCooldown = safeClamp(tonumber(FeatureState.FakePerkCooldown) or 10, 0, 60),
+			FakePerkQuickRecovery = FeatureState.FakePerkQuickRecovery == true,
+			FakePerkPerfectLanding = FeatureState.FakePerkPerfectLanding == true,
+			FakePerkAdrenalineRush = FeatureState.FakePerkAdrenalineRush == true,
 			AutoRun = FeatureState.AutoRun == true,
 			AutoDodgeCrouch = FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = FeatureState.AutoDodgeSpear == true,
@@ -1214,6 +1224,11 @@ do
 		FeatureState.AutoParryV2VipTraceLen = safeClamp(tonumber(data.AutoParryV2VipTraceLen) or 50, 10, 100)
 		FeatureState.NoFallDamage = (data.NoFallDamage == true)
 		FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
+		FeatureState.FakePerksEnable = (data.FakePerksEnable == true)
+		FeatureState.FakePerkCooldown = safeClamp(tonumber(data.FakePerkCooldown) or 10, 0, 60)
+		FeatureState.FakePerkQuickRecovery = (data.FakePerkQuickRecovery == true)
+		FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
+		FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
 		FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
 		FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
@@ -1319,6 +1334,11 @@ do
 		invokeCallback("Survivor / AutoParryV2Vip", vip and FeatureState.AutoParryV2VipEnable == true)
 		invokeCallback("Survivor / NoFallDamage", FeatureState.NoFallDamage == true)
 		invokeCallback("Survivor / AntiSlowVault", FeatureState.AntiSlowVault == true)
+		invokeCallback("Survivor / FP_Cooldown", FeatureState.FakePerkCooldown)
+		invokeCallback("Survivor / FP_QuickRecovery", FeatureState.FakePerkQuickRecovery)
+		invokeCallback("Survivor / FP_PerfectLanding", FeatureState.FakePerkPerfectLanding)
+		invokeCallback("Survivor / FP_AdrenalineRush", FeatureState.FakePerkAdrenalineRush)
+		invokeCallback("Survivor / FakePerks", FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", FeatureState.AutoRun == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", FeatureState.AutoDodgeCrouchRange)
 		invokeCallback("Survivor / AutoDodgeCrouchHold", FeatureState.AutoDodgeCrouchHold)
@@ -2538,6 +2558,9 @@ local ID_DICT = {
 	["ESP Generator"] = "ESP Generator", ["ESP Pallet"] = "ESP Pallet", ["ESP Vault"] = "ESP Vault",
 	["ESP SCP"] = "ESP SCP", ["ESP Bear Trap"] = "ESP Bear Trap",
 	["FPS Booster"] = "FPS Booster", ["Ping Booster"] = "Ping Booster", ["Moonwalk V1"] = "Moonwalk V1",
+	["Fake Perks"] = "Fake Perks", ["Perk Cooldown"] = "Cooldown Perk",
+	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush",
+	["Simulasi efek perk (cooldown + buff speed) • FREE"] = "Simulasi efek perk (cooldown + buff speed) • FREE",
 	["Moonwalk V2"] = "Moonwalk V2", ["TOF FOV Aim"] = "TOF FOV Aim", ["Twist of Fate • Skill Check"] = "Twist of Fate • Skill Check",
 	["Auto Parry V2 (Free)"] = "Auto Parry V2 (Gratis)", ["Auto Parry V2 (VIP)"] = "Auto Parry V2 (VIP)",
 	["TOF VIP Omni-Aim"] = "TOF VIP Omni-Aim", ["Auto Dagger"] = "Auto Dagger",
@@ -12207,6 +12230,308 @@ HanxNoFallDamage = (function()
 end)()
 
 -- ============================================================================
+-- HANX FAKE PERKS -- logic sama dengan BolongHub: Perk Cooldown, Quick Recovery,
+-- Perfect Landing, Adrenaline Rush (speed boost lewat attribute speedboost)
+-- ============================================================================
+HanxFakePerks = (function()
+	local CollectionService = game:GetService("CollectionService")
+	local API = {
+		Enabled = false,
+		Cooldown = 10,
+		On = {},
+		Buffs = {},
+		Conns = {},
+		LastEnd = 0,
+		MinFallTime = 0.25,
+		MinFallDrop = 3,
+		VaultWindow = 1,
+	}
+
+	local function getUserGui()
+		return LocalPlayer:FindFirstChild("PlayerGui")
+	end
+
+	local function isKiller()
+		local team = ""
+		pcall(function()
+			team = LocalPlayer.Team and string.lower(tostring(LocalPlayer.Team.Name)) or ""
+		end)
+		if string.find(team, "killer", 1, true) then return true end
+		local char = LocalPlayer.Character
+		if char then
+			local ok, k = pcall(function() return char:GetAttribute("IsKiller") end)
+			if ok and k == true then return true end
+		end
+		return false
+	end
+
+	local function totalBuff()
+		local total = 0
+		local now = tick()
+		for _, b in pairs(API.Buffs or {}) do
+			if now < b.endTime then
+				total = total + b.amt
+			end
+		end
+		return total
+	end
+
+	local function applySpeed()
+		if isKiller() then return end
+		local char = LocalPlayer.Character
+		local total = totalBuff()
+		if char then
+			pcall(function()
+				char:SetAttribute("speedboost", total > 0 and 1 + total / 14 or 1)
+			end)
+		end
+	end
+
+	local function notifyBuff(name, amt, dur)
+		pcall(function()
+			local pg = getUserGui()
+			if not pg then return end
+			local gui = pg:FindFirstChild("HanxFakePerksToast")
+			if not gui then
+				gui = Instance.new("ScreenGui")
+				gui.Name = "HanxFakePerksToast"
+				gui.ResetOnSpawn = false
+				gui.IgnoreGuiInset = true
+				gui.Parent = pg
+			end
+			local old = gui:FindFirstChild("Toast")
+			if old then old:Destroy() end
+			local lbl = Instance.new("TextLabel")
+			lbl.Name = "Toast"
+			lbl.BackgroundColor3 = Color3.fromRGB(18, 18, 30)
+			lbl.BackgroundTransparency = 0.12
+			lbl.BorderSizePixel = 0
+			lbl.Size = UDim2.fromOffset(330, 44)
+			lbl.Position = UDim2.new(0.5, -165, 1, -150)
+			lbl.Text = "[Fake Perks] " .. name .. " Aktif! +" .. math.floor(amt / 14 * 100) .. "% Speed (" .. dur .. "s)"
+			lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = 13
+			lbl.TextWrapped = true
+			lbl.Parent = gui
+			task.delay(2.4, function()
+				if lbl and lbl.Parent then lbl:Destroy() end
+			end)
+		end)
+	end
+
+	local function tryBuff(name, amt, dur)
+		if isKiller() then return end
+		if API.Buffs[name] then return end
+		if tick() - API.LastEnd < (API.Cooldown or 10) and next(API.Buffs) == nil then return end
+		API.Buffs[name] = { amt = amt, endTime = tick() + dur }
+		if name == "PerfectLanding" then
+			API.PLAnnounced = false
+		end
+		applySpeed()
+		notifyBuff(name, amt, dur)
+	end
+
+	local function disconnect(name)
+		local list = API.Conns[name]
+		if list then
+			for _, c in ipairs(list) do
+				pcall(function() c:Disconnect() end)
+			end
+			API.Conns[name] = nil
+		end
+	end
+
+	local function addConn(name, conn)
+		if conn == nil then return end
+		if not API.Conns[name] then API.Conns[name] = {} end
+		table.insert(API.Conns[name], conn)
+	end
+
+	local function onCharacter(name, fn)
+		addConn(name, LocalPlayer.CharacterAdded:Connect(fn))
+		local cur = LocalPlayer.Character
+		if cur then pcall(fn, cur) end
+	end
+
+	function API.MarkVault()
+		API.VaultUntil = tick() + (API.VaultWindow or 1)
+	end
+
+	local function isDoingAction()
+		local char = LocalPlayer.Character
+		if not char then return false end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if root and CollectionService:HasTag(root, "doing action") then
+			return true
+		end
+		return false
+	end
+
+	function API.IsVaultNow()
+		if (API.VaultUntil or 0) > tick() then return true end
+		local char = LocalPlayer.Character
+		if not char then return true end
+		local checkInterrable = char:FindFirstChild("CheckInterrable")
+		if checkInterrable and checkInterrable:GetAttribute("isVaulting") then return true end
+		if isDoingAction() then return true end
+		if char:GetAttribute("IsHooked") or char:GetAttribute("IsCarried") then return true end
+		return false
+	end
+
+	if not API.VaultHooked then
+		API.VaultHooked = true
+		pcall(function()
+			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+			local window = remotes and remotes:FindFirstChild("Window")
+			local vaultEvent = window and window:FindFirstChild("VaultEvent")
+			if vaultEvent and vaultEvent.OnClientEvent then
+				API.VaultConn = vaultEvent.OnClientEvent:Connect(function()
+					API.VaultUntil = tick() + (API.VaultWindow or 1)
+				end)
+			end
+		end)
+	end
+
+	function API.SetCooldown(v)
+		API.Cooldown = math.clamp(tonumber(v) or 10, 0, 60)
+	end
+
+	function API.SetPerk(name, state)
+		if not API.Enabled then state = false end
+		API.On[name] = state and true or false
+		if not state then
+			disconnect(name)
+			API.Buffs[name] = nil
+			if name == "PerfectLanding" then
+				API.PLAnnounced = false
+			end
+			applySpeed()
+			return
+		end
+		if name == "QuickRecovery" then
+			local function onEvent(_, sprintFlag)
+				if not API.On.QuickRecovery then return end
+				if sprintFlag ~= true then return end
+				tryBuff("QuickRecovery", 5.6, 3)
+			end
+			pcall(function()
+				local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+				local window = remotes and remotes:FindFirstChild("Window")
+				local vaultBindable = window and window:FindFirstChild("Vaultbindable")
+				if vaultBindable and vaultBindable:IsA("BindableEvent") then
+					addConn(name, vaultBindable.Event:Connect(onEvent))
+				end
+			end)
+		elseif name == "PerfectLanding" then
+			onCharacter(name, function(ch)
+				local hum = ch:FindFirstChildOfClass("Humanoid")
+				if not hum then return end
+				local root = ch:FindFirstChild("HumanoidRootPart")
+				API.WasFalling = false
+				API.FallStart = 0
+				API.FallY = 0
+				addConn(name, hum.StateChanged:Connect(function(_, new)
+					if not API.On.PerfectLanding then return end
+					if new == Enum.HumanoidStateType.Freefall then
+						API.WasFalling = true
+						API.FallStart = tick()
+						API.FallY = root and root.Position.Y or 0
+					elseif API.WasFalling and (new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running) then
+						API.WasFalling = false
+						if API.IsVaultNow() then return end
+						if tick() - (API.FallStart or 0) < (API.MinFallTime or 0.25) then return end
+						if root then
+							local drop = (API.FallY or root.Position.Y) - root.Position.Y
+							if drop < (API.MinFallDrop or 3) then return end
+						end
+						tryBuff("PerfectLanding", 5.6, 3)
+					elseif API.WasFalling and (new == Enum.HumanoidStateType.Swimming or new == Enum.HumanoidStateType.Climbing or new == Enum.HumanoidStateType.Physics or new == Enum.HumanoidStateType.Seated) then
+						API.WasFalling = false
+					end
+				end))
+			end)
+		elseif name == "AdrenalineRush" then
+			onCharacter(name, function(ch)
+				local hum = ch:FindFirstChildOfClass("Humanoid")
+				if not hum then return end
+				local lastHealth = hum.Health
+				addConn(name, hum.HealthChanged:Connect(function(newHP)
+					if API.On.AdrenalineRush and newHP < lastHealth and newHP <= 50 and newHP > 0 then
+						tryBuff("AdrenalineRush", 4, 5)
+					end
+					lastHealth = newHP
+				end))
+			end)
+		end
+	end
+
+	function API.Set(on)
+		on = (on == true)
+		if API.Enabled == on then return end
+		API.Enabled = on
+		if not on then
+			for name, active in pairs(API.On) do
+				if active then pcall(API.SetPerk, name, false) end
+			end
+			API.On = {}
+			for name in pairs(API.Conns) do disconnect(name) end
+			API.Buffs = {}
+			applySpeed()
+		end
+	end
+
+	function API.ReArm()
+		for name, active in pairs(API.On or {}) do
+			if active then
+				pcall(API.SetPerk, name, false)
+				pcall(API.SetPerk, name, true)
+			end
+		end
+	end
+
+	if not API.LoopStarted then
+		API.LoopStarted = true
+		local acc = 0
+		RunService.Heartbeat:Connect(function(dt)
+			acc = acc + dt
+			if acc < 0.1 then return end
+			acc = 0
+			if next(API.Buffs) == nil then return end
+			local now = tick()
+			local ended = false
+			for k, b in pairs(API.Buffs) do
+				if now >= b.endTime then
+					API.Buffs[k] = nil
+					ended = true
+				end
+			end
+			if ended and next(API.Buffs) == nil then
+				API.LastEnd = now
+			end
+			local pl = API.Buffs.PerfectLanding
+			if pl and now < pl.endTime then
+				local char = LocalPlayer.Character
+				if char then
+					pcall(function()
+						if char:GetAttribute("MovementLocked") then
+							char:SetAttribute("MovementLocked", false)
+							if not API.PLAnnounced then
+								API.PLAnnounced = true
+							end
+						end
+					end)
+				end
+			end
+			applySpeed()
+		end)
+	end
+
+	SharedEnv.HanxFakePerks = API
+	return API
+end)()
+
+-- ============================================================================
 -- HANX AUTO RUN (PC ONLY) -- otomatis lari terus; di HP tidak aktif (lihat API.Set)
 -- ============================================================================
 HanxAutoRun = (function()
@@ -14650,6 +14975,44 @@ local function buildSurvivor()
 		FeatureState.NoFallDamage = (v == true)
 		if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
 	end
+	local function fpSyncPerks()
+		if not HanxFakePerks then return end
+		if FeatureState.FakePerksEnable then HanxFakePerks.Set(true) end
+		HanxFakePerks.SetPerk("QuickRecovery", FeatureState.FakePerkQuickRecovery == true)
+		HanxFakePerks.SetPerk("PerfectLanding", FeatureState.FakePerkPerfectLanding == true)
+		HanxFakePerks.SetPerk("AdrenalineRush", FeatureState.FakePerkAdrenalineRush == true)
+		if not FeatureState.FakePerksEnable then HanxFakePerks.Set(false) end
+	end
+	local function fpSubToggle(field, perk, v)
+		FeatureState[field] = isOn(v)
+		if FeatureState[field] then
+			FeatureState.FakePerksEnable = true
+			if HanxFakePerks then HanxFakePerks.Set(true) end
+		end
+		if HanxFakePerks then HanxFakePerks.SetPerk(perk, FeatureState[field]) end
+	end
+	Callbacks["Survivor / FakePerks"] = function(v)
+		FeatureState.FakePerksEnable = isOn(v)
+		if not FeatureState.FakePerksEnable then
+			FeatureState.FakePerkQuickRecovery = false
+			FeatureState.FakePerkPerfectLanding = false
+			FeatureState.FakePerkAdrenalineRush = false
+		end
+		fpSyncPerks()
+	end
+	Callbacks["Survivor / FP_Cooldown"] = function(v)
+		FeatureState.FakePerkCooldown = safeClamp(tonumber(v) or 10, 0, 60)
+		if HanxFakePerks then HanxFakePerks.SetCooldown(FeatureState.FakePerkCooldown) end
+	end
+	Callbacks["Survivor / FP_QuickRecovery"] = function(v)
+		fpSubToggle("FakePerkQuickRecovery", "QuickRecovery", v)
+	end
+	Callbacks["Survivor / FP_PerfectLanding"] = function(v)
+		fpSubToggle("FakePerkPerfectLanding", "PerfectLanding", v)
+	end
+	Callbacks["Survivor / FP_AdrenalineRush"] = function(v)
+		fpSubToggle("FakePerkAdrenalineRush", "AdrenalineRush", v)
+	end
 	Callbacks["Survivor / AutoParryV2Vip"] = function(v)
 		FeatureState.AutoParryV2VipEnable = (v == true) and isVipUnlocked()
 		if HanxAutoParryV2 then HanxAutoParryV2.SetVip(FeatureState.AutoParryV2VipEnable) end
@@ -16675,6 +17038,41 @@ local function buildSurvivor()
 			FeatureState.NoFallDamage = (v == true)
 			if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
 		end,
+	})
+
+	local fakePerkSec = sectionCard(GUIRefs.LeftColumn, "FAKE PERKS")
+	addFeatureRow(fakePerkSec, {
+		Title = "Fake Perks",
+		Subtitle = "Simulasi efek perk (cooldown + buff speed) • FREE",
+		Icon = "zap",
+		Key = "Survivor / FakePerks",
+		Vip = false,
+		SyncKey = "FakePerksEnable",
+		GetState = function() return FeatureState.FakePerksEnable == true end,
+		OnToggle = function(v)
+			FeatureState.FakePerksEnable = (v == true)
+			if not FeatureState.FakePerksEnable then
+				FeatureState.FakePerkQuickRecovery = false
+				FeatureState.FakePerkPerfectLanding = false
+				FeatureState.FakePerkAdrenalineRush = false
+			end
+			if HanxFakePerks then
+				if FeatureState.FakePerksEnable then
+					HanxFakePerks.Set(true)
+					HanxFakePerks.SetPerk("QuickRecovery", FeatureState.FakePerkQuickRecovery == true)
+					HanxFakePerks.SetPerk("PerfectLanding", FeatureState.FakePerkPerfectLanding == true)
+					HanxFakePerks.SetPerk("AdrenalineRush", FeatureState.FakePerkAdrenalineRush == true)
+				else
+					HanxFakePerks.Set(false)
+				end
+			end
+		end,
+		Controls = {
+			{ Type = "slider", Label = "Perk Cooldown", Min = 0, Max = 60, Default = 10, Suffix = " s", Key = "Survivor / FP_Cooldown", GetState = function() return FeatureState.FakePerkCooldown or 10 end },
+			{ Type = "toggle", Label = "Quick Recovery", Default = false, Key = "Survivor / FP_QuickRecovery", GetState = function() return FeatureState.FakePerkQuickRecovery == true end },
+			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return FeatureState.FakePerkPerfectLanding == true end },
+			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return FeatureState.FakePerkAdrenalineRush == true end },
+		},
 	})
 
 	local ap2FreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY V2 (FREE)")
