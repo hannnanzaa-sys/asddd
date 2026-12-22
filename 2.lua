@@ -314,6 +314,7 @@ local FeatureState = {
 	KillerAimM2        = false,
 	KillerAimM2Smooth  = 0.35,
 	KillerPerksInfo    = false,
+	KillerAntiStun     = false,
 	AntiAFK            = false,
 	BoostFPS           = false,
 	PingBooster        = false,
@@ -935,6 +936,7 @@ do
 			KillerAimM2 = FeatureState.KillerAimM2 == true,
 			KillerAimM2Smooth = safeClamp(tonumber(FeatureState.KillerAimM2Smooth) or 0.35, 0.05, 0.5),
 			KillerPerksInfo = FeatureState.KillerPerksInfo == true,
+			KillerAntiStun = FeatureState.KillerAntiStun == true,
 			CamDBD = FeatureState.CamDBD == true,
 			CamDBDSide = FeatureState.CamDBDSide or 1,
 			CamDBDSideOffset = FeatureState.CamDBDSideOffset or 2.6,
@@ -1165,6 +1167,7 @@ do
 		FeatureState.KillerAimM2 = (data.KillerAimM2 == true)
 		FeatureState.KillerAimM2Smooth = safeClamp(tonumber(data.KillerAimM2Smooth) or 0.35, 0.05, 0.5)
 		FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
+		FeatureState.KillerAntiStun = (data.KillerAntiStun == true)
 		FeatureState.CamDBD = (data.CamDBD == true)
 		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
 		FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
@@ -1341,6 +1344,7 @@ do
 		invokeCallback("Killer / AimM2Smooth", FeatureState.KillerAimM2Smooth)
 		invokeCallback("Killer / AimM2", FeatureState.KillerAimM2)
 		invokeCallback("Killer / PerksInfo", FeatureState.KillerPerksInfo)
+		invokeCallback("Killer / AntiStun", FeatureState.KillerAntiStun)
 		
 		-- Terapkan setting halaman Visuals (toggle + slider + warna).
 		local viz = (type(data.Visuals) == "table") and data.Visuals or nil
@@ -2532,6 +2536,8 @@ local ID_DICT = {
 	["FPS Booster"] = "FPS Booster", ["Ping Booster"] = "Ping Booster", ["Moonwalk V1"] = "Moonwalk V1",
 	["Fake Perks"] = "Fake Perks", ["Perk Cooldown"] = "Cooldown Perk",
 	["KILLER TOOLS"] = "ALAT KILLER", ["Anti Blind"] = "Anti Blind", ["Anti Looping"] = "Anti Looping",
+	["Anti Stun (Killer)"] = "Anti Stun (Killer)",
+	["Detect stun animation & keep moving • FREE"] = "Deteksi animasi stun & tetap bisa gerak • FREE",
 	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
 	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
 	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
@@ -10835,6 +10841,16 @@ local function buildKiller()
 	})
 
 	addFeatureRow(kTools, {
+		Title = "Anti Stun (Killer)",
+		Subtitle = "Detect stun animation & keep moving • FREE",
+		Icon = "shield",
+		Key = "Killer / AntiStun",
+		Vip = false,
+		SyncKey = "KillerAntiStun",
+		GetState = function() return FeatureState.KillerAntiStun == true end,
+	})
+
+	addFeatureRow(kTools, {
 		Title = "Aimlock M1 Killer",
 		Subtitle = "Lock camera to chosen target • tap target panel • FREE",
 		Icon = "crosshair",
@@ -14142,10 +14158,140 @@ HanxKillerTools = (function()
 		end
 	end
 
+	-- ===== 6. ANTI STUN (KILLER) =====
+	-- Deteksi animasi stun di karakter sendiri lalu lepas kuncinya di sisi klien:
+	-- hapus atribut stun, hentikan animasi stun, kembalikan WalkSpeed/JumpPower.
+	local antiStun = { On = false, Gen = 0, BaseWalk = 16, BaseJump = 50, HasBase = false }
+
+	local STUN_ANIM_NAMES = {
+		["stun"] = true, ["stunned"] = true, ["stunanimation"] = true, ["stunanim"] = true,
+		["wallhitstun"] = true, ["wallhitstun2"] = true, ["wipemachete"] = true,
+		["parried"] = true, ["stunover"] = true,
+	}
+
+	local function isStunAnimName(n)
+		if type(n) ~= "string" or n == "" then return false end
+		local s = string.lower(n)
+		s = string.gsub(s, "%s+", "")
+		if STUN_ANIM_NAMES[s] then return true end
+		if string.find(s, "stun", 1, true) then return true end
+		return false
+	end
+
+	local function findStunTracks(hum)
+		local out = {}
+		if not hum then return out end
+		local okA, anim = pcall(function() return hum:FindFirstChildOfClass("Animator") end)
+		if not okA or not anim then return out end
+		local okT, tracks = pcall(function() return anim:GetPlayingAnimationTracks() end)
+		if not okT or type(tracks) ~= "table" then return out end
+		for i = 1, #tracks do
+			local t = tracks[i]
+			local okI, playing = pcall(function() return t.IsPlaying end)
+			if okI and playing then
+				local nm = nil
+				pcall(function() nm = t.Name end)
+				if not isStunAnimName(nm) then
+					pcall(function()
+						if t.Animation then nm = t.Animation.Name end
+					end)
+				end
+				if isStunAnimName(nm) then out[#out + 1] = t end
+			end
+		end
+		return out
+	end
+
+	local function charStunned(char)
+		if not char then return false end
+		local ok, res = pcall(function()
+			if char:GetAttribute("MovementLocked") == true then return true end
+			if char:GetAttribute("Stunned") == true then return true end
+			if char:GetAttribute("IsStunned") == true then return true end
+			if char:GetAttribute("Stun") == true then return true end
+			return false
+		end)
+		return ok and res == true
+	end
+
+	local function clearStunAttrs(char)
+		pcall(function()
+			if char:GetAttribute("MovementLocked") == true then char:SetAttribute("MovementLocked", false) end
+		end)
+		pcall(function()
+			if char:GetAttribute("Stunned") == true then char:SetAttribute("Stunned", false) end
+		end)
+		pcall(function()
+			if char:GetAttribute("IsStunned") == true then char:SetAttribute("IsStunned", false) end
+		end)
+		pcall(function()
+			if char:GetAttribute("Stun") ~= nil then char:SetAttribute("Stun", false) end
+		end)
+	end
+
+	local function antiStunTick()
+		local char = LocalPlayer.Character
+		if not char or not char.Parent then return end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		local tracks = findStunTracks(hum)
+		local stunned = (#tracks > 0) or charStunned(char)
+		if not stunned then
+			pcall(function()
+				if hum.WalkSpeed > 1 then
+					antiStun.BaseWalk = hum.WalkSpeed
+					antiStun.HasBase = true
+				end
+				if hum.UseJumpPower and hum.JumpPower > 1 then
+					antiStun.BaseJump = hum.JumpPower
+				end
+			end)
+			return
+		end
+		-- 1. hapus status stun di karakter (sisi klien)
+		clearStunAttrs(char)
+		-- 2. hentikan animasi stun
+		for i = 1, #tracks do
+			local t = tracks[i]
+			pcall(function() t:Stop(0) end)
+		end
+		-- 3. kembalikan kecepatan gerak & lepas kunci
+		pcall(function()
+			if hum.WalkSpeed <= 1 then hum.WalkSpeed = antiStun.BaseWalk or 16 end
+			if hum.UseJumpPower and hum.JumpPower <= 1 then hum.JumpPower = antiStun.BaseJump or 50 end
+			hum.PlatformStand = false
+		end)
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if root then
+			pcall(function()
+				if root.Anchored then root.Anchored = false end
+			end)
+		end
+	end
+
+	function API.SetAntiStun(on)
+		on = (on == true)
+		if antiStun.On == on then return end
+		antiStun.On = on
+		antiStun.Gen = antiStun.Gen + 1
+		if on then
+			local gen = antiStun.Gen
+			task.spawn(function()
+				while antiStun.On and antiStun.Gen == gen and not unloaded do
+					if localIsKiller() then
+						pcall(antiStunTick)
+					end
+					task.wait(1 / 30)
+				end
+			end)
+		end
+	end
+
 	-- ===== CLEANUP =====
 	function API.Destroy()
 		pcall(function() API.SetAntiBlind(false) end)
 		pcall(function() API.SetAntiLoop(false) end)
+		pcall(function() API.SetAntiStun(false) end)
 		pcall(function() API.SetAimM1(false) end)
 		pcall(function() API.SetAimM2(false) end)
 		pcall(function() API.SetPerksInfo(false) end)
@@ -14216,6 +14362,10 @@ end
 Callbacks["Killer / PerksInfo"] = function(v)
 	FeatureState.KillerPerksInfo = (v == true)
 	if HanxKillerTools then HanxKillerTools.SetPerksInfo(FeatureState.KillerPerksInfo) end
+end
+Callbacks["Killer / AntiStun"] = function(v)
+	FeatureState.KillerAntiStun = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStun(FeatureState.KillerAntiStun) end
 end
 
 -- ============================================================================
