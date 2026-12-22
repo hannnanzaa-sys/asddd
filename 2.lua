@@ -2552,7 +2552,7 @@ local ID_DICT = {
 	["FPS Booster"] = "FPS Booster", ["Ping Booster"] = "Ping Booster", ["Moonwalk V1"] = "Moonwalk V1",
 	["Fake Perks"] = "Fake Perks", ["Perk Cooldown"] = "Cooldown Perk",
 	["KILLER TOOLS"] = "ALAT KILLER", ["Anti Blind"] = "Anti Blind", ["Anti Looping"] = "Anti Looping",
-	["Anti Stun (Killer)"] = "Anti Stun (Killer)",
+	["Anti Stun"] = "Anti Stun",
 	["Detect stun animation & keep moving • FREE"] = "Deteksi animasi stun & tetap bisa gerak • FREE",
 	["Auto Parry (Dagger)"] = "Auto Parry (Dagger)",
 	["Wall Hit (nabrak)"] = "Tabrak Dinding (Wall Hit)",
@@ -10860,7 +10860,7 @@ local function buildKiller()
 	})
 
 	addFeatureRow(kTools, {
-		Title = "Anti Stun (Killer)",
+		Title = "Anti Stun",
 		Subtitle = "Detect stun animation & keep moving • FREE",
 		Icon = "shield",
 		Key = "Killer / AntiStun",
@@ -14191,7 +14191,7 @@ HanxKillerTools = (function()
 	-- Deteksi stun (animasi + atribut + remote Parry/Dagger/TOF/WallHit) lalu lepas
 	-- kuncinya di sisi klien. Tidak mengubah kecepatan: hanya melepas kunci gerak.
 	local antiStun = {
-		On = false, Gen = 0, BaseWalk = 16, BaseJump = 50, HasBase = false, Hooked = false,
+		On = false, Gen = 0, Hooked = false,
 		Conns = {}, Char = nil, LastHealth = nil,
 		Until = { Pallet = 0, Parry = 0, Tof = 0, Wall = 0 },
 		Opt = { Pallet = true, Parry = true, Tof = true, Wall = true },
@@ -14321,15 +14321,6 @@ HanxKillerTools = (function()
 			end
 		end
 		if not stunned then
-			pcall(function()
-				if hum.WalkSpeed > 1 and hum.WalkSpeed <= 40 then
-					antiStun.BaseWalk = hum.WalkSpeed
-					antiStun.HasBase = true
-				end
-				if hum.UseJumpPower and hum.JumpPower > 1 and hum.JumpPower <= 120 then
-					antiStun.BaseJump = hum.JumpPower
-				end
-			end)
 			return
 		end
 		-- 1. hapus status stun di karakter & humanoid (sisi klien)
@@ -14339,14 +14330,8 @@ HanxKillerTools = (function()
 			local t = activeTracks[i]
 			pcall(function() t:Stop(0) end)
 		end
-		-- 3. lepas kunci gerak TANPA speed hack: hanya pulihkan kalau kecepatan dikunci ke 0
+		-- 3. lepas state terkunci TANPA menyentuh WalkSpeed / JumpPower (tidak ada speed hack)
 		pcall(function()
-			if hum.WalkSpeed <= 0.05 then
-				hum.WalkSpeed = math.clamp(tonumber(antiStun.BaseWalk) or 16, 8, 40)
-			end
-			if hum.UseJumpPower and hum.JumpPower <= 0.05 then
-				hum.JumpPower = math.clamp(tonumber(antiStun.BaseJump) or 50, 20, 120)
-			end
 			if hum.PlatformStand then hum.PlatformStand = false end
 		end)
 		-- 4. kalau humanoid dilempar ke state terkunci (ragdoll / jatuh / platform), paksa bangun
