@@ -3984,12 +3984,15 @@ local function fpsClean(inst)
 	end
 end
 
+local fpsEffectClean
+
 local function fpsDrain()
 	local i = 1
 	local processed = 0
 	while fpsOn and i <= #fpsQueue do
-		fpsClean(fpsQueue[i])
-		fpsEffectClean(fpsQueue[i])
+		local inst = fpsQueue[i]
+		pcall(fpsClean, inst)
+		pcall(fpsEffectClean, inst)
 		i += 1
 		processed += 1
 		if processed % 150 == 0 then
@@ -4002,10 +4005,22 @@ end
 
 local function fpsScan(root)
 	if not root then return end
-	local ok, list = pcall(function() return root:GetDescendants() end)
-	if not ok or type(list) ~= "table" then return end
-	for i = 1, #list do
-		fpsQueue[#fpsQueue + 1] = list[i]
+	local stack = { root }
+	local count = 0
+	while #stack > 0 and fpsOn do
+		local node = table.remove(stack)
+		local ok, kids = pcall(function() return node:GetChildren() end)
+		if ok and type(kids) == "table" then
+			for i = 1, #kids do
+				local child = kids[i]
+				fpsQueue[#fpsQueue + 1] = child
+				stack[#stack + 1] = child
+			end
+		end
+		count += 1
+		if count % 60 == 0 then
+			task.wait()
+		end
 	end
 end
 
@@ -4025,7 +4040,7 @@ end
 -- [ANTI LAG KUAT] Efek pasca-render (bloom, blur, DOF, sun rays, color correction, clouds)
 -- dan kabut atmosfer dimatikan lewat properti. Objek tetap ada, nilai lama disimpan
 -- di fpsRemember dan dikembalikan saat Boost FPS dimatikan.
-local function fpsEffectClean(inst)
+fpsEffectClean = function(inst)
 	if not inst or fpsDone[inst] then return end
 	local ok, cn = pcall(function() return inst.ClassName end)
 	if not ok or type(cn) ~= "string" then return end
@@ -4049,6 +4064,7 @@ local function fpsTerrainOn()
 	pcall(function()
 		local t = workspace.Terrain
 		if t then
+			if t.Decoration ~= false then fpsRemember(t, "Decoration", false) end
 			if t.WaterWaveSize ~= 0 then fpsRemember(t, "WaterWaveSize", 0) end
 			if t.WaterReflectance ~= 0 then fpsRemember(t, "WaterReflectance", 0) end
 		end
@@ -4104,6 +4120,7 @@ local function fpsOnRun()
 	fpsLightingOn()
 	fpsTerrainOn()
 	fpsScan(workspace)
+	if not fpsOn then return end
 	-- Efek di Lighting + efek baru yang muncul (streaming) ikut dibersihkan otomatis.
 	pcall(function()
 		local lighting = game:GetService("Lighting")
@@ -4120,7 +4137,7 @@ local function fpsOnRun()
 	end))
 	table.insert(fpsConns, task.spawn(function()
 		while fpsOn and not unloaded do
-			if #fpsQueue > 0 then fpsDrain() end
+			if #fpsQueue > 0 then pcall(fpsDrain) end
 			task.wait(0.4)
 		end
 	end))
