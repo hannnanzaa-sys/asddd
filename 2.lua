@@ -2535,7 +2535,7 @@ local ID_DICT = {
 	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
 	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
 	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
-	["Lock camera to nearest survivor • move mouse/touch to release • FREE"] = "Kunci kamera ke survivor terdekat • gerakkan mouse/sentuh untuk lepas • FREE",
+	["Lock camera to survivor • move aim to switch target • FREE"] = "Kunci kamera ke survivor • geser aim untuk ganti target • FREE",
 	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
 	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
 	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
@@ -10836,7 +10836,7 @@ local function buildKiller()
 
 	addFeatureRow(kTools, {
 		Title = "Aimlock M1 Killer",
-		Subtitle = "Lock camera to nearest survivor • move mouse/touch to release • FREE",
+		Subtitle = "Lock camera to survivor • move aim to switch target • FREE",
 		Icon = "crosshair",
 		Key = "Killer / AimM1",
 		Vip = false,
@@ -12907,7 +12907,6 @@ HanxKillerTools = (function()
 
 	local function aimM2Loop()
 		if not aimM2.On then return end
-		if os.clock() < manualReleaseUntil then return end
 		if os.clock() > aimM2.ActiveUntil then return end
 		if not localIsKiller() then return end
 		local cam = workspace.CurrentCamera
@@ -12916,6 +12915,7 @@ HanxKillerTools = (function()
 		if not part then return end
 		local targetPos = part.Position
 		local smooth = safeClamp(tonumber(aimM2.Smooth) or 0.35, 0.05, 0.5)
+		if os.clock() < manualReleaseUntil then smooth = smooth * 0.4 end
 		pcall(function()
 			cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, targetPos), smooth)
 		end)
@@ -13004,10 +13004,8 @@ HanxKillerTools = (function()
 			table.insert(aimM1.InputConns, UserInputService.InputChanged:Connect(function(input)
 				local t = input.UserInputType
 				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
-					if aimM1.On then
-						manualReleaseUntil = os.clock() + 1.2
-						aimM1.Target = nil
-						aimM1.LastDir = nil
+					if aimM1.On or aimM2.On then
+						manualReleaseUntil = os.clock() + 0.6
 					end
 				end
 			end))
@@ -13169,6 +13167,10 @@ HanxKillerTools = (function()
 			end
 			return best
 		end
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position
+		local lookVec = cam and cam.CFrame.LookVector
+		local best, bestScore = nil, math.huge
 		local function consider(player)
 			if not player or not player:IsA("Player") then return end
 			local ch = player.Character
@@ -13179,8 +13181,21 @@ HanxKillerTools = (function()
 			local p = aimPartPos(ch)
 			if not p then return end
 			local d = (p - pos).Magnitude
-			if d < bestDist then
-				bestDist = d
+			if d > aimM1.Distance then return end
+			local score
+			if camPos and lookVec then
+				local toTarget = p - camPos
+				local mag = toTarget.Magnitude
+				if mag < 0.01 then return end
+				local dot = lookVec:Dot(toTarget.Unit)
+				-- Di luar kerucut pandang: target dilepas supaya aim bisa digeser ke sasaran lain.
+				if dot < 0.5 then return end
+				score = (1 - dot) + (d / aimM1.Distance) * 0.2
+			else
+				score = d
+			end
+			if score < bestScore then
+				bestScore = score
 				best = player
 			end
 		end
@@ -13201,11 +13216,6 @@ HanxKillerTools = (function()
 		aimM1.Conn = RunService.RenderStepped:Connect(function(dt)
 			if not aimM1.On then return end
 			local now = os.clock()
-			if now < manualReleaseUntil then
-				aimM1.Target = nil
-				aimM1.LastDir = nil
-				return
-			end
 			if now - aimM1.RoleCheckT >= 0.5 then
 				aimM1.RoleCheckT = now
 				aimM1.RoleKiller = localIsKiller()
@@ -13224,7 +13234,7 @@ HanxKillerTools = (function()
 			end
 			if not aimM1.RoleKiller then return end
 			aimM1.Timer = aimM1.Timer + (tonumber(dt) or 0.016)
-			if aimM1.Timer >= 0.15 then
+			if aimM1.Timer >= 0.1 then
 				aimM1.Timer = 0
 				aimM1.Target = findAimTarget(aimM1.Target)
 			end
@@ -13268,6 +13278,7 @@ HanxKillerTools = (function()
 			local camPos = camCF.Position
 			local look = camCF.LookVector
 			local smooth = safeClamp(tonumber(aimM1.Smooth) or 0.25, 0.01, 0.5)
+			if now < manualReleaseUntil then smooth = smooth * 0.3 end
 			local want = targetPos - camPos
 			local camDist = want.Magnitude
 			local targetDist = (targetPos - hrp.Position).Magnitude
