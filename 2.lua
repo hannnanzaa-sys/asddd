@@ -323,6 +323,14 @@ local FeatureState = {
 	BoostFPS           = false,
 	PingBooster        = false,
 	Fullbright         = false,
+	MusicEnabled       = false,
+	MusicVolume        = 60,
+	MusicAutoPlay      = false,
+	MusicAutoReplay    = false,
+	MusicAutoNext      = false,
+	MusicTrack         = 1,
+	MusicStyle         = "Modern",
+	MusicCustom        = {},
 	CamDBD             = false,
 	CamDBDSide         = 1,
 	CamDBDSideOffset   = 2.6,
@@ -884,6 +892,22 @@ do
 			BoostFPS           = FeatureState.BoostFPS == true,
 			PingBooster        = FeatureState.PingBooster == true,
 			Fullbright         = FeatureState.Fullbright == true,
+			MusicEnabled       = FeatureState.MusicEnabled == true,
+			MusicVolume        = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100),
+			MusicAutoPlay      = FeatureState.MusicAutoPlay == true,
+			MusicAutoReplay    = FeatureState.MusicAutoReplay == true,
+			MusicAutoNext      = FeatureState.MusicAutoNext == true,
+			MusicTrack         = safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, 64),
+			MusicStyle         = (FeatureState.MusicStyle == "Neon") and "Neon" or "Modern",
+			MusicCustom        = (function()
+				local out = {}
+				for _, t in ipairs(FeatureState.MusicCustom or {}) do
+					if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
+						out[#out + 1] = { Name = safeToString(t.Name, "Lagu"), Id = t.Id }
+					end
+				end
+				return out
+			end)(),
 			HDMode             = FeatureState.HDMode == true,
 			TofFreeEnable      = FeatureState.TofFreeEnable == true,
 			TofFreeFov         = safeClamp(FeatureState.TofFreeFov, 15, 180),
@@ -1117,6 +1141,22 @@ do
 		FeatureState.BoostFPS           = (data.BoostFPS == true)
 		FeatureState.PingBooster        = (data.PingBooster == true)
 		FeatureState.Fullbright         = (data.Fullbright == true)
+		FeatureState.MusicVolume        = safeClamp(tonumber(data.MusicVolume) or 60, 0, 100)
+		FeatureState.MusicAutoPlay      = (data.MusicAutoPlay == true)
+		FeatureState.MusicAutoReplay    = (data.MusicAutoReplay == true)
+		FeatureState.MusicAutoNext      = (data.MusicAutoNext == true)
+		FeatureState.MusicTrack         = safeClamp(math.floor((tonumber(data.MusicTrack) or 1) + 0.5), 1, 64)
+		FeatureState.MusicStyle         = (data.MusicStyle == "Neon") and "Neon" or "Modern"
+		FeatureState.MusicCustom        = {}
+		if type(data.MusicCustom) == "table" then
+			for _, t in ipairs(data.MusicCustom) do
+				if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
+					local nm = safeToString(t.Name, "Lagu")
+					FeatureState.MusicCustom[#FeatureState.MusicCustom + 1] = { Name = string.sub(nm, 1, 40), Id = t.Id }
+				end
+			end
+		end
+		FeatureState.MusicEnabled       = (data.MusicEnabled == true)
 		FeatureState.HDMode             = vip and (data.HDMode == true) or false
 		FeatureState.KillerOutline      = vip and (data.KillerOutline == true) or false
 		FeatureState.Tracker            = vip and (data.Tracker == true) or false
@@ -1238,6 +1278,14 @@ do
 		invokeCallback("Misc / BoostFPS", FeatureState.BoostFPS)
 		invokeCallback("Misc / PingBooster", FeatureState.PingBooster)
 		invokeCallback("Misc / Fullbright", FeatureState.Fullbright)
+		invokeCallback("Misc / MusicVolume", FeatureState.MusicVolume)
+		invokeCallback("Misc / MusicAutoPlay", FeatureState.MusicAutoPlay)
+		invokeCallback("Misc / MusicAutoReplay", FeatureState.MusicAutoReplay)
+		invokeCallback("Misc / MusicAutoNext", FeatureState.MusicAutoNext)
+		invokeCallback("Misc / MusicStyle", FeatureState.MusicStyle)
+		invokeCallback("Misc / MusicCustom", FeatureState.MusicCustom)
+		invokeCallback("Misc / MusicTrack", FeatureState.MusicTrack)
+		invokeCallback("Misc / Music", FeatureState.MusicEnabled)
 		invokeCallback("Misc / HDMode", FeatureState.HDMode)
 		invokeCallback("TOF / FreeFOV", FeatureState.TofFreeFov)
 		invokeCallback("TOF / FreeZigZag", FeatureState.TofFreeZigZag)
@@ -2538,6 +2586,8 @@ local ID_DICT = {
 	["Omni 360° + killer precision"] = "Omni 360° + presisi killer",
 	["Camera Lock (Optional)"] = "Kamera Lock (Opsional)",
 	["HD Mode"] = "Mode HD", ["Auto Load Config"] = "Auto Load Config",
+	["Music"] = "Musik", ["Music Player"] = "Pemutar Musik", ["Volume"] = "Volume",
+	["Auto Play"] = "Putar Otomatis", ["Auto Replay"] = "Ulangi Otomatis", ["Auto Next"] = "Lagu Berikutnya",
 	["Aim FOV"] = "FOV Bidik", ["Zig-Zag Dodge"] = "Hindar Zig-Zag", ["Auto Run"] = "Lari Otomatis",
 	["Anti Slow Vault"] = "Anti Vault Lambat", ["No Fall Damage"] = "Tanpa Damage Jatuh",
 	["Attack-only + anti fake hit + anti miss + Killer FOV"] = "Hanya saat serang + anti fake hit + anti miss + FOV Killer",
@@ -4325,6 +4375,288 @@ end
 
 end)()
 
+-- ===== MUSIC PLAYER (FREE) =====
+-- Satu Sound saja di SoundService, dibuat saat Music dinyalakan (hemat, tidak lag).
+-- Ganti judul / ID lagu di tabel HanxMusicTracks. ID format: "rbxassetid://angka".
+-- Semua lagu di HanxMusicTracks sudah dicek ke katalog Roblox (Des 2026):
+-- aset ada, publik/published, dan durasi > 0 detik. Kategori = field Group.
+-- Kategori: DJ Jedag Jedug, Slow Bass, Full Bass, Funkot, Breakbeat, Koplo, Hipdut, Santai.
+local HanxMusicTracks = {
+	-- === Lagu lama (tetap ada) ===
+	{ Name = "DJ SO ASU SLOWED", Id = "rbxassetid://115832485029273", Group = "Slow Bass" },
+	{ Name = "DJ MAMA MUDA", Id = "rbxassetid://134073539670673", Group = "Jedag Jedug" },
+	{ Name = "MARI YETY MARI YO", Id = "rbxassetid://140638998570396", Group = "Jedag Jedug" },
+	{ Name = "DJ MALU BOY", Id = "rbxassetid://110273485966406", Group = "Jedag Jedug" },
+	{ Name = "DJ MAAF SULTAN GA PANDANG MISKIN", Id = "rbxassetid://92006998095665", Group = "Jedag Jedug" },
+	{ Name = "DJ BREAKBEAT BARAT", Id = "rbxassetid://115153624060642", Group = "Breakbeat" },
+	{ Name = "DJ POKEMON", Id = "rbxassetid://76818308184811", Group = "Jedag Jedug" },
+	{ Name = "DJ CINNAMON GIRL", Id = "rbxassetid://135018311294635", Group = "Jedag Jedug" },
+	{ Name = "DJ PHUT PHON", Id = "rbxassetid://85427648559465", Group = "Full Bass" },
+	{ Name = "SPONE BOB", Id = "rbxassetid://138444813846419", Group = "Funkot" },
+	-- === Daftar dari user (yang lolos cek) ===
+	{ Name = "Tabola Bale", Id = "rbxassetid://104207837699519", Group = "Funkot" },
+	{ Name = "Jamilah Itu Bukan Anunya Aisyah", Id = "rbxassetid://116255319981650", Group = "Funkot" },
+	{ Name = "Kita Usahakan Lagi", Id = "rbxassetid://96077163288111", Group = "Santai" },
+	{ Name = "Coba Coba", Id = "rbxassetid://77533933904801", Group = "Slow Bass" },
+	{ Name = "Tantae", Id = "rbxassetid://116647235474599", Group = "Slow Bass" },
+	{ Name = "Cikini Gondangdia", Id = "rbxassetid://122665842844850", Group = "Santai" },
+	{ Name = "DJ Phut Hon Indo Full Bass", Id = "rbxassetid://85427648559465", Group = "Full Bass" },
+	{ Name = "Aku Suka Jedag Jedug Full Bass", Id = "rbxassetid://100787734732008", Group = "Jedag Jedug" },
+	{ Name = "Boomshakalakaboom", Id = "rbxassetid://101824470324116", Group = "Jedag Jedug" },
+	{ Name = "Joget Lalalala", Id = "rbxassetid://79073283903510", Group = "Jedag Jedug" },
+	{ Name = "Pargoy Cenat Cenut", Id = "rbxassetid://111530724718992", Group = "Jedag Jedug" },
+	{ Name = "DJ Bahagiamu Sayang Funkot", Id = "rbxassetid://110691393637838", Group = "Funkot" },
+	{ Name = "Funkot Tung Tung Sahur", Id = "rbxassetid://70860648654984", Group = "Funkot" },
+	{ Name = "Janji Koplo", Id = "rbxassetid://107302164689882", Group = "Koplo" },
+	-- === Tambahan viral (dicek, publik) ===
+	{ Name = "Kick It", Id = "rbxassetid://117319879647586", Group = "Jedag Jedug" },
+	{ Name = "Jedag Jedug Pecah", Id = "rbxassetid://85439184658669", Group = "Jedag Jedug" },
+	{ Name = "Cinderella Jedag Jedug", Id = "rbxassetid://94299109467073", Group = "Jedag Jedug" },
+	{ Name = "Funkot Stesu Stesu", Id = "rbxassetid://105935548669522", Group = "Funkot" },
+	{ Name = "Pawai Horeg Agustusan", Id = "rbxassetid://103289113979478", Group = "Funkot" },
+	{ Name = "Grebeg Horeg", Id = "rbxassetid://138571619618281", Group = "Funkot" },
+	{ Name = "Janda Muda", Id = "rbxassetid://95373906477475", Group = "Hipdut" },
+	{ Name = "Koplo Persatuan Kampungku", Id = "rbxassetid://87585997282125", Group = "Koplo" },
+	{ Name = "Memendam Rasa", Id = "rbxassetid://115933072822345", Group = "Koplo" },
+	{ Name = "Malaikat Cinta", Id = "rbxassetid://79791127438214", Group = "Koplo" },
+	{ Name = "Bukan Boneka", Id = "rbxassetid://133439091957971", Group = "Koplo" },
+	{ Name = "Berharap Tak Berpisah", Id = "rbxassetid://72820481079659", Group = "Koplo" },
+	{ Name = "Joged Bareng Sayang", Id = "rbxassetid://108733665602479", Group = "Koplo" },
+	{ Name = "Galau dan Sepi", Id = "rbxassetid://129008330358425", Group = "Santai" },
+	{ Name = "Rindu Malam Ini", Id = "rbxassetid://106873300572062", Group = "Santai" },
+	{ Name = "Hujan Air Mata", Id = "rbxassetid://116775202981479", Group = "Santai" },
+	{ Name = "Kesalahan Besar", Id = "rbxassetid://74686230423502", Group = "Santai" },
+	{ Name = "Bukan Aku Tak Percaya", Id = "rbxassetid://138631365846775", Group = "Santai" },
+	{ Name = "Lelah Berharap", Id = "rbxassetid://90650312125003", Group = "Santai" },
+	{ Name = "Galau", Id = "rbxassetid://134372988543154", Group = "Santai" },
+	{ Name = "Lagu Jawa (Kowe Siji)", Id = "rbxassetid://83463789936127", Group = "Santai" },
+	{ Name = "Udan Ning Atiku", Id = "rbxassetid://135480789776959", Group = "Santai" },
+}
+-- ID yang BELUM lolos cek (tidak publik / tidak ditemukan di katalog Roblox, Des 2026).
+-- Tidak dimasukkan ke daftar aktif dan tidak diputar. Bisa dicoba lewat kolom tambah ID.
+local HanxMusicUnverified = {
+	{ Name = "Dirantai Digelangi Rindu Remix", Id = "rbxassetid://133065087432290", Group = "Koplo", Reason = "Tidak publik" },
+	{ Name = "DJ Showtek x Bacotan", Id = "rbxassetid://73391432824022", Group = "Jedag Jedug", Reason = "Tidak publik" },
+	{ Name = "DJ Indonesia Pusaka", Id = "rbxassetid://73718571639276", Group = "Jedag Jedug", Reason = "Tidak publik" },
+	{ Name = "Berdansalah - Hindia", Id = "rbxassetid://139279461351475", Group = "Santai", Reason = "Tidak publik" },
+	{ Name = "Everything U Are Koplo", Id = "rbxassetid://125096763916132", Group = "Koplo", Reason = "Tidak publik" },
+	{ Name = "DJ Breakbeat Rindu Aku Rindu Kamu", Id = "rbxassetid://133512901677493", Group = "Breakbeat", Reason = "Tidak publik" },
+	{ Name = "Pecinta Wanita (VJ)", Id = "rbxassetid://73127736858477", Group = "Hipdut", Reason = "Tidak publik" },
+	{ Name = "DJ Indonesia (Ayish)", Id = "rbxassetid://7317839274", Group = "Full Bass", Reason = "Tidak publik" },
+	{ Name = "DJ Indo Viral (Lord Alul)", Id = "rbxassetid://8103222734", Group = "Full Bass", Reason = "Tidak publik" },
+	{ Name = "APT Koplo", Id = "rbxassetid://73922038429555", Group = "Koplo", Reason = "Tidak ditemukan" },
+	{ Name = "DJ Pargoy Indonesia", Id = "rbxassetid://7426400095", Group = "Jedag Jedug", Reason = "Tidak ditemukan" },
+	{ Name = "DJ TikTok Remix Jawa Koplo", Id = "rbxassetid://7260285371", Group = "Koplo", Reason = "Tidak ditemukan" },
+	{ Name = "Slowmo Remix", Id = "rbxassetid://7049275890", Group = "Slow Bass", Reason = "Tidak ditemukan" },
+	{ Name = "Hanya Rindu Remix", Id = "rbxassetid://6954815401", Group = "Slow Bass", Reason = "Tidak ditemukan" },
+	{ Name = "DJ Akimilaku Slow Remix", Id = "rbxassetid://1849111662", Group = "Slow Bass", Reason = "Tidak ditemukan" },
+	{ Name = "DJ Angklung Full Bass", Id = "rbxassetid://1842842268", Group = "Full Bass", Reason = "Tidak ditemukan" },
+	{ Name = "DJ Hareudang Remix", Id = "rbxassetid://1848477856", Group = "Full Bass", Reason = "Tidak ditemukan" },
+	{ Name = "Sayang - Via Vallen", Id = "rbxassetid://1214922908", Group = "Koplo", Reason = "Tidak ditemukan" },
+	{ Name = "Jaran Goyang - Nella Kharisma", Id = "rbxassetid://1282766124", Group = "Koplo", Reason = "Tidak ditemukan" },
+	{ Name = "Los Dol - Denny Caknan", Id = "rbxassetid://6869822315", Group = "Santai", Reason = "Tidak ditemukan" },
+	{ Name = "Dalan Liyane - Happy Asmara", Id = "rbxassetid://6940647577", Group = "Koplo", Reason = "Tidak ditemukan" },
+	{ Name = "DJ Horeg Indonesia Viral", Id = "rbxassetid://8742093021", Group = "Funkot", Reason = "Tidak ditemukan" },
+}
+local HanxMusic = { Sound = nil, Conn = nil, Paused = false }
+
+-- Daftar gabungan: lagu bawaan (DJ) + lagu yang ditambah sendiri (Custom).
+local function hanxMusicList()
+	local out = {}
+	for _, t in ipairs(HanxMusicTracks) do
+		out[#out + 1] = { Name = t.Name, Id = t.Id, Group = t.Group or "DJ" }
+	end
+	for i, t in ipairs(FeatureState.MusicCustom or {}) do
+		if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
+			out[#out + 1] = { Name = safeToString(t.Name, "Lagu " .. tostring(i)), Id = t.Id, Group = "Custom", CustomIndex = i }
+		end
+	end
+	return out
+end
+local function hanxMusicCount()
+	return #hanxMusicList()
+end
+local function hanxMusicAt(idx)
+	local list = hanxMusicList()
+	return list[idx], list
+end
+local function hanxMusicIndex()
+	local list = hanxMusicList()
+	local n = math.max(1, #list)
+	return safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, n)
+end
+local function hanxMusicNotify()
+	local fn = SharedEnv.HanxMusicRefresh
+	if type(fn) == "function" then pcall(fn) end
+end
+local function hanxMusicDestroy()
+	if HanxMusic.Conn then pcall(function() HanxMusic.Conn:Disconnect() end) end
+	HanxMusic.Conn = nil
+	HanxMusic.Paused = false
+	if HanxMusic.Sound then
+		local s = HanxMusic.Sound
+		HanxMusic.Sound = nil
+		pcall(function() s:Stop() end)
+		pcall(function() s:Destroy() end)
+	end
+end
+local function hanxMusicSync()
+	local s = HanxMusic.Sound
+	if not s then return end
+	s.Volume = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100) / 100
+	s.Looped = (FeatureState.MusicAutoReplay == true)
+end
+local function hanxMusicEnsure()
+	local s = HanxMusic.Sound
+	if s and s.Parent then return s end
+	s = Instance.new("Sound")
+	s.Name = "HanxMusicSound"
+	s.Archivable = false
+	s.Parent = game:GetService("SoundService")
+	HanxMusic.Sound = s
+	HanxMusic.Conn = s.Ended:Connect(function()
+		if not FeatureState.MusicEnabled then return end
+		if FeatureState.MusicAutoReplay == true then
+			pcall(function() s.TimePosition = 0; s:Play() end)
+		elseif FeatureState.MusicAutoNext == true then
+			local n = hanxMusicCount()
+			invokeCallback("Misc / MusicTrack", (hanxMusicIndex() % n) + 1)
+		else
+			-- Habis tanpa ulang: berhenti di posisi terakhir (bisa dilanjut atau diulang dari awal)
+			HanxMusic.Paused = true
+			hanxMusicNotify()
+		end
+	end)
+	return s
+end
+-- Play: kalau lagu yang sama masih ada di Sound, lanjut dari posisi terakhir (resume).
+-- Kalau sudah di ujung lagu atau lagu baru, mulai dari 0.
+local function hanxMusicPlay(reset)
+	if not FeatureState.MusicEnabled then return end
+	local tr = hanxMusicAt(hanxMusicIndex())
+	if not tr then return end
+	local s = HanxMusic.Sound
+	if s and s.Parent and s.SoundId == tr.Id then
+		hanxMusicSync()
+		HanxMusic.Paused = false
+		local len = tonumber(s.Length) or 0
+		local pos = tonumber(s.TimePosition) or 0
+		if reset and len > 0 and pos >= len - 0.3 then
+			pcall(function() s.TimePosition = 0 end)
+		end
+		pcall(function() s:Play() end)
+		return
+	end
+	s = hanxMusicEnsure()
+	hanxMusicSync()
+	HanxMusic.Paused = false
+	s.SoundId = tr.Id
+	pcall(function() s.TimePosition = 0 end)
+	pcall(function() s:Play() end)
+end
+
+Callbacks["Misc / Music"] = function(v)
+	FeatureState.MusicEnabled = (v == true)
+	if FeatureState.MusicEnabled then
+		hanxMusicPlay(false)
+	else
+		hanxMusicDestroy()
+	end
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicToggle"] = function(v)
+	if v ~= true then return end
+	if FeatureState.MusicEnabled ~= true then
+		FeatureState.MusicEnabled = true
+		hanxMusicPlay(false)
+		hanxMusicNotify()
+		return
+	end
+	local s = HanxMusic.Sound
+	if s and s.Parent then
+		if s.IsPlaying == true then
+			pcall(function() s:Pause() end)
+			HanxMusic.Paused = true
+		else
+			hanxMusicPlay(true)
+		end
+	else
+		hanxMusicPlay(false)
+	end
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicVolume"] = function(v)
+	FeatureState.MusicVolume = safeClamp(tonumber(v) or 60, 0, 100)
+	hanxMusicSync()
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicAutoPlay"] = function(v)
+	FeatureState.MusicAutoPlay = (v == true)
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicAutoReplay"] = function(v)
+	FeatureState.MusicAutoReplay = (v == true)
+	hanxMusicSync()
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicAutoNext"] = function(v)
+	FeatureState.MusicAutoNext = (v == true)
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicTrack"] = function(v)
+	local n = math.max(1, #hanxMusicList())
+	local idx = safeClamp(math.floor((tonumber(v) or 1) + 0.5), 1, n)
+	FeatureState.MusicTrack = idx
+	if FeatureState.MusicEnabled then
+		local s = hanxMusicEnsure()
+		hanxMusicSync()
+		local tr = hanxMusicAt(idx)
+		if s and tr then
+			s.SoundId = tr.Id
+			HanxMusic.Paused = false
+			pcall(function() s.TimePosition = 0 end)
+			pcall(function() s:Play() end)
+		end
+	end
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicStyle"] = function(v)
+	FeatureState.MusicStyle = (v == "Neon") and "Neon" or "Modern"
+	hanxMusicNotify()
+end
+Callbacks["Misc / MusicCustom"] = function(v)
+	if type(v) ~= "table" then return end
+	local clean = {}
+	for _, t in ipairs(v) do
+		if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
+			local nm = safeToString(t.Name, "Lagu")
+			clean[#clean + 1] = { Name = string.sub(nm, 1, 40), Id = t.Id }
+		end
+	end
+	FeatureState.MusicCustom = clean
+	local n = math.max(1, #hanxMusicList())
+	local idx = safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, n)
+	if idx ~= FeatureState.MusicTrack then
+		invokeCallback("Misc / MusicTrack", idx)
+	end
+	hanxMusicNotify()
+end
+local function hanxMusicStep(dir)
+	local n = hanxMusicCount()
+	local nextIdx = ((hanxMusicIndex() - 1 + dir) % n) + 1
+	invokeCallback("Misc / MusicTrack", nextIdx)
+end
+Callbacks["Misc / MusicNext"] = function(v)
+	if v == true then hanxMusicStep(1) end
+end
+Callbacks["Misc / MusicPrev"] = function(v)
+	if v == true then hanxMusicStep(-1) end
+end
+table.insert(TOFCleanupHooks, function()
+	FeatureState.MusicEnabled = false
+	pcall(hanxMusicDestroy)
+end)
+
 -- ===== HD MODE (VIP): kebalikan anti lag, semua tekstur & grafis maksimal =====
 
 -- ============================================================================
@@ -4544,13 +4876,32 @@ Callbacks["Misc / CamDBDV2"] = function(v)
 		api.Set(FeatureState.CamDBDV2 == true)
 	end
 end
+-- Kursor bebas dipaksa di render step paling akhir supaya tidak ditimpa script
+-- kamera game (game sering mengunci mouse ke tengah tiap frame).
+local FREECURSOR_BIND = "HanxFreeCursorForce"
+local function forceFreeCursor()
+	if unloaded or not FeatureState.CamDBDFreeCursor then return end
+	if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
+	pcall(function()
+		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+		if not UserInputService.MouseIconEnabled then
+			UserInputService.MouseIconEnabled = true
+		end
+		local okM, m = pcall(function() return LP:GetMouse() end)
+		if okM and m and m.Icon ~= "" then m.Icon = "" end
+	end)
+end
 Callbacks["Misc / CamDBDFreeCursor"] = function(v)
 	FeatureState.CamDBDFreeCursor = (v == true)
 	pcall(function()
 		if FeatureState.CamDBDFreeCursor then
+			RunService:BindToRenderStep(FREECURSOR_BIND, 3000, forceFreeCursor)
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 			UserInputService.MouseIconEnabled = true
 		else
+			RunService:UnbindFromRenderStep(FREECURSOR_BIND)
 			-- Saat dimatikan, kursor harus hilang lagi dan kembali ke tengah layar.
 			UserInputService.MouseIconEnabled = false
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
@@ -4657,6 +5008,7 @@ end))
 
 table.insert(TOFCleanupHooks, function()
 	FeatureState.CamDBDFreeCursor = false
+	pcall(function() RunService:UnbindFromRenderStep(FREECURSOR_BIND) end)
 	pcall(function()
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
@@ -11080,25 +11432,997 @@ local function buildMisc()
 		GetState = function() return FeatureState.AntiAFK end,
 	})
 
-	local mRight = sectionCard(GUIRefs.RightColumn, "SERVER SETTING VIP")
-	addFeatureRow(mRight, {
-		Title = "Skip Animation",
-		Subtitle = "Skip camera animation when joining map • VIP",
-		Icon = "fast-forward",
-		Key = "Misc / SkipLoading",
-		Vip = true,
-		SyncKey = "SkipLoading",
-		GetState = function() return FeatureState.SkipLoading == true end,
-	})
-	addFeatureRow(mRight, {
-		Title = "HD Mode",
-		Subtitle = "Max graphics, textures & shadows • VIP",
-		Icon = "monitor",
-		Key = "Misc / HDMode",
-		Vip = true,
-		SyncKey = "HDMode",
-		GetState = function() return FeatureState.HDMode == true end,
-	})
+	-- ================= MUSIC PLAYER (REDESIGN PREMIUM) =================
+	local mRight = sectionCard(GUIRefs.RightColumn, "MUSIC PLAYER")
+	local musicRefreshers = {}
+
+	local musicCard = make("Frame", {
+		Name = "MusicCard",
+		BackgroundColor3 = Color3.fromRGB(25, 20, 58),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.None,
+		LayoutOrder = nextOrder(mRight),
+	}, mRight)
+	corner(musicCard, 18)
+	local cardGrad = luxFill(musicCard, Color3.fromRGB(46, 34, 104), Color3.fromRGB(16, 13, 38), 115)
+	local cardStroke = stroke(musicCard, Color3.fromRGB(136, 116, 226), 1.2, 0.32)
+
+	local musicBody = make("Frame", {
+		Name = "MusicBody",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 1, 0),
+	}, musicCard)
+	pad(musicBody, 8, 8, 8, 8)
+	listLayout(musicBody, Enum.FillDirection.Vertical, 5)
+
+	local musicAccent = Color3.fromRGB(140, 108, 255)
+	local musicAccent2 = Color3.fromRGB(240, 130, 214)
+
+	-- Hero: cover + judul + status
+	local heroRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 40),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	local coverGlow = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(150, 110, 255),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(-4, -1),
+		Size = UDim2.fromOffset(44, 44),
+		ZIndex = 0,
+	}, heroRow)
+	corner(coverGlow, 16)
+	local cover = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(128, 104, 220),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 2),
+		Size = UDim2.fromOffset(36, 36),
+		ZIndex = 2,
+	}, heroRow)
+	corner(cover, 12)
+	local coverGrad = luxFill(cover, Color3.fromRGB(146, 108, 255), Color3.fromRGB(236, 116, 208), 35)
+	local coverStroke = stroke(cover, Color3.fromRGB(200, 180, 255), 1, 0.25)
+	local coverIcon = addIcon(cover, "music", 16, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local coverScale = make("UIScale", { Scale = 1 }, cover)
+	local kickerLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(46, 0),
+		Size = UDim2.new(1, -46, 0, 9),
+		Text = "HANX MUSIC",
+		TextColor3 = Color3.fromRGB(196, 170, 255),
+		TextSize = fsz(7),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, heroRow)
+	local titleLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(46, 8),
+		Size = UDim2.new(1, -46, 0, 16),
+		Text = "Music",
+		TextColor3 = WHITE,
+		TextSize = fsz(11.5),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, heroRow)
+	local statusLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(46, 24),
+		Size = UDim2.new(1, -46, 0, 13),
+		Text = "Mati",
+		TextColor3 = Color3.fromRGB(160, 150, 204),
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamSemibold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, heroRow)
+
+	-- Progress: waveform/equalizer + garis waktu (bisa diklik / digeser untuk seek)
+	local WAVE_N = 34
+	local progRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 32),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	local waveBox = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+	}, progRow)
+	local trackLine = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(66, 56, 128),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.new(1, 0, 0, 3),
+		ZIndex = 1,
+	}, waveBox)
+	corner(trackLine, 99)
+	local waveBars = {}
+	for i = 1, WAVE_N do
+		local b = make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(96, 84, 156),
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new((i - 1) / WAVE_N, 1, 0.5, 0),
+			Size = UDim2.new(1 / WAVE_N, -2, 0, 4),
+			ZIndex = 2,
+		}, waveBox)
+		corner(b, 99)
+		waveBars[i] = b
+	end
+	local playhead = make("Frame", {
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(7, 7),
+		ZIndex = 4,
+		Visible = false,
+	}, waveBox)
+	corner(playhead, 99)
+	stroke(playhead, Color3.fromRGB(196, 170, 255), 1, 0.1)
+	local seekHit = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		Text = "",
+		Size = UDim2.new(1, 0, 1, 0),
+		ZIndex = 6,
+	}, waveBox)
+	local curTimeLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 20),
+		Size = UDim2.fromOffset(70, 12),
+		Text = "0:00",
+		TextColor3 = Color3.fromRGB(226, 216, 255),
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, progRow)
+	local durTimeLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 20),
+		Size = UDim2.fromOffset(80, 12),
+		Text = "--:--",
+		TextColor3 = Color3.fromRGB(176, 164, 228),
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, progRow)
+
+	-- Kontrol pemutar
+	local ctrlRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 38),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	local function mkMusicCtrl(iconName, size, offsetX, primary)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = primary and Color3.new(1, 1, 1) or Color3.fromRGB(38, 31, 78),
+			BackgroundTransparency = primary and 0 or 0.08,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, offsetX, 0.5, 0),
+			Size = UDim2.fromOffset(size, size),
+			Text = "",
+			ZIndex = 2,
+		}, ctrlRow)
+		corner(b, 99)
+		local st = stroke(b, primary and Color3.fromRGB(206, 186, 255) or Color3.fromRGB(116, 100, 196), 1, primary and 0.15 or 0.4)
+		local ic = addIcon(b, iconName, math.floor(size * 0.46), WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		return b, ic, st
+	end
+	local playGlow = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(146, 110, 255),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		Size = UDim2.fromOffset(46, 46),
+		ZIndex = 0,
+	}, ctrlRow)
+	corner(playGlow, 99)
+	local prevBtn, prevIcon, prevStroke = mkMusicCtrl("skip-back", 28, -48, false)
+	local playBtn, playIcon, playStroke = mkMusicCtrl("play", 36, 0, true)
+	local nextBtn, nextIcon, nextStroke = mkMusicCtrl("skip-forward", 28, 48, false)
+	local playGrad = make("UIGradient", {
+		Rotation = 35,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(132, 96, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(242, 120, 212)),
+		}),
+	}, playBtn)
+	local playScale = make("UIScale", { Scale = 1 }, playBtn)
+	local function ctrlHover(btn, scaleObj)
+		trackConn(btn.MouseEnter:Connect(function()
+			pcall(function() tween(btn, { BackgroundTransparency = 0.02 }, 0.12) end)
+			if scaleObj then pcall(function() tween(scaleObj, { Scale = 1.07 }, 0.12) end) end
+		end))
+		trackConn(btn.MouseLeave:Connect(function()
+			pcall(function() tween(btn, { BackgroundTransparency = btn == playBtn and 0 or 0.08 }, 0.16) end)
+			if scaleObj then pcall(function() tween(scaleObj, { Scale = 1 }, 0.16) end) end
+		end))
+	end
+	ctrlHover(prevBtn)
+	ctrlHover(playBtn, playScale)
+	ctrlHover(nextBtn)
+	trackConn(prevBtn.MouseButton1Click:Connect(function()
+		invokeCallback("Misc / MusicPrev", true)
+		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+	end))
+	trackConn(playBtn.MouseButton1Click:Connect(function()
+		invokeCallback("Misc / MusicToggle", true)
+		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+	end))
+	trackConn(nextBtn.MouseButton1Click:Connect(function()
+		invokeCallback("Misc / MusicNext", true)
+		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+	end))
+
+	-- Volume
+	local volRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	local volLabel = make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(46, 12),
+		Text = "Volume",
+		TextColor3 = Color3.fromRGB(204, 192, 246),
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, volRow)
+	local volVal = make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(38, 12),
+		Text = "60%",
+		TextColor3 = WHITE,
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, volRow)
+	local volBar = make("TextButton", {
+		AutoButtonColor = false,
+		Text = "",
+		BackgroundColor3 = Color3.fromRGB(46, 39, 96),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 50, 0.5, 0),
+		Size = UDim2.new(1, -98, 0, 6),
+	}, volRow)
+	corner(volBar, 99)
+	local volFill = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(170, 130, 255),
+		BorderSizePixel = 0,
+		Size = UDim2.new(0.6, 0, 1, 0),
+	}, volBar)
+	corner(volFill, 99)
+	local volKnob = make("Frame", {
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.6, 0, 0.5, 0),
+		Size = UDim2.fromOffset(9, 9),
+		ZIndex = 3,
+	}, volBar)
+	corner(volKnob, 99)
+	stroke(volKnob, Color3.fromRGB(178, 146, 255), 1, 0.15)
+	local volDragging = false
+	local function volFromX(x)
+		local a = safeClamp((x - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
+		local v = math.floor(a * 100 + 0.5)
+		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
+		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
+		volVal.Text = tostring(v) .. "%"
+		invokeCallback("Misc / MusicVolume", v)
+	end
+
+	-- Seek (klik / geser gelombang)
+	local fallbackPos = 0
+	local seekDragging = false
+	local function fmtMusicTime(sec)
+		sec = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
+		return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+	end
+	local function soundLen(snd)
+		if not snd then return 0 end
+		local len = 0
+		pcall(function() len = tonumber(snd.Length) or 0 end)
+		if len <= 0 then
+			pcall(function() len = tonumber(snd.TimeLength) or 0 end)
+		end
+		return len or 0
+	end
+	local function drawWave(ratio, playing, phase)
+		ratio = safeClamp(tonumber(ratio) or 0, 0, 1)
+		local n = #waveBars
+		for i = 1, n do
+			local b = waveBars[i]
+			local h
+			if playing then
+				local a = math.sin(i * 0.62 + phase * 2.4)
+				local c = math.sin(i * 1.37 - phase * 1.6 + 1.3)
+				h = 0.28 + 0.72 * math.abs(a * 0.6 + c * 0.4)
+				h = h * (0.82 + 0.18 * math.sin(phase * 3.1 + i * 0.45))
+			else
+				h = 0.28 + 0.16 * math.abs(math.sin(i * 0.85))
+			end
+			local px = safeClamp(math.floor(h * 20 + 0.5), 2, 20)
+			b.Size = UDim2.new(1 / n, -2, 0, px)
+			if (i - 0.5) / n <= ratio then
+				local f = (i - 1) / math.max(1, n - 1)
+				b.BackgroundColor3 = Color3.fromRGB(160, 124, 255):Lerp(Color3.fromRGB(244, 132, 216), f)
+				b.BackgroundTransparency = 0.02
+			else
+				b.BackgroundColor3 = Color3.fromRGB(92, 80, 152)
+				b.BackgroundTransparency = 0.38
+			end
+		end
+		playhead.Position = UDim2.new(ratio, 0, 0.5, 0)
+	end
+	local function seekFromX(x)
+		local snd = HanxMusic.Sound
+		if not snd or not snd.Parent then return end
+		local len = soundLen(snd)
+		if len <= 0 then return end
+		local a = safeClamp((x - waveBox.AbsolutePosition.X) / math.max(1, waveBox.AbsoluteSize.X), 0, 1)
+		local target = a * len
+		fallbackPos = target
+		pcall(function() snd.TimePosition = target end)
+		curTimeLbl.Text = fmtMusicTime(target)
+		durTimeLbl.Text = fmtMusicTime(len)
+		playhead.Visible = true
+		drawWave(a, false, 0)
+	end
+	trackConn(seekHit.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			seekDragging = true
+			seekFromX(inp.Position.X)
+		end
+	end))
+	trackConn(volBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			volDragging = true
+			volFromX(inp.Position.X)
+		end
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+			if volDragging then volFromX(inp.Position.X) end
+			if seekDragging then seekFromX(inp.Position.X) end
+		end
+	end))
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			volDragging = false
+			seekDragging = false
+		end
+	end))
+
+	-- Toggle: Auto Play, Auto Replay, Auto Next
+	local togRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 24),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	local function mkIconChip(order, labelText, iconName, key, getState)
+		local chip = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Color3.fromRGB(36, 30, 74),
+			BackgroundTransparency = 0.12,
+			BorderSizePixel = 0,
+			Text = "",
+		}, togRow)
+		if order == 1 then
+			chip.Position = UDim2.new(0, 0, 0, 0)
+			chip.Size = UDim2.new(1 / 3, -3, 1, 0)
+		elseif order == 2 then
+			chip.Position = UDim2.new(1 / 3, 1, 0, 0)
+			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
+		else
+			chip.Position = UDim2.new(2 / 3, 2, 0, 0)
+			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
+		end
+		corner(chip, 8)
+		local cStroke = stroke(chip, Color3.fromRGB(112, 100, 186), 1, 0.45)
+		local ic = addIcon(chip, iconName, 11, WHITE, UDim2.new(0, 7, 0.5, 0), Vector2.new(0, 0.5))
+		local lbl = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 21, 0.5, 0),
+			Size = UDim2.new(1, -24, 0, 12),
+			Text = labelText,
+			TextColor3 = Color3.fromRGB(190, 180, 232),
+			TextSize = fsz(7.5),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, chip)
+		local st = (getState() == true)
+		local function draw()
+			pcall(function()
+				tween(chip, { BackgroundColor3 = st and Color3.fromRGB(96, 74, 218) or Color3.fromRGB(36, 30, 74), BackgroundTransparency = st and 0.02 or 0.12 }, 0.14)
+			end)
+			cStroke.Color = st and Color3.fromRGB(200, 172, 255) or Color3.fromRGB(112, 100, 186)
+			cStroke.Transparency = st and 0.18 or 0.45
+			if ic then pcall(function() setIconGlyph(ic, iconName, 11, st and WHITE or Color3.fromRGB(176, 166, 220)) end) end
+			lbl.TextColor3 = st and WHITE or Color3.fromRGB(190, 180, 232)
+		end
+		draw()
+		trackConn(chip.MouseButton1Click:Connect(function()
+			st = not st
+			draw()
+			invokeCallback(key, st)
+		end))
+		trackConn(chip.MouseEnter:Connect(function()
+			if not st then tween(chip, { BackgroundColor3 = Color3.fromRGB(50, 42, 100) }, 0.12) end
+		end))
+		trackConn(chip.MouseLeave:Connect(function()
+			if not st then tween(chip, { BackgroundColor3 = Color3.fromRGB(36, 30, 74) }, 0.16) end
+		end))
+		table.insert(musicRefreshers, function()
+			local now = (getState() == true)
+			if now ~= st then st = now end
+			draw()
+		end)
+	end
+	mkIconChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
+	mkIconChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
+	mkIconChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
+
+	-- Palet neon lembut (satu gaya)
+	local function applyMusicStyle()
+		musicAccent = Color3.fromRGB(140, 108, 255)
+		musicAccent2 = Color3.fromRGB(240, 130, 214)
+		pcall(function()
+			cardGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 36, 108)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 13, 38)),
+			})
+			cardStroke.Color = Color3.fromRGB(146, 120, 244)
+			coverGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(152, 112, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 118, 208)),
+			})
+			playGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(134, 98, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(244, 120, 212)),
+			})
+			volFill.BackgroundColor3 = Color3.fromRGB(170, 130, 255)
+			volBar.BackgroundColor3 = Color3.fromRGB(46, 39, 96)
+			playGlow.BackgroundColor3 = Color3.fromRGB(146, 110, 255)
+			coverGlow.BackgroundColor3 = Color3.fromRGB(146, 110, 255)
+		end)
+	end
+
+	-- Baris pencarian + tombol tambah lagu (sheet tambah ID muncul di bawah, overlay)
+	local searchRow = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 26),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	local searchBox = make("TextBox", {
+		BackgroundColor3 = Color3.fromRGB(34, 28, 72),
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		PlaceholderText = "Cari lagu...",
+		PlaceholderColor3 = Color3.fromRGB(160, 150, 206),
+		Text = "",
+		TextColor3 = WHITE,
+		TextSize = fsz(8.5),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.new(1, -34, 1, 0),
+	}, searchRow)
+	corner(searchBox, 9)
+	stroke(searchBox, Color3.fromRGB(112, 98, 192), 1, 0.42)
+	pad(searchBox, 26, 8, 0, 0)
+	addIcon(searchRow, "search", 12, Color3.fromRGB(190, 180, 236), UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
+	local addToggle = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.fromRGB(96, 74, 218),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(26, 26),
+	}, searchRow)
+	corner(addToggle, 9)
+	stroke(addToggle, Color3.fromRGB(190, 166, 255), 1, 0.25)
+	addIcon(addToggle, "plus", 13, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+	end))
+
+	-- Daftar lagu: HANYA bagian ini yang bisa di-scroll. Kontrol di atas tetap diam.
+	local listFrame = make("ScrollingFrame", {
+		Name = "MusicTracks",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 96),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Color3.fromRGB(184, 152, 255),
+		ScrollBarImageTransparency = 0.15,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ClipsDescendants = true,
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	pad(listFrame, 0, 2, 0, 6)
+	listLayout(listFrame, Enum.FillDirection.Vertical, 5)
+
+	-- Sheet tambah ID lagu sendiri (overlay, tidak mengubah tinggi playlist)
+	local addSheet = make("Frame", {
+		Name = "MusicAddSheet",
+		BackgroundColor3 = Color3.fromRGB(30, 23, 66),
+		BackgroundTransparency = 0.02,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -8),
+		Size = UDim2.new(1, -16, 0, 40),
+		Visible = false,
+		ZIndex = 20,
+	}, musicCard)
+	corner(addSheet, 12)
+	stroke(addSheet, Color3.fromRGB(152, 126, 246), 1, 0.22)
+	local function mkMusicBox(placeholder, size, offsetX, anchorX)
+		local box = make("TextBox", {
+			BackgroundColor3 = Color3.fromRGB(40, 33, 84),
+			BackgroundTransparency = 0.06,
+			BorderSizePixel = 0,
+			ClearTextOnFocus = false,
+			PlaceholderText = placeholder,
+			PlaceholderColor3 = Color3.fromRGB(154, 144, 200),
+			Text = "",
+			TextColor3 = WHITE,
+			TextSize = fsz(8.5),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AnchorPoint = Vector2.new(anchorX or 0, 0),
+			Position = UDim2.new(offsetX or 0, anchorX and -2 or 8, 0, 6),
+			Size = size,
+			ClipsDescendants = true,
+			ZIndex = 21,
+		}, addSheet)
+		corner(box, 9)
+		stroke(box, Color3.fromRGB(112, 100, 186), 1, 0.42)
+		pad(box, 7, 7, 0, 0)
+		return box
+	end
+	local idBox = mkMusicBox("Tempel ID lagu (angka)", UDim2.new(0.56, -22, 0, 28), 0, 0)
+	local nameBox = mkMusicBox("Nama (opsional)", UDim2.new(0.44, -68, 0, 28), 0.56, 0)
+	do
+		-- Posisi nameBox: mulai di 56% lebar sheet
+		nameBox.Position = UDim2.new(0.56, 2, 0, 6)
+	end
+	local addBtn = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.fromRGB(140, 108, 255),
+		BackgroundTransparency = 0.03,
+		BorderSizePixel = 0,
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -36, 0, 6),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 21,
+	}, addSheet)
+	corner(addBtn, 9)
+	stroke(addBtn, Color3.fromRGB(198, 174, 255), 1, 0.25)
+	addIcon(addBtn, "plus", 13, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addClose = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.fromRGB(46, 38, 92),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 6),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 21,
+	}, addSheet)
+	corner(addClose, 9)
+	addIcon(addClose, "x", 12, Color3.fromRGB(208, 196, 246), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addOpen = false
+	local function setAddOpen(open)
+		addOpen = open == true
+		addSheet.Visible = addOpen
+	end
+	trackConn(addToggle.MouseButton1Click:Connect(function()
+		setAddOpen(not addOpen)
+	end))
+	trackConn(addClose.MouseButton1Click:Connect(function()
+		setAddOpen(false)
+	end))
+	local function normalizeMusicId(raw)
+		local s = string.gsub(safeToString(raw, ""), "%s+", "")
+		if s == "" then return nil end
+		local digits = string.match(s, "id=(%d+)") or string.match(s, "(%d+)")
+		if not digits or #digits < 6 then return nil end
+		return "rbxassetid://" .. digits
+	end
+	trackConn(addBtn.MouseButton1Click:Connect(function()
+		local id = normalizeMusicId(idBox.Text)
+		if not id then
+			idBox.PlaceholderText = "ID salah. Masukkan angka ID lagu saja."
+			return
+		end
+		local nm = string.match(safeToString(nameBox.Text, ""), "^%s*(.-)%s*$") or ""
+		local list = {}
+		for _, t in ipairs(FeatureState.MusicCustom or {}) do
+			list[#list + 1] = { Name = t.Name, Id = t.Id }
+		end
+		if nm == "" then nm = "Lagu " .. tostring(#list + 1) end
+		list[#list + 1] = { Name = string.sub(nm, 1, 40), Id = id }
+		invokeCallback("Misc / MusicCustom", list)
+		idBox.Text = ""
+		nameBox.Text = ""
+		idBox.PlaceholderText = "Lagu ditambah. Tempel ID lain kalau mau."
+		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+	end))
+
+	local trackBtns = {}
+	local trackSig = ""
+	local function rebuildTracks(list)
+		for _, row in ipairs(trackBtns) do
+			if row.btn and row.btn.Parent then row.btn:Destroy() end
+		end
+		table.clear(trackBtns)
+		if #list == 0 then
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -4, 0, 38),
+				LayoutOrder = 1,
+				Text = "Lagu tidak ditemukan.",
+				TextColor3 = Color3.fromRGB(170, 158, 222),
+				TextSize = fsz(8.5),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}, listFrame)
+			return
+		end
+		for i, tr in ipairs(list) do
+			local refIdx = tr.Ref or i
+			local grp = tostring(tr.Group or "DJ")
+			local b = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(32, 26, 68),
+				BackgroundTransparency = 0.12,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, -4, 0, 38),
+				LayoutOrder = i,
+				Text = "",
+			}, listFrame)
+			corner(b, 10)
+			local bStroke = stroke(b, Color3.fromRGB(92, 80, 156), 1, 0.5)
+			local isCustom = tr.CustomIndex ~= nil
+			local rightPad = isCustom and 36 or 8
+			local activeBar = make("Frame", {
+				BackgroundColor3 = Color3.fromRGB(244, 132, 214),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(0, 10),
+				Size = UDim2.fromOffset(3, 18),
+				Visible = false,
+			}, b)
+			corner(activeBar, 99)
+			local badge = make("TextLabel", {
+				BackgroundColor3 = isCustom and Color3.fromRGB(70, 122, 158) or Color3.fromRGB(96, 78, 186),
+				BackgroundTransparency = 0.08,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(8, 11),
+				Size = UDim2.fromOffset(26, 16),
+				Text = isCustom and "ME" or "DJ",
+				TextColor3 = Color3.fromRGB(240, 236, 250),
+				TextSize = fsz(7),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextYAlignment = Enum.TextYAlignment.Center,
+			}, b)
+			corner(badge, 5)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(40, 4),
+				Size = UDim2.new(1, -40 - rightPad - 44, 0, 14),
+				Text = tostring(tr.Name),
+				TextColor3 = WHITE,
+				TextSize = fsz(8.5),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, b)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(40, 18),
+				Size = UDim2.new(1, -40 - rightPad - 44, 0, 11),
+				Text = grp,
+				TextColor3 = Color3.fromRGB(164, 150, 218),
+				TextSize = fsz(7),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, b)
+			local tag = make("TextLabel", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -rightPad, 0.5, 0),
+				Size = UDim2.fromOffset(38, 14),
+				Text = "",
+				TextColor3 = musicAccent2,
+				TextSize = fsz(7.5),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Right,
+			}, b)
+			local row = { btn = b, tag = tag, strokeObj = bStroke, badge = badge, ref = refIdx, activeBar = activeBar, isActive = false }
+			trackBtns[i] = row
+			trackConn(b.MouseButton1Click:Connect(function()
+				invokeCallback("Misc / MusicTrack", refIdx)
+				if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+			end))
+			trackConn(b.MouseEnter:Connect(function()
+				if not row.isActive then pcall(function() tween(b, { BackgroundColor3 = Color3.fromRGB(48, 40, 100) }, 0.12) end) end
+			end))
+			trackConn(b.MouseLeave:Connect(function()
+				if not row.isActive then pcall(function() tween(b, { BackgroundColor3 = Color3.fromRGB(32, 26, 68) }, 0.16) end) end
+			end))
+			if isCustom then
+				local del = make("TextButton", {
+					AutoButtonColor = false,
+					BackgroundTransparency = 1,
+					Text = "",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -2, 0.5, 0),
+					Size = UDim2.fromOffset(26, 26),
+				}, b)
+				addIcon(del, "x", 12, Theme.Muted, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				local cidx = tr.CustomIndex
+				trackConn(del.MouseButton1Click:Connect(function()
+					local nl = {}
+					local src = FeatureState.MusicCustom or {}
+					for j, t in ipairs(src) do
+						if j ~= cidx then nl[#nl + 1] = { Name = t.Name, Id = t.Id } end
+					end
+					invokeCallback("Misc / MusicCustom", nl)
+					if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+				end))
+			end
+		end
+	end
+
+	local playingColor = Color3.fromRGB(150, 228, 186)
+	local pausedColor = Color3.fromRGB(222, 196, 150)
+	local offColor = Color3.fromRGB(160, 150, 204)
+	local musicRefresh
+	musicRefresh = function()
+		local list = hanxMusicList()
+		local idx = hanxMusicIndex()
+		local tr = list[idx]
+		-- Filter pencarian: cocokkan nama lagu atau kategori (tidak peka huruf besar/kecil).
+		local q = string.lower(safeToString(searchBox.Text, ""))
+		q = string.match(q, "^%s*(.-)%s*$") or ""
+		local disp = {}
+		for i, t in ipairs(list) do
+			if q == "" or string.find(string.lower(tostring(t.Name)), q, 1, true) or string.find(string.lower(tostring(t.Group or "")), q, 1, true) then
+				disp[#disp + 1] = { Name = t.Name, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
+			end
+		end
+		-- Bangun ulang daftar lagu hanya kalau isinya berubah (hemat, tidak flicker).
+		local parts = { q }
+		for i, t in ipairs(disp) do parts[i + 1] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Group) end
+		local sig = table.concat(parts, ";")
+		if sig ~= trackSig then
+			trackSig = sig
+			rebuildTracks(disp)
+		end
+		applyMusicStyle()
+		local snd = HanxMusic.Sound
+		local on = FeatureState.MusicEnabled == true
+		local haveSnd = snd ~= nil and snd.Parent ~= nil
+		local playing = on and haveSnd and snd.IsPlaying == true and HanxMusic.Paused ~= true
+		local paused = on and HanxMusic.Paused == true
+		local running = on and not paused
+		titleLbl.Text = tr and tostring(tr.Name) or "Music"
+		kickerLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
+		statusLbl.Text = paused and "Dijeda" or (on and "Sedang diputar" or "Mati")
+		statusLbl.TextColor3 = (playing or running) and playingColor or (paused and pausedColor or offColor)
+		setIconGlyph(playIcon, running and "pause" or "play", 17, WHITE)
+		local v = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100)
+		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
+		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
+		volVal.Text = tostring(math.floor(v + 0.5)) .. "%"
+		if not on then
+			curTimeLbl.Text = "0:00"
+			durTimeLbl.Text = "--:--"
+			playhead.Visible = false
+			drawWave(0, false, 0)
+		end
+		for i, row in ipairs(trackBtns) do
+			local cur = (row.ref == idx)
+			row.isActive = cur
+			row.btn.BackgroundColor3 = cur and Color3.fromRGB(64, 50, 142) or Color3.fromRGB(32, 26, 68)
+			row.btn.BackgroundTransparency = cur and 0.04 or 0.12
+			if row.strokeObj then
+				row.strokeObj.Color = cur and Color3.fromRGB(170, 142, 255) or Color3.fromRGB(92, 80, 156)
+				row.strokeObj.Transparency = cur and 0.1 or 0.5
+			end
+			if row.activeBar then row.activeBar.Visible = cur end
+			row.tag.Text = cur and "AKTIF" or ""
+			row.tag.TextColor3 = Color3.fromRGB(244, 176, 230)
+		end
+		for _, fn in ipairs(musicRefreshers) do pcall(fn) end
+	end
+	SharedEnv.HanxMusicRefresh = musicRefresh
+	table.insert(PageSyncHooks, musicRefresh)
+
+	-- Supaya halaman Misc tidak ikut scroll: kartu musik dipaskan dengan tinggi kolom.
+	-- Yang bisa di-scroll hanya daftar lagu (listFrame). Kontrol di atas tetap diam.
+	local lastFitH = nil
+	local function fitMusicPanel()
+		local colH = 0
+		pcall(function() colH = GUIRefs.RightColumn.AbsoluteSize.Y end)
+		if colH <= 0 then return end
+		local sc = 1
+		pcall(function() sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1 end)
+		if not sc or sc <= 0 then sc = 1 end
+		local units = math.floor(colH / sc - 14)
+		if units < 240 then units = 240 end
+		if lastFitH == units then return end
+		lastFitH = units
+		local cardH = math.max(190, units - 60)
+		mRight.AutomaticSize = Enum.AutomaticSize.None
+		mRight.Size = UDim2.new(1, 0, 0, units)
+		musicCard.AutomaticSize = Enum.AutomaticSize.None
+		musicCard.Size = UDim2.new(1, 0, 0, cardH)
+		local fixedH = 0
+		local count = 0
+		for _, ch in ipairs(musicBody:GetChildren()) do
+			if ch ~= listFrame and ch:IsA("GuiObject") then
+				fixedH = fixedH + ch.Size.Y.Offset
+				count = count + 1
+			end
+		end
+		local listH = math.floor(cardH - 16 - fixedH - count * 5)
+		if listH < 36 then listH = 36 end
+		listFrame.Size = UDim2.new(1, 0, 0, listH)
+	end
+	trackConn(GUIRefs.RightColumn:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitMusicPanel))
+	table.insert(PageSyncHooks, fitMusicPanel)
+	fitMusicPanel()
+	musicRefresh()
+
+	-- Animasi musik (Heartbeat): equalizer, cover, glow, dan durasi selalu sinkron dengan audio.
+	local lastState = nil
+	local lastTrackIdx = nil
+	local waveAcc = 0
+	local fitAcc = 0
+	local healAcc = 0
+	local animPhase = 0
+	local coverSpin = 0
+	trackConn(RunService.Heartbeat:Connect(function(dt)
+		if unloaded then return end
+		fitAcc = fitAcc + dt
+		if fitAcc >= 0.5 then
+			fitAcc = 0
+			pcall(fitMusicPanel)
+		end
+		local snd = HanxMusic.Sound
+		local haveSnd = snd ~= nil and snd.Parent ~= nil
+		local on = FeatureState.MusicEnabled == true
+		if on and not haveSnd then
+			healAcc = healAcc + dt
+			if healAcc >= 1 then
+				healAcc = 0
+				pcall(function()
+					local cb = Callbacks["Misc / Music"]
+					if type(cb) == "function" then cb(true) end
+				end)
+			end
+		end
+		local state = "off"
+		if on then
+			local paused = HanxMusic.Paused == true
+			state = paused and "pause" or "play"
+			local idxNow = hanxMusicIndex()
+			if lastTrackIdx ~= idxNow then
+				lastTrackIdx = idxNow
+				fallbackPos = 0
+				pcall(function() tween(coverScale, { Scale = 0.84 }, 0.06) end)
+				pcall(function()
+					task.delay(0.08, function()
+						if not unloaded then tween(coverScale, { Scale = 1 }, 0.3, Enum.EasingStyle.Back) end
+					end)
+				end)
+				pcall(function()
+					titleLbl.Position = UDim2.fromOffset(54, 8)
+					titleLbl.TextTransparency = 0.7
+					tween(titleLbl, { Position = UDim2.fromOffset(46, 8), TextTransparency = 0 }, 0.28)
+				end)
+				pcall(musicRefresh)
+			end
+			local running = not paused
+			local playing = running and (not haveSnd or snd.IsPlaying ~= false)
+			if running then
+				animPhase = animPhase + dt
+				coverSpin = (coverSpin + dt * (playing and 90 or 0)) % 360
+			end
+			waveAcc = waveAcc + dt
+			if waveAcc >= 0.05 then
+				waveAcc = 0
+				local realPos = haveSnd and (tonumber(snd.TimePosition) or 0) or 0
+				local len = haveSnd and soundLen(snd) or 0
+				if running then
+					fallbackPos = fallbackPos + 0.05
+					if len > 0 and fallbackPos > len then fallbackPos = 0 end
+				end
+				local pos = realPos > 0.05 and realPos or fallbackPos
+				if pos > len and len > 0 then pos = len end
+				local ratio = len > 0 and safeClamp(pos / len, 0, 1) or 0
+				if not seekDragging then
+					curTimeLbl.Text = fmtMusicTime(pos)
+					durTimeLbl.Text = len > 0 and fmtMusicTime(len) or "--:--"
+					playhead.Visible = len > 0 and on
+					drawWave(ratio, playing, animPhase)
+				end
+			end
+			-- animasi hanya hidup saat lagu diputar; saat pause dibekukan
+			local t = os.clock()
+			if playing then
+				local pulse = 0.5 + 0.5 * math.sin(t * 3.0)
+				pcall(function()
+					cardStroke.Transparency = 0.18 + 0.16 * pulse
+					playGlow.BackgroundTransparency = 0.62 + 0.20 * pulse
+					coverGlow.BackgroundTransparency = 0.70 + 0.16 * pulse
+					cardGrad.Offset = Vector2.new(math.sin(t * 0.9) * 0.1, 0)
+					coverGrad.Rotation = coverSpin
+					coverScale.Scale = 1 + 0.03 * pulse
+				end)
+			else
+				pcall(function()
+					cardStroke.Transparency = 0.36
+					playGlow.BackgroundTransparency = 0.88
+					coverGlow.BackgroundTransparency = 0.9
+					cardGrad.Offset = Vector2.new(0, 0)
+					coverGrad.Rotation = coverSpin
+					coverScale.Scale = 1
+				end)
+			end
+		end
+		if state ~= lastState then
+			lastState = state
+			if state == "off" then
+				fallbackPos = 0
+				lastTrackIdx = nil
+				curTimeLbl.Text = "0:00"
+				durTimeLbl.Text = "--:--"
+				playhead.Visible = false
+				pcall(function()
+					cardStroke.Transparency = 0.36
+					playGlow.BackgroundTransparency = 0.88
+					coverGlow.BackgroundTransparency = 0.9
+					cardGrad.Offset = Vector2.new(0, 0)
+					coverScale.Scale = 1
+				end)
+				drawWave(0, false, 0)
+			end
+			pcall(musicRefresh)
+		end
+	end))
 end
 
 -- ============================================================================
@@ -14194,6 +15518,8 @@ HanxKillerTools = (function()
 	-- Kecepatan saat lepas stun dikurangi sedikit dari normal (90%) supaya gerak
 	-- tetap di bawah batas game dan tidak ditarik balik ke posisi awal.
 	local RESTORE_WALK_MULT = 0.9
+	-- Khusus Auto Parry (Dagger): lebih pelan lagi dari normal.
+	local RESTORE_PARRY_MULT = 0.7
 	local antiStun = {
 		On = false, Gen = 0, Hooked = false,
 		Conns = {}, Char = nil, LastHealth = nil, PrevWalk = nil, PrevJump = nil,
@@ -14323,6 +15649,33 @@ HanxKillerTools = (function()
 		return false
 	end
 
+	local function stunActiveNow(nowT)
+		for ch, untilT in pairs(antiStun.Until) do
+			if channelOn(ch) and nowT < untilT then return true end
+		end
+		return false
+	end
+
+	local function stunWalkMult(nowT)
+		local parryOn = (antiStun.Until.Parry or 0) > nowT
+		local otherOn = ((antiStun.Until.Pallet or 0) > nowT)
+			or ((antiStun.Until.Tof or 0) > nowT)
+			or ((antiStun.Until.Wall or 0) > nowT)
+		if parryOn and not otherOn then return RESTORE_PARRY_MULT end
+		return RESTORE_WALK_MULT
+	end
+
+	local function restoreWalkSpeed(hum, nowT)
+		if not antiStun.On or not hum or not hum.Parent then return end
+		if killerBusy(antiStun.Char) then return end
+		if hum.WalkSpeed > 0.05 then return end
+		if not stunActiveNow(nowT) then return end
+		local pw = tonumber(antiStun.PrevWalk)
+		if pw and pw > 0.05 then
+			pcall(function() hum.WalkSpeed = math.max(0.5, pw * stunWalkMult(nowT)) end)
+		end
+	end
+
 	local function antiStunTick()
 		local char = LocalPlayer.Character
 		if not char or not char.Parent then return end
@@ -14395,10 +15748,7 @@ HanxKillerTools = (function()
 		-- 3. kalau game mengunci kecepatan ke 0 saat stun, kembalikan ke kecepatan normal
 		--    yang tercatat sebelum stun (bukan speed hack / tidak menambah kecepatan)
 		pcall(function()
-			if hum.WalkSpeed <= 0.05 then
-				local pw = tonumber(antiStun.PrevWalk)
-				if pw and pw > 0.05 then hum.WalkSpeed = math.max(0.5, pw * RESTORE_WALK_MULT) end
-			end
+			restoreWalkSpeed(hum, now)
 			if hum.UseJumpPower and hum.JumpPower <= 0.05 then
 				local pj = tonumber(antiStun.PrevJump)
 				if pj and pj > 0.05 then hum.JumpPower = pj end
@@ -14519,12 +15869,13 @@ HanxKillerTools = (function()
 			pcall(setupAntiStunHooks)
 			local gen = antiStun.Gen
 			task.spawn(function()
+				local hb = game:GetService("RunService").Heartbeat
 				while antiStun.On and antiStun.Gen == gen and not unloaded do
 					pcall(setupAntiStunHooks)
 					if localIsKiller() then
 						pcall(antiStunTick)
 					end
-					task.wait(1 / 30)
+					hb:Wait()
 				end
 			end)
 		else
@@ -17951,6 +19302,11 @@ local function setMainVisible(visible)
 		GUIRefs.Root.Visible = false
 		GUIRefs.FloatButton.Visible = true
 		lockFloatInsideScreen()
+		-- Tutup GUI = musik mati total (Sound dihapus).
+		if FeatureState.MusicEnabled == true then
+			local mcb = Callbacks["Misc / Music"]
+			if type(mcb) == "function" then pcall(mcb, false) end
+		end
 	end
 end
 
@@ -18278,6 +19634,14 @@ if GUIRefs.autoLoadOn then
 		end
 	end)
 end
+
+-- Auto Play: musik otomatis nyala saat hub dibuka (kalau toggle Auto Play aktif).
+task.delay(2.5, function()
+	if unloaded then return end
+	if FeatureState.MusicAutoPlay == true and not FeatureState.MusicEnabled then
+		invokeCallback("Misc / Music", true)
+	end
+end)
 
 task.spawn(function()
 	task.wait(2) -- GUI tampil dulu, baru cek VIP ke server
