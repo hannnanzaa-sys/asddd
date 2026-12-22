@@ -19734,6 +19734,9 @@ local function buildSurvivor()
 	addModuleRow({ moveSec }, { trapSec })
 end
 
+-- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
+-- tidak menumpuk di main chunk (Delta membatasi 200 local register).
+;(function()
 -- ============================================================================
 -- -- NAVIGASI HALAMAN --
 -- ============================================================================
@@ -20428,3 +20431,4 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end))
+end)()
