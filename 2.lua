@@ -306,7 +306,7 @@ local FeatureState = {
 	KillerAntiBlind    = false,
 	KillerAntiLoop     = false,
 	KillerAimM1        = false,
-	KillerAimM1Distance = 700,
+	KillerAimM1Distance = 120,
 	KillerAimM1Smooth  = 0.25,
 	KillerAimM1Head    = false,
 	KillerAimM1Hold    = false,
@@ -927,7 +927,7 @@ do
 			KillerAntiBlind = FeatureState.KillerAntiBlind == true,
 			KillerAntiLoop = FeatureState.KillerAntiLoop == true,
 			KillerAimM1 = FeatureState.KillerAimM1 == true,
-			KillerAimM1Distance = safeClamp(tonumber(FeatureState.KillerAimM1Distance) or 700, 20, 700),
+			KillerAimM1Distance = safeClamp(tonumber(FeatureState.KillerAimM1Distance) or 120, 20, 700),
 			KillerAimM1Smooth = safeClamp(tonumber(FeatureState.KillerAimM1Smooth) or 0.25, 0.01, 0.5),
 			KillerAimM1Head = FeatureState.KillerAimM1Head == true,
 			KillerAimM1Hold = FeatureState.KillerAimM1Hold == true,
@@ -1157,7 +1157,7 @@ do
 		FeatureState.KillerAntiBlind = (data.KillerAntiBlind == true)
 		FeatureState.KillerAntiLoop = (data.KillerAntiLoop == true)
 		FeatureState.KillerAimM1 = (data.KillerAimM1 == true)
-		FeatureState.KillerAimM1Distance = safeClamp(tonumber(data.KillerAimM1Distance) or 700, 20, 700)
+		FeatureState.KillerAimM1Distance = safeClamp(tonumber(data.KillerAimM1Distance) or 120, 20, 700)
 		FeatureState.KillerAimM1Smooth = safeClamp(tonumber(data.KillerAimM1Smooth) or 0.25, 0.01, 0.5)
 		FeatureState.KillerAimM1Head = (data.KillerAimM1Head == true)
 		FeatureState.KillerAimM1Hold = (data.KillerAimM1Hold == true)
@@ -2535,7 +2535,7 @@ local ID_DICT = {
 	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
 	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
 	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
-	["Lock camera to survivor • move aim to switch target • FREE"] = "Kunci kamera ke survivor • geser aim untuk ganti target • FREE",
+	["Lock camera to chosen target • tap target panel • FREE"] = "Kunci kamera ke target pilihan • pilih lewat panel target • FREE",
 	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
 	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
 	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
@@ -10836,15 +10836,15 @@ local function buildKiller()
 
 	addFeatureRow(kTools, {
 		Title = "Aimlock M1 Killer",
-		Subtitle = "Lock camera to survivor • move aim to switch target • FREE",
+		Subtitle = "Lock camera to chosen target • tap target panel • FREE",
 		Icon = "crosshair",
 		Key = "Killer / AimM1",
 		Vip = false,
 		SyncKey = "KillerAimM1",
 		GetState = function() return FeatureState.KillerAimM1 == true end,
 		Controls = {
-			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 700, Suffix = "m", Key = "Killer / AimM1Distance",
-			  GetState = function() return FeatureState.KillerAimM1Distance or 700 end },
+			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 120, Suffix = "m", Key = "Killer / AimM1Distance",
+			  GetState = function() return FeatureState.KillerAimM1Distance or 120 end },
 			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 0.5, Decimals = 2, Default = 0.25, Suffix = "", Key = "Killer / AimM1Smooth",
 			  GetState = function() return FeatureState.KillerAimM1Smooth or 0.25 end },
 			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
@@ -12866,8 +12866,6 @@ HanxKillerTools = (function()
 	end
 
 	-- ===== 3. AIMLOCK M2 SKILL HIDDEN =====
-	local manualReleaseUntil = 0
-	local ensureManualReleaseInput
 	local aimM2 = { On = false, Smooth = 0.35, Conn = nil, Heartbeat = nil, ActiveUntil = 0, HookTries = 0 }
 
 	local function validSurvivorChar(char)
@@ -12915,7 +12913,6 @@ HanxKillerTools = (function()
 		if not part then return end
 		local targetPos = part.Position
 		local smooth = safeClamp(tonumber(aimM2.Smooth) or 0.35, 0.05, 0.5)
-		if os.clock() < manualReleaseUntil then smooth = smooth * 0.4 end
 		pcall(function()
 			cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, targetPos), smooth)
 		end)
@@ -12959,7 +12956,6 @@ HanxKillerTools = (function()
 		aimM2.On = on
 		if on then
 			aimM2.ActiveUntil = 0
-			if ensureManualReleaseInput then ensureManualReleaseInput() end
 			connectAimM2()
 			task.spawn(function()
 				local tries = 0
@@ -12990,27 +12986,11 @@ HanxKillerTools = (function()
 
 	-- ===== 4. AIMLOCK M1 KILLER (Aim Lock Legit) =====
 	local aimM1 = {
-		On = false, Distance = 700, Smooth = 0.25, Head = false, HoldMode = false, ZombieTarget = false,
+		On = false, Distance = 120, Smooth = 0.25, Head = false, HoldMode = false, ZombieTarget = false,
 		Conn = nil, Target = nil, LastDir = nil, Timer = 0, Holding = false,
 		InputInited = false, InputConns = {}, ButtonsHooked = {},
 		RoleKiller = false, RoleCheckT = 0,
 	}
-
-	local releaseInputInited = false
-	ensureManualReleaseInput = function()
-		if releaseInputInited then return end
-		releaseInputInited = true
-		pcall(function()
-			table.insert(aimM1.InputConns, UserInputService.InputChanged:Connect(function(input)
-				local t = input.UserInputType
-				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
-					if aimM1.On or aimM2.On then
-						manualReleaseUntil = os.clock() + 0.6
-					end
-				end
-			end))
-		end)
-	end
 
 	-- Cache model zombie/SCP (sama seperti BolongHub)
 	local zombieList, zombieMap = {}, {}
@@ -13130,6 +13110,12 @@ HanxKillerTools = (function()
 		return true
 	end
 
+	local aimPick = {
+		Target = nil, LastDist = nil, Gui = nil, Panel = nil, Rows = nil,
+		HeaderTitle = nil, Divider = nil, Info = nil, Minimized = false,
+		Running = false, LastKey = nil, Pos = nil,
+	}
+
 	local function findAimTarget(currentTarget)
 		local char = LocalPlayer.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -13167,43 +13153,412 @@ HanxKillerTools = (function()
 			end
 			return best
 		end
-		local cam = workspace.CurrentCamera
-		local camPos = cam and cam.CFrame.Position
-		local lookVec = cam and cam.CFrame.LookVector
-		local best, bestScore = nil, math.huge
-		local function consider(player)
-			if not player or not player:IsA("Player") then return end
-			local ch = player.Character
-			if not ch then return end
-			local hum = ch:FindFirstChildOfClass("Humanoid")
-			if not aimTargetValid(player, ch, hum) then return end
-			if roleOf(player) == "killer" then return end
-			local p = aimPartPos(ch)
-			if not p then return end
-			local d = (p - pos).Magnitude
-			if d > aimM1.Distance then return end
-			local score
-			if camPos and lookVec then
-				local toTarget = p - camPos
-				local mag = toTarget.Magnitude
-				if mag < 0.01 then return end
-				local dot = lookVec:Dot(toTarget.Unit)
-				-- Di luar kerucut pandang: target dilepas supaya aim bisa digeser ke sasaran lain.
-				if dot < 0.5 then return end
-				score = (1 - dot) + (d / aimM1.Distance) * 0.2
-			else
-				score = d
+		local maxDist = tonumber(aimM1.Distance) or 120
+		local picked = aimPick.Target
+		if picked then
+			if typeof(picked) == "Instance" and picked:IsA("Player") and picked.Parent == Players and picked ~= LocalPlayer then
+				local okC, ch = pcall(function() return picked.Character end)
+				local hum = okC and ch and ch:FindFirstChildOfClass("Humanoid")
+				if okC and ch and aimTargetValid(picked, ch, hum) and roleOf(picked) ~= "killer" then
+					local p = aimPartPos(ch)
+					if p then
+						local d = (p - pos).Magnitude
+						if d <= maxDist then
+							aimPick.LastDist = d
+							return picked
+						end
+					end
+				end
+				aimPick.LastDist = nil
+				return nil
 			end
-			if score < bestScore then
-				bestScore = score
-				best = player
+			aimPick.Target = nil
+			aimPick.LastDist = nil
+		end
+		local bestPlayer, bestD = nil, maxDist
+		if currentTarget and typeof(currentTarget) == "Instance" and currentTarget:IsA("Player") and currentTarget.Parent == Players and currentTarget ~= LocalPlayer then
+			local okC, ch = pcall(function() return currentTarget.Character end)
+			local hum = okC and ch and ch:FindFirstChildOfClass("Humanoid")
+			if okC and ch and aimTargetValid(currentTarget, ch, hum) and roleOf(currentTarget) ~= "killer" then
+				local p = aimPartPos(ch)
+				if p then
+					local d = (p - pos).Magnitude
+					if d <= maxDist then
+						bestPlayer = currentTarget
+						bestD = d - margin
+					end
+				end
 			end
 		end
-		if currentTarget then consider(currentTarget) end
 		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LocalPlayer and plr ~= currentTarget then consider(plr) end
+			if plr ~= LocalPlayer and plr ~= currentTarget and plr:IsA("Player") then
+				local okC, ch = pcall(function() return plr.Character end)
+				if okC and ch then
+					local hum = ch:FindFirstChildOfClass("Humanoid")
+					if aimTargetValid(plr, ch, hum) and roleOf(plr) ~= "killer" then
+						local p = aimPartPos(ch)
+						if p then
+							local d = (p - pos).Magnitude
+							if d < bestD then
+								bestD = d
+								bestPlayer = plr
+							end
+						end
+					end
+				end
+			end
 		end
-		return best
+		aimPick.LastDist = bestPlayer and bestD or nil
+		return bestPlayer
+	end
+
+	local function aimPickParent()
+		local ok, h = pcall(function()
+			if type(gethui) == "function" then return gethui() end
+			return nil
+		end)
+		if ok and typeof(h) == "Instance" then return h end
+		local ok2, cg = pcall(function() return game:GetService("CoreGui") end)
+		if ok2 and cg then
+			local ok3 = pcall(function()
+				local probe = Instance.new("Folder")
+				probe.Parent = cg
+				probe:Destroy()
+			end)
+			if ok3 then return cg end
+		end
+		return PlayerGui
+	end
+
+	local function aimPickCandidates()
+		local list = {}
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local pos = hrp and hrp.Position
+		if not pos then return list end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr:IsA("Player") then
+				local okC, ch = pcall(function() return plr.Character end)
+				if okC and ch then
+					local hum = ch:FindFirstChildOfClass("Humanoid")
+					if aimTargetValid(plr, ch, hum) and roleOf(plr) ~= "killer" then
+						local p = aimPartPos(ch)
+						if p then
+							list[#list + 1] = { Player = plr, Dist = (p - pos).Magnitude }
+						end
+					end
+				end
+			end
+		end
+		table.sort(list, function(a, b) return a.Dist < b.Dist end)
+		return list
+	end
+
+	local aimPickRender
+	local function buildAimPickGui()
+		local screenGui = Instance.new("ScreenGui")
+		screenGui.Name = "HanxAimLockTarget"
+		screenGui.ResetOnSpawn = false
+		screenGui.IgnoreGuiInset = true
+		screenGui.DisplayOrder = 47
+		screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		screenGui.Parent = aimPickParent()
+
+		local panel = Instance.new("Frame")
+		panel.Name = "Panel"
+		panel.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+		panel.BackgroundTransparency = 0.06
+		panel.BorderSizePixel = 0
+		panel.Size = UDim2.fromOffset(215, 0)
+		panel.AutomaticSize = Enum.AutomaticSize.Y
+		panel.Position = aimPick.Pos or UDim2.new(1, -12, 0, 290)
+		panel.AnchorPoint = Vector2.new(1, 0)
+		panel.Active = true
+		panel.Parent = screenGui
+
+		local uiCorner = Instance.new("UICorner")
+		uiCorner.CornerRadius = UDim.new(0, 8)
+		uiCorner.Parent = panel
+		local uiStroke = Instance.new("UIStroke")
+		uiStroke.Color = Color3.fromRGB(60, 60, 75)
+		uiStroke.Thickness = 1
+		uiStroke.Parent = panel
+		local uiPad = Instance.new("UIPadding")
+		uiPad.PaddingLeft = UDim.new(0, 8)
+		uiPad.PaddingRight = UDim.new(0, 8)
+		uiPad.PaddingTop = UDim.new(0, 6)
+		uiPad.PaddingBottom = UDim.new(0, 6)
+		uiPad.Parent = panel
+		local uiList = Instance.new("UIListLayout")
+		uiList.Padding = UDim.new(0, 3)
+		uiList.SortOrder = Enum.SortOrder.LayoutOrder
+		uiList.Parent = panel
+
+		local header = Instance.new("Frame")
+		header.Name = "Header"
+		header.LayoutOrder = 1
+		header.BackgroundTransparency = 1
+		header.BorderSizePixel = 0
+		header.Size = UDim2.new(1, 0, 0, 22)
+		header.Parent = panel
+
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.BackgroundTransparency = 1
+		title.BorderSizePixel = 0
+		title.Size = UDim2.new(1, -26, 0, 22)
+		title.Text = "AIM TARGET"
+		title.TextColor3 = Color3.fromRGB(255, 255, 255)
+		title.TextSize = 11
+		title.Font = Enum.Font.GothamBold
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextYAlignment = Enum.TextYAlignment.Center
+		title.RichText = true
+		title.Parent = header
+
+		local minBtn = Instance.new("TextButton")
+		minBtn.Name = "Minimize"
+		minBtn.BackgroundTransparency = 1
+		minBtn.BorderSizePixel = 0
+		minBtn.Size = UDim2.new(0, 24, 0, 22)
+		minBtn.Position = UDim2.new(1, -24, 0, 0)
+		minBtn.Text = "-"
+		minBtn.TextColor3 = Color3.fromRGB(180, 182, 190)
+		minBtn.TextSize = 15
+		minBtn.Font = Enum.Font.GothamBold
+		minBtn.Parent = header
+
+		local info = Instance.new("TextLabel")
+		info.Name = "Info"
+		info.LayoutOrder = 2
+		info.BackgroundTransparency = 1
+		info.BorderSizePixel = 0
+		info.Size = UDim2.new(1, 0, 0, 14)
+		info.Text = "Lock: -"
+		info.TextColor3 = Color3.fromRGB(160, 162, 170)
+		info.TextSize = 10
+		info.Font = Enum.Font.Gotham
+		info.TextXAlignment = Enum.TextXAlignment.Left
+		info.TextYAlignment = Enum.TextYAlignment.Center
+		info.TextTruncate = Enum.TextTruncate.AtEnd
+		info.Parent = panel
+
+		local divider = Instance.new("Frame")
+		divider.Name = "Divider"
+		divider.LayoutOrder = 2.5
+		divider.BackgroundColor3 = Color3.fromRGB(60, 60, 75)
+		divider.BackgroundTransparency = 0.4
+		divider.BorderSizePixel = 0
+		divider.Size = UDim2.new(1, 0, 0, 1)
+		divider.Parent = panel
+
+		local rows = Instance.new("Frame")
+		rows.Name = "Rows"
+		rows.LayoutOrder = 3
+		rows.BackgroundTransparency = 1
+		rows.BorderSizePixel = 0
+		rows.Size = UDim2.new(1, 0, 0, 0)
+		rows.AutomaticSize = Enum.AutomaticSize.Y
+		rows.Parent = panel
+		local rowsList = Instance.new("UIListLayout")
+		rowsList.Padding = UDim.new(0, 3)
+		rowsList.SortOrder = Enum.SortOrder.LayoutOrder
+		rowsList.Parent = rows
+
+		aimPick.Gui = screenGui
+		aimPick.Panel = panel
+		aimPick.Rows = rows
+		aimPick.HeaderTitle = title
+		aimPick.Info = info
+		aimPick.Divider = divider
+
+		minBtn.MouseButton1Click:Connect(function()
+			aimPick.Minimized = not aimPick.Minimized
+			pcall(aimPickRender)
+		end)
+
+		local dragging, dragStart, panelStart = false, nil, nil
+		header.Active = true
+		header.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragStart = input.Position
+				panelStart = panel.Position
+			end
+		end)
+		header.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local delta = input.Position - dragStart
+				panel.Position = UDim2.new(1, panelStart.X.Offset + delta.X, 0, panelStart.Y.Offset + delta.Y)
+			end
+		end)
+		header.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+				aimPick.Pos = panel.Position
+			end
+		end)
+	end
+
+	aimPickRender = function()
+		if not aimPick.Gui or not aimPick.Gui.Parent then return end
+		local list = aimPickCandidates()
+		local maxDist = tonumber(aimM1.Distance) or 120
+		local picked = aimPick.Target
+		if picked and (typeof(picked) ~= "Instance" or not picked:IsA("Player") or picked.Parent ~= Players) then
+			aimPick.Target = nil
+			picked = nil
+		end
+		local keyParts = { tostring(picked and picked.Name or "AUTO"), tostring(aimPick.Minimized) }
+		for i = 1, #list do
+			keyParts[#keyParts + 1] = list[i].Player.Name .. (list[i].Dist <= maxDist and "1" or "0")
+		end
+		local key = table.concat(keyParts, ",")
+		if aimPick.Rows and aimPick.LastKey ~= key then
+			aimPick.LastKey = key
+			for _, c in ipairs(aimPick.Rows:GetChildren()) do
+				if c:IsA("GuiObject") then c:Destroy() end
+			end
+			aimPick.RowLabels = {}
+			local order = 1
+			local function addRow(color, onClick)
+				local row = Instance.new("TextButton")
+				row.BackgroundColor3 = Color3.fromRGB(24, 24, 33)
+				row.BackgroundTransparency = 0.1
+				row.BorderSizePixel = 0
+				row.Size = UDim2.new(1, 0, 0, 30)
+				row.LayoutOrder = order
+				row.Text = ""
+				row.AutoButtonColor = true
+				row.Parent = aimPick.Rows
+				order = order + 1
+				local rc = Instance.new("UICorner")
+				rc.CornerRadius = UDim.new(0, 6)
+				rc.Parent = row
+				local lbl = Instance.new("TextLabel")
+				lbl.BackgroundTransparency = 1
+				lbl.Size = UDim2.new(1, -12, 1, 0)
+				lbl.Position = UDim2.new(0, 8, 0, 0)
+				lbl.Text = ""
+				lbl.TextColor3 = color or Color3.fromRGB(220, 220, 230)
+				lbl.TextSize = 11
+				lbl.Font = Enum.Font.GothamBold
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.TextYAlignment = Enum.TextYAlignment.Center
+				lbl.TextTruncate = Enum.TextTruncate.AtEnd
+				lbl.Parent = row
+				row.MouseButton1Click:Connect(function()
+					pcall(onClick)
+					aimPick.LastKey = nil
+					pcall(aimPickRender)
+				end)
+				return lbl
+			end
+			local autoColor = (picked == nil) and Color3.fromRGB(120, 230, 140) or Color3.fromRGB(200, 200, 210)
+			local autoLbl = addRow(autoColor, function()
+				aimPick.Target = nil
+				aimM1.Target = nil
+			end)
+			autoLbl.Text = ((picked == nil) and "✓ " or "") .. "AUTO - Target Terdekat"
+			aimPick.RowLabels.auto = autoLbl
+			for i = 1, math.min(#list, 12) do
+				local plr = list[i].Player
+				local selected = picked == plr
+				local col
+				if selected then col = Color3.fromRGB(120, 230, 140)
+				elseif list[i].Dist <= maxDist then col = Color3.fromRGB(215, 215, 225)
+				else col = Color3.fromRGB(130, 130, 140) end
+				local lbl = addRow(col, function()
+					aimPick.Target = plr
+					aimM1.Target = nil
+				end)
+				aimPick.RowLabels[plr] = lbl
+			end
+			if #list == 0 then
+				local lbl = Instance.new("TextLabel")
+				lbl.BackgroundTransparency = 1
+				lbl.Size = UDim2.new(1, 0, 0, 20)
+				lbl.LayoutOrder = order
+				lbl.Text = "Tidak ada survivor."
+				lbl.TextColor3 = Color3.fromRGB(160, 162, 170)
+				lbl.TextSize = 11
+				lbl.Font = Enum.Font.Gotham
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.Parent = aimPick.Rows
+			end
+		end
+		local labels = aimPick.RowLabels or {}
+		for i = 1, math.min(#list, 12) do
+			local item = list[i]
+			local lbl = labels[item.Player]
+			if lbl then
+				local inRange = item.Dist <= maxDist
+				local selected = picked == item.Player
+				lbl.Text = string.format("%s%s  •  %dm%s", selected and "✓ " or "", item.Player.Name, math.floor(item.Dist + 0.5), inRange and "" or " (jauh)")
+			end
+		end
+		local lockText
+		if aimM1.ZombieTarget then
+			lockText = "Mode: Zombie/SCP"
+		elseif picked then
+			local dist = nil
+			for i = 1, #list do
+				if list[i].Player == picked then dist = list[i].Dist break end
+			end
+			if dist and dist <= maxDist then
+				lockText = string.format("Lock: %s (%dm)", picked.Name, math.floor(dist + 0.5))
+			else
+				lockText = "Lock: " .. picked.Name .. " (jauh - tidak lock)"
+			end
+		else
+			local near = list[1]
+			if near and near.Dist <= maxDist then
+				lockText = string.format("Lock: %s (%dm)", near.Player.Name, math.floor(near.Dist + 0.5))
+			else
+				lockText = "Lock: - (tidak ada target dalam jarak)"
+			end
+		end
+		if aimPick.Info then aimPick.Info.Text = lockText end
+		if aimPick.HeaderTitle then
+			if picked then
+				aimPick.HeaderTitle.Text = 'AIM TARGET <font color="rgb(255,80,80)">›</font> <font color="rgb(252,235,229)">' .. picked.Name .. '</font>'
+			else
+				aimPick.HeaderTitle.Text = "AIM TARGET"
+			end
+		end
+		if aimPick.Rows then aimPick.Rows.Visible = not aimPick.Minimized end
+		if aimPick.Divider then aimPick.Divider.Visible = not aimPick.Minimized end
+		if aimPick.Info then aimPick.Info.Visible = not aimPick.Minimized end
+	end
+
+	local function startAimPick()
+		if not (aimPick.Gui and aimPick.Gui.Parent) then
+			pcall(buildAimPickGui)
+		end
+		if aimPick.Gui and aimPick.Gui.Parent then aimPick.Gui.Enabled = true end
+		pcall(aimPickRender)
+		if aimPick.Running then return end
+		aimPick.Running = true
+		task.spawn(function()
+			while aimPick.Running and not unloaded do
+				if aimM1.On then pcall(aimPickRender) end
+				task.wait(0.4)
+			end
+			aimPick.Running = false
+		end)
+	end
+
+	local function stopAimPick()
+		aimPick.Running = false
+		if aimPick.Gui then
+			pcall(function() aimPick.Gui:Destroy() end)
+			aimPick.Gui = nil
+			aimPick.Panel = nil
+			aimPick.Rows = nil
+			aimPick.HeaderTitle = nil
+			aimPick.Info = nil
+			aimPick.Divider = nil
+		end
 	end
 
 	local function startAimM1Loop()
@@ -13278,7 +13633,6 @@ HanxKillerTools = (function()
 			local camPos = camCF.Position
 			local look = camCF.LookVector
 			local smooth = safeClamp(tonumber(aimM1.Smooth) or 0.25, 0.01, 0.5)
-			if now < manualReleaseUntil then smooth = smooth * 0.3 end
 			local want = targetPos - camPos
 			local camDist = want.Magnitude
 			local targetDist = (targetPos - hrp.Position).Magnitude
@@ -13395,7 +13749,7 @@ HanxKillerTools = (function()
 	end
 
 	function API.SetAimM1Distance(v)
-		aimM1.Distance = safeClamp(tonumber(v) or 700, 20, 700)
+		aimM1.Distance = safeClamp(tonumber(v) or 120, 20, 700)
 	end
 	function API.SetAimM1Smooth(v)
 		aimM1.Smooth = safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
@@ -13420,7 +13774,6 @@ HanxKillerTools = (function()
 			return
 		end
 		ensureHoldInputs()
-		if ensureManualReleaseInput then ensureManualReleaseInput() end
 		if aimM1.ZombieTarget then ensureZombieCache() end
 		aimM1.On = on
 		if on then
@@ -13428,6 +13781,7 @@ HanxKillerTools = (function()
 			aimM1.LastDir = nil
 			aimM1.Holding = false
 			startAimM1Loop()
+			pcall(startAimPick)
 		else
 			if aimM1.Conn then
 				pcall(function() aimM1.Conn:Disconnect() end)
@@ -13436,6 +13790,7 @@ HanxKillerTools = (function()
 			aimM1.Target = nil
 			aimM1.LastDir = nil
 			aimM1.Holding = false
+			pcall(stopAimPick)
 		end
 	end
 
@@ -13817,7 +14172,7 @@ Callbacks["Killer / AntiLoop"] = function(v)
 	if HanxKillerTools then HanxKillerTools.SetAntiLoop(FeatureState.KillerAntiLoop) end
 end
 Callbacks["Killer / AimM1Distance"] = function(v)
-	FeatureState.KillerAimM1Distance = safeClamp(tonumber(v) or 700, 20, 700)
+	FeatureState.KillerAimM1Distance = safeClamp(tonumber(v) or 120, 20, 700)
 	if HanxKillerTools then HanxKillerTools.SetAimM1Distance(FeatureState.KillerAimM1Distance) end
 end
 Callbacks["Killer / AimM1Smooth"] = function(v)
