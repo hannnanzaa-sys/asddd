@@ -315,6 +315,10 @@ local FeatureState = {
 	KillerAimM2Smooth  = 0.35,
 	KillerPerksInfo    = false,
 	KillerAntiStun     = false,
+	KillerAntiStunPallet = true,
+	KillerAntiStunParry = true,
+	KillerAntiStunTof   = true,
+	KillerAntiStunWall  = true,
 	AntiAFK            = false,
 	BoostFPS           = false,
 	PingBooster        = false,
@@ -937,6 +941,10 @@ do
 			KillerAimM2Smooth = safeClamp(tonumber(FeatureState.KillerAimM2Smooth) or 0.35, 0.05, 0.5),
 			KillerPerksInfo = FeatureState.KillerPerksInfo == true,
 			KillerAntiStun = FeatureState.KillerAntiStun == true,
+			KillerAntiStunPallet = FeatureState.KillerAntiStunPallet ~= false,
+			KillerAntiStunParry = FeatureState.KillerAntiStunParry ~= false,
+			KillerAntiStunTof = FeatureState.KillerAntiStunTof ~= false,
+			KillerAntiStunWall = FeatureState.KillerAntiStunWall ~= false,
 			CamDBD = FeatureState.CamDBD == true,
 			CamDBDSide = FeatureState.CamDBDSide or 1,
 			CamDBDSideOffset = FeatureState.CamDBDSideOffset or 2.6,
@@ -1168,6 +1176,10 @@ do
 		FeatureState.KillerAimM2Smooth = safeClamp(tonumber(data.KillerAimM2Smooth) or 0.35, 0.05, 0.5)
 		FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
 		FeatureState.KillerAntiStun = (data.KillerAntiStun == true)
+		FeatureState.KillerAntiStunPallet = (data.KillerAntiStunPallet ~= false)
+		FeatureState.KillerAntiStunParry = (data.KillerAntiStunParry ~= false)
+		FeatureState.KillerAntiStunTof = (data.KillerAntiStunTof ~= false)
+		FeatureState.KillerAntiStunWall = (data.KillerAntiStunWall ~= false)
 		FeatureState.CamDBD = (data.CamDBD == true)
 		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
 		FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
@@ -1345,6 +1357,10 @@ do
 		invokeCallback("Killer / AimM2", FeatureState.KillerAimM2)
 		invokeCallback("Killer / PerksInfo", FeatureState.KillerPerksInfo)
 		invokeCallback("Killer / AntiStun", FeatureState.KillerAntiStun)
+		invokeCallback("Killer / AntiStunPallet", FeatureState.KillerAntiStunPallet)
+		invokeCallback("Killer / AntiStunParry", FeatureState.KillerAntiStunParry)
+		invokeCallback("Killer / AntiStunTof", FeatureState.KillerAntiStunTof)
+		invokeCallback("Killer / AntiStunWall", FeatureState.KillerAntiStunWall)
 		
 		-- Terapkan setting halaman Visuals (toggle + slider + warna).
 		local viz = (type(data.Visuals) == "table") and data.Visuals or nil
@@ -2538,6 +2554,9 @@ local ID_DICT = {
 	["KILLER TOOLS"] = "ALAT KILLER", ["Anti Blind"] = "Anti Blind", ["Anti Looping"] = "Anti Looping",
 	["Anti Stun (Killer)"] = "Anti Stun (Killer)",
 	["Detect stun animation & keep moving • FREE"] = "Deteksi animasi stun & tetap bisa gerak • FREE",
+	["Auto Parry (Dagger)"] = "Auto Parry (Dagger)",
+	["Wall Hit (nabrak)"] = "Tabrak Dinding (Wall Hit)",
+	["Stunned by auto parry dagger"] = "Stun karena auto parry dagger",
 	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
 	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
 	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
@@ -10848,6 +10867,16 @@ local function buildKiller()
 		Vip = false,
 		SyncKey = "KillerAntiStun",
 		GetState = function() return FeatureState.KillerAntiStun == true end,
+		Controls = {
+			{ Type = "toggle", Label = "Pallet", Default = true, Key = "Killer / AntiStunPallet",
+			  GetState = function() return FeatureState.KillerAntiStunPallet ~= false end },
+			{ Type = "toggle", Label = "Auto Parry (Dagger)", Default = true, Key = "Killer / AntiStunParry",
+			  GetState = function() return FeatureState.KillerAntiStunParry ~= false end },
+			{ Type = "toggle", Label = "Twist of Fate", Default = true, Key = "Killer / AntiStunTof",
+			  GetState = function() return FeatureState.KillerAntiStunTof ~= false end },
+			{ Type = "toggle", Label = "Wall Hit (nabrak)", Default = true, Key = "Killer / AntiStunWall",
+			  GetState = function() return FeatureState.KillerAntiStunWall ~= false end },
+		},
 	})
 
 	addFeatureRow(kTools, {
@@ -14159,23 +14188,47 @@ HanxKillerTools = (function()
 	end
 
 	-- ===== 6. ANTI STUN (KILLER) =====
-	-- Deteksi animasi stun di karakter sendiri lalu lepas kuncinya di sisi klien:
-	-- hapus atribut stun, hentikan animasi stun, kembalikan WalkSpeed/JumpPower.
-	local antiStun = { On = false, Gen = 0, BaseWalk = 16, BaseJump = 50, HasBase = false }
-
-	local STUN_ANIM_NAMES = {
-		["stun"] = true, ["stunned"] = true, ["stunanimation"] = true, ["stunanim"] = true,
-		["wallhitstun"] = true, ["wallhitstun2"] = true, ["wipemachete"] = true,
-		["parried"] = true, ["stunover"] = true,
+	-- Deteksi stun (animasi + atribut + remote Parry/Dagger/TOF/WallHit) lalu lepas
+	-- kuncinya di sisi klien. Tidak mengubah kecepatan: hanya melepas kunci gerak.
+	local antiStun = {
+		On = false, Gen = 0, BaseWalk = 16, BaseJump = 50, HasBase = false, Hooked = false,
+		Conns = {}, Char = nil, LastHealth = nil,
+		Until = { Pallet = 0, Parry = 0, Tof = 0, Wall = 0 },
+		Opt = { Pallet = true, Parry = true, Tof = true, Wall = true },
 	}
 
-	local function isStunAnimName(n)
-		if type(n) ~= "string" or n == "" then return false end
+	local STUN_ANIM_PARTS = {
+		{ "wallhit", "Wall" }, { "wipe", "Wall" }, { "machete", "Wall" },
+		{ "parri", "Parry" }, { "dagger", "Parry" },
+		{ "stun", "Pallet" },
+		{ "stagger", "Pallet" }, { "grogg", "Pallet" }, { "dizzy", "Pallet" }, { "ragdoll", "Pallet" }, { "knockdown", "Pallet" },
+	}
+	local STUN_ATTR_LIST = {
+		{ "MovementLocked", "Pallet" }, { "Stunned", "Pallet" }, { "IsStunned", "Pallet" },
+		{ "Stun", "Pallet" }, { "StunActive", "Pallet" }, { "HitStun", "Pallet" },
+		{ "Dizzy", "Pallet" }, { "Frozen", "Pallet" }, { "Rooted", "Pallet" }, { "Immobile", "Pallet" },
+		{ "Parried", "Parry" }, { "IsParried", "Parry" },
+	}
+
+	local function channelOn(ch)
+		return ch ~= nil and antiStun.Opt[ch] == true
+	end
+
+	local function markStun(seconds, ch)
+		if not antiStun.On or not channelOn(ch) then return end
+		local d = tonumber(seconds) or 1.5
+		local untilT = tick() + d
+		if untilT > (antiStun.Until[ch] or 0) then antiStun.Until[ch] = untilT end
+	end
+
+	local function animChannel(n)
+		if type(n) ~= "string" or n == "" then return nil end
 		local s = string.lower(n)
 		s = string.gsub(s, "%s+", "")
-		if STUN_ANIM_NAMES[s] then return true end
-		if string.find(s, "stun", 1, true) then return true end
-		return false
+		for _, row in ipairs(STUN_ANIM_PARTS) do
+			if string.find(s, row[1], 1, true) then return row[2] end
+		end
+		return nil
 	end
 
 	local function findStunTracks(hum)
@@ -14191,42 +14244,49 @@ HanxKillerTools = (function()
 			if okI and playing then
 				local nm = nil
 				pcall(function() nm = t.Name end)
-				if not isStunAnimName(nm) then
+				local ch = animChannel(nm)
+				if not ch then
 					pcall(function()
 						if t.Animation then nm = t.Animation.Name end
 					end)
+					ch = animChannel(nm)
 				end
-				if isStunAnimName(nm) then out[#out + 1] = t end
+				if ch then out[#out + 1] = { track = t, ch = ch } end
 			end
 		end
 		return out
 	end
 
-	local function charStunned(char)
-		if not char then return false end
-		local ok, res = pcall(function()
-			if char:GetAttribute("MovementLocked") == true then return true end
-			if char:GetAttribute("Stunned") == true then return true end
-			if char:GetAttribute("IsStunned") == true then return true end
-			if char:GetAttribute("Stun") == true then return true end
-			return false
-		end)
-		return ok and res == true
+	local function attrStunned(inst)
+		if not inst then return false end
+		for _, row in ipairs(STUN_ATTR_LIST) do
+			if channelOn(row[2]) then
+				local ok, v = pcall(function() return inst:GetAttribute(row[1]) end)
+				if ok and (v == true or (type(v) == "number" and v > 0)) then return true end
+			end
+		end
+		return false
 	end
 
-	local function clearStunAttrs(char)
-		pcall(function()
-			if char:GetAttribute("MovementLocked") == true then char:SetAttribute("MovementLocked", false) end
-		end)
-		pcall(function()
-			if char:GetAttribute("Stunned") == true then char:SetAttribute("Stunned", false) end
-		end)
-		pcall(function()
-			if char:GetAttribute("IsStunned") == true then char:SetAttribute("IsStunned", false) end
-		end)
-		pcall(function()
-			if char:GetAttribute("Stun") ~= nil then char:SetAttribute("Stun", false) end
-		end)
+	local function charStunned(char, hum)
+		return attrStunned(char) or attrStunned(hum)
+	end
+
+	local function clearStunAttrs(char, hum)
+		for _, inst in ipairs({ char, hum }) do
+			if inst then
+				for _, row in ipairs(STUN_ATTR_LIST) do
+					pcall(function()
+						local v = inst:GetAttribute(row[1])
+						if v == true then
+							inst:SetAttribute(row[1], false)
+						elseif type(v) == "number" and v > 0 then
+							inst:SetAttribute(row[1], 0)
+						end
+					end)
+				end
+			end
+		end
 	end
 
 	local function antiStunTick()
@@ -14234,32 +14294,71 @@ HanxKillerTools = (function()
 		if not char or not char.Parent then return end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if not hum then return end
+		if antiStun.Char ~= char then
+			antiStun.Char = char
+			antiStun.LastHealth = hum.Health
+		end
+		-- darah turun saat kena hit = pemicu stun Twist of Fate (kalau opsinya aktif)
+		if antiStun.LastHealth and hum.Health < antiStun.LastHealth - 0.5 then
+			markStun(1.5, "Tof")
+		end
+		antiStun.LastHealth = hum.Health
+		local now = tick()
 		local tracks = findStunTracks(hum)
-		local stunned = (#tracks > 0) or charStunned(char)
+		local stunned = false
+		local activeTracks = {}
+		for i = 1, #tracks do
+			local row = tracks[i]
+			if channelOn(row.ch) then
+				activeTracks[#activeTracks + 1] = row.track
+				stunned = true
+			end
+		end
+		if not stunned and charStunned(char, hum) then stunned = true end
+		if not stunned then
+			for ch, untilT in pairs(antiStun.Until) do
+				if channelOn(ch) and now < untilT then stunned = true break end
+			end
+		end
 		if not stunned then
 			pcall(function()
-				if hum.WalkSpeed > 1 then
+				if hum.WalkSpeed > 1 and hum.WalkSpeed <= 40 then
 					antiStun.BaseWalk = hum.WalkSpeed
 					antiStun.HasBase = true
 				end
-				if hum.UseJumpPower and hum.JumpPower > 1 then
+				if hum.UseJumpPower and hum.JumpPower > 1 and hum.JumpPower <= 120 then
 					antiStun.BaseJump = hum.JumpPower
 				end
 			end)
 			return
 		end
-		-- 1. hapus status stun di karakter (sisi klien)
-		clearStunAttrs(char)
-		-- 2. hentikan animasi stun
-		for i = 1, #tracks do
-			local t = tracks[i]
+		-- 1. hapus status stun di karakter & humanoid (sisi klien)
+		clearStunAttrs(char, hum)
+		-- 2. hentikan animasi stun yang aktif
+		for i = 1, #activeTracks do
+			local t = activeTracks[i]
 			pcall(function() t:Stop(0) end)
 		end
-		-- 3. kembalikan kecepatan gerak & lepas kunci
+		-- 3. lepas kunci gerak TANPA speed hack: hanya pulihkan kalau kecepatan dikunci ke 0
 		pcall(function()
-			if hum.WalkSpeed <= 1 then hum.WalkSpeed = antiStun.BaseWalk or 16 end
-			if hum.UseJumpPower and hum.JumpPower <= 1 then hum.JumpPower = antiStun.BaseJump or 50 end
-			hum.PlatformStand = false
+			if hum.WalkSpeed <= 0.05 then
+				hum.WalkSpeed = math.clamp(tonumber(antiStun.BaseWalk) or 16, 8, 40)
+			end
+			if hum.UseJumpPower and hum.JumpPower <= 0.05 then
+				hum.JumpPower = math.clamp(tonumber(antiStun.BaseJump) or 50, 20, 120)
+			end
+			if hum.PlatformStand then hum.PlatformStand = false end
+		end)
+		-- 4. kalau humanoid dilempar ke state terkunci (ragdoll / jatuh / platform), paksa bangun
+		pcall(function()
+			local st = hum:GetState()
+			if st == Enum.HumanoidStateType.PlatformStanding
+				or st == Enum.HumanoidStateType.Physics
+				or st == Enum.HumanoidStateType.FallingDown
+				or st == Enum.HumanoidStateType.GettingUp
+				or st == Enum.HumanoidStateType.Ragdoll then
+				hum:ChangeState(Enum.HumanoidStateType.Running)
+			end
 		end)
 		local root = char:FindFirstChild("HumanoidRootPart")
 		if root then
@@ -14269,21 +14368,106 @@ HanxKillerTools = (function()
 		end
 	end
 
+	-- dengarkan remote pemicu stun: Pallet / Auto Parry (dagger) / Twist of Fate / Wall Hit
+	local function setupAntiStunHooks()
+		if antiStun.Hooked then return end
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		if not remotes then return end
+		antiStun.Hooked = true
+		local KEYWORDS = {
+			{ "stun", "Pallet", 2.5 },
+			{ "parry", "Parry", 4 }, { "parried", "Parry", 4 }, { "dagger", "Parry", 2.5 },
+			{ "twist", "Tof", 1.5 }, { "tof", "Tof", 1.5 }, { "ragdoll", "Tof", 2 }, { "knock", "Tof", 2 },
+			{ "wallhit", "Wall", 2.5 }, { "wipe", "Wall", 2.5 }, { "machete", "Wall", 2.5 },
+			{ "freeze", "Pallet", 2 }, { "grogg", "Pallet", 2 }, { "dizzy", "Pallet", 2 },
+		}
+		local function bindEvent(ev)
+			if not ev:IsA("RemoteEvent") then return end
+			if ev.Name == "Stunover" then
+				table.insert(antiStun.Conns, ev.OnClientEvent:Connect(function()
+					if antiStun.On then antiStun.Until.Pallet = 0 end
+				end))
+				return
+			end
+			if ev.Name == "AfterAttack" then
+				table.insert(antiStun.Conns, ev.OnClientEvent:Connect(function(atkType)
+					if not antiStun.On or not localIsKiller() then return end
+					if type(atkType) ~= "string" then return end
+					local s = string.lower(atkType)
+					if string.find(s, "parri", 1, true) or string.find(s, "dagger", 1, true) then
+						markStun(4, "Parry")
+					elseif string.find(s, "wallhit", 1, true) or string.find(s, "wipe", 1, true) or string.find(s, "machete", 1, true) then
+						markStun(2.5, "Wall")
+					elseif string.find(s, "stun", 1, true) then
+						markStun(2.5, "Pallet")
+					end
+				end))
+				return
+			end
+			local names = {}
+			local node = ev
+			for _ = 1, 4 do
+				if not node or node == remotes.Parent then break end
+				names[#names + 1] = string.lower(node.Name)
+				if node == remotes then break end
+				node = node.Parent
+			end
+			local path = table.concat(names, "/")
+			local secs, ch = nil, nil
+			for _, kw in ipairs(KEYWORDS) do
+				if string.find(path, kw[1], 1, true) then
+					if not secs or kw[3] > secs then
+						secs = kw[3]
+						ch = kw[2]
+					end
+				end
+			end
+			if not secs or not ch then return end
+			table.insert(antiStun.Conns, ev.OnClientEvent:Connect(function()
+				if antiStun.On and localIsKiller() then markStun(secs, ch) end
+			end))
+		end
+		for _, d in ipairs(remotes:GetDescendants()) do
+			pcall(bindEvent, d)
+		end
+		table.insert(antiStun.Conns, remotes.DescendantAdded:Connect(function(d)
+			if antiStun.On then pcall(bindEvent, d) end
+		end))
+	end
+
+	local OPT_KEYS = { Pallet = true, Parry = true, Tof = true, Wall = true }
+
+	function API.SetAntiStunOpt(key, on)
+		if not OPT_KEYS[key] then return end
+		antiStun.Opt[key] = (on == true)
+		if not on then antiStun.Until[key] = 0 end
+	end
+
 	function API.SetAntiStun(on)
 		on = (on == true)
 		if antiStun.On == on then return end
 		antiStun.On = on
 		antiStun.Gen = antiStun.Gen + 1
 		if on then
+			for k in pairs(antiStun.Until) do antiStun.Until[k] = 0 end
+			antiStun.Char = nil
+			antiStun.LastHealth = nil
+			pcall(setupAntiStunHooks)
 			local gen = antiStun.Gen
 			task.spawn(function()
 				while antiStun.On and antiStun.Gen == gen and not unloaded do
+					pcall(setupAntiStunHooks)
 					if localIsKiller() then
 						pcall(antiStunTick)
 					end
 					task.wait(1 / 30)
 				end
 			end)
+		else
+			for _, c in ipairs(antiStun.Conns) do pcall(function() c:Disconnect() end) end
+			table.clear(antiStun.Conns)
+			antiStun.Hooked = false
+			for k in pairs(antiStun.Until) do antiStun.Until[k] = 0 end
 		end
 	end
 
@@ -14365,7 +14549,29 @@ Callbacks["Killer / PerksInfo"] = function(v)
 end
 Callbacks["Killer / AntiStun"] = function(v)
 	FeatureState.KillerAntiStun = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiStun(FeatureState.KillerAntiStun) end
+	if HanxKillerTools then
+		HanxKillerTools.SetAntiStunOpt("Pallet", FeatureState.KillerAntiStunPallet)
+		HanxKillerTools.SetAntiStunOpt("Parry", FeatureState.KillerAntiStunParry)
+		HanxKillerTools.SetAntiStunOpt("Tof", FeatureState.KillerAntiStunTof)
+		HanxKillerTools.SetAntiStunOpt("Wall", FeatureState.KillerAntiStunWall)
+		HanxKillerTools.SetAntiStun(FeatureState.KillerAntiStun)
+	end
+end
+Callbacks["Killer / AntiStunPallet"] = function(v)
+	FeatureState.KillerAntiStunPallet = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Pallet", FeatureState.KillerAntiStunPallet) end
+end
+Callbacks["Killer / AntiStunParry"] = function(v)
+	FeatureState.KillerAntiStunParry = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Parry", FeatureState.KillerAntiStunParry) end
+end
+Callbacks["Killer / AntiStunTof"] = function(v)
+	FeatureState.KillerAntiStunTof = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Tof", FeatureState.KillerAntiStunTof) end
+end
+Callbacks["Killer / AntiStunWall"] = function(v)
+	FeatureState.KillerAntiStunWall = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Wall", FeatureState.KillerAntiStunWall) end
 end
 
 -- ============================================================================
