@@ -536,7 +536,9 @@ local ICON_GLYPHS = {
 	["rotate-ccw"] = "↺", copy = "⎘", crosshair = "⊕", home = "⌂", settings = "⚙",
 	user = "👤", heart = "♥", star = "★", info = "ℹ", check = "✓", chevron = "›",
 	["chevron-down"] = "▾", ["chevron-up"] = "▴", ["chevron-left"] = "◂", ["chevron-right"] = "▸",
-	["mouse-pointer"] = "➤",
+	["mouse-pointer"] = "➤", music = "♪", play = "▶", pause = "⏸",
+	["skip-back"] = "⏮", ["skip-forward"] = "⏭", shuffle = "⇄", ["repeat"] = "↻",
+	["repeat-1"] = "↻¹", trash = "🗑", ["refresh-cw"] = "↻", ["volume-2"] = "🔊",
 }
 local function glyphFor(name)
 	local n = tostring(name or ""):lower()
@@ -2735,13 +2737,13 @@ GUIRefs.RightColumn = make("Frame", { Name = "Column2", BackgroundTransparency =
 -- Layout dibuat ulang untuk tiap halaman. Tiap kolom punya area scroll sendiri.
 local ActiveLayout = nil
 
-local function newColumnScroll(name, position)
+local function newColumnScroll(name, position, fullWidth)
 	local scroll = make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Position = position,
-		Size = UDim2.new(0.5, -7, 1, 0),
+		Size = fullWidth and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -7, 1, 0),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 5,
@@ -2753,8 +2755,8 @@ local function newColumnScroll(name, position)
 		ClipsDescendants = true,
 		ZIndex = 3,
 	}, GUIRefs.Columns)
-	pad(scroll, 2, 10, 2, 14)
-	listLayout(scroll, Enum.FillDirection.Vertical, 12)
+	pad(scroll, fullWidth and 4 or 2, fullWidth and 12 or 10, 2, fullWidth and 18 or 14)
+	listLayout(scroll, Enum.FillDirection.Vertical, fullWidth and 15 or 12)
 	return scroll
 end
 
@@ -2777,14 +2779,26 @@ local function setupPageLayout(pageName)
 		listLayout(layout.left, Enum.FillDirection.Vertical, 12)
 		listLayout(layout.right, Enum.FillDirection.Vertical, 12)
 	elseif pageName == "Misc" then
-		-- Misc: kolom kiri scroll sendiri; kolom kanan hanya Music Player (tanpa scroll halaman).
-		layout.mode = "misc"
-		layout.leftScroll = newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
-		layout.right = make("Frame", {
-			Name = "MiscRightColumn",
+		-- Misc: grid dua kolom di layar lebar, satu kolom penuh di HP.
+		local cam = workspace.CurrentCamera
+		local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+		if math.min(vp.X, vp.Y) <= 640 then
+			layout.mode = "single"
+			layout.scroll = newColumnScroll("MiscScrollSingle", UDim2.new(0, 0, 0, 0), true)
+		else
+			layout.mode = "grid"
+			layout.leftScroll = newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
+			layout.rightScroll = newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
+		end
+	elseif pageName == "Music" then
+		-- Music: satu panggung penuh, tanpa scroll halaman.
+		layout.mode = "stage"
+		layout.stage = make("Frame", {
+			Name = "MusicStage",
 			BackgroundTransparency = 1,
-			Position = UDim2.new(0.5, 7, 0, 0),
-			Size = UDim2.new(0.5, -7, 1, 0),
+			BorderSizePixel = 0,
+			Position = UDim2.new(0, 0, 0, 0),
+			Size = UDim2.new(1, 0, 1, 0),
 		}, GUIRefs.Columns)
 	else
 		-- Halaman lain: dua kolom scroll terpisah, baris tetap berpasangan.
@@ -2834,7 +2848,42 @@ end
 -- Tinggi slot disamakan supaya kartu FREE/VIP tetap sejajar di awal, tapi scroll tetap terpisah.
 local function addModuleRow(leftList, rightList)
 	local layout = ActiveLayout
-	if not layout or layout.mode ~= "grid" then return nil end
+	if not layout or (layout.mode ~= "grid" and layout.mode ~= "single") then return nil end
+	if layout.mode == "single" then
+		local stream = layout.scroll
+		local function pushList(list)
+			layout.rowCount = layout.rowCount + 1
+			local order = layout.rowCount
+			local slot = make("Frame", {
+				Name = "MRow_" .. tostring(order) .. "_S",
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				ClipsDescendants = false,
+				LayoutOrder = order,
+			}, stream)
+			local cell = make("Frame", {
+				Name = "MCell_S",
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+			}, slot)
+			listLayout(cell, Enum.FillDirection.Vertical, 12)
+			if type(list) == "table" then
+				local n = 0
+				for _, obj in ipairs(list) do
+					if obj and obj.Parent then
+						n = n + 1
+						obj.Parent = cell
+						obj.LayoutOrder = n
+					end
+				end
+			end
+		end
+		pushList(leftList)
+		if type(rightList) == "table" and #rightList > 0 then pushList(rightList) end
+		return nil
+	end
 	layout.rowCount = layout.rowCount + 1
 	local order = layout.rowCount
 	local function buildSlot(scroll, side, list)
@@ -3300,6 +3349,7 @@ local function addFeatureRow(parentSection, opts)
 	corner(card, 16)
 	luxFill(card, Color3.fromRGB(30, 30, 52), Color3.fromRGB(20, 20, 36))
 	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
+	local cardGlow = stroke(card, Theme.Accent, 1.4, 1)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
 	local topRow = make("Frame", {
@@ -3307,6 +3357,12 @@ local function addFeatureRow(parentSection, opts)
 		Size = UDim2.new(1, 0, 0, 62),
 		LayoutOrder = 1,
 	}, card)
+	trackConn(topRow.MouseEnter:Connect(function()
+		pcall(function() tween(cardGlow, { Transparency = 0.45 }, 0.16) end)
+	end))
+	trackConn(topRow.MouseLeave:Connect(function()
+		pcall(function() tween(cardGlow, { Transparency = 1 }, 0.22) end)
+	end))
 
 	local iconChip = make("Frame", {
 		Name = "IconChip",
@@ -3370,6 +3426,17 @@ local function addFeatureRow(parentSection, opts)
 		Text = "",
 	}, topRow)
 	corner(pillBtn, 99)
+	local pillScale = make("UIScale", { Scale = 1 }, pillBtn)
+	trackConn(pillBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(pillScale, { Scale = 0.94 }, 0.06) end)
+		end
+	end))
+	trackConn(pillBtn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(pillScale, { Scale = 1 }, 0.16) end)
+		end
+	end))
 	local pillStroke = stroke(pillBtn, Theme.Stroke, 1, 0.35)
 	local pillGlow = stroke(pillBtn, Theme.Accent, 2, 1)
 
@@ -3432,6 +3499,17 @@ local function addFeatureRow(parentSection, opts)
 		Font = Enum.Font.GothamBold,
 	}, powerRow)
 	corner(powerBtn, 99)
+	local powerScale = make("UIScale", { Scale = 1 }, powerBtn)
+	trackConn(powerBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(powerScale, { Scale = 0.93 }, 0.06) end)
+		end
+	end))
+	trackConn(powerBtn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(powerScale, { Scale = 1 }, 0.16) end)
+		end
+	end))
 	local powerStroke = stroke(powerBtn, Theme.Stroke, 1, 0.4)
 	local powerGlow = stroke(powerBtn, Theme.Accent, 2, 1)
 	local powerKnob = make("Frame", {
@@ -4954,6 +5032,1800 @@ table.insert(TOFCleanupHooks, function()
 	FeatureState.MusicEnabled = false
 	pcall(hanxMusicDestroy)
 end)
+-- ===== TRENDING MUSIC (isolated module) =====
+-- Modul terpisah: tidak mengubah Music Player lama dan tidak menyentuh fitur inti.
+-- Metadata trending & preview resmi dari Deezer public API (tanpa auth, tanpa scraping).
+-- YouTube trending hanya lewat official YouTube Data API v3 bila API key disediakan.
+-- TikTok tidak punya API trending publik resmi: tidak ada data palsu / scraping.
+local HanxTrendingMusic = (function()
+	local M = {}
+
+	local ACCENT = Color3.fromRGB(186, 156, 130)
+	local MUSIC_FOLDER = VIP_FOLDER_NAME
+	local CHART_TTL = 600
+	local SEARCH_TTL = 300
+	local MAX_PLAYLIST = 100
+
+	local state = {
+		source = "Trend",
+		lists = { Trend = {}, YouTube = {}, TikTok = {} },
+		sourceStatus = {
+			Trend = "Chart trending Deezer (global) • audio = preview resmi 30 detik.",
+			YouTube = "Pilih tab YouTube lalu Refresh. Butuh API key resmi YouTube Data API v3.",
+			TikTok = "TikTok tidak menyediakan API trending publik resmi. Tidak ada data yang diambil.",
+		},
+		playlist = {},
+		queue = nil,
+		queueIndex = 0,
+		current = nil,
+		playing = false,
+		loading = false,
+		fetching = false,
+		ytFetching = false,
+		searching = false,
+		volume = 60,
+		shuffle = false,
+		repeatMode = "off",
+		searchQuery = "",
+		searchResults = {},
+		status = "Siap.",
+		errorMsg = "",
+	}
+	local ui = {}
+	local sound = nil
+	local heartbeat = nil
+	local playToken = 0
+	local savePending = false
+	local destroyed = false
+	local searchCache = {}
+
+	local renderAll, renderPlayer, renderSources, renderSearch, renderPlaylist, onSoundEnded
+
+	-- ===== UTIL =====
+	local function fileIO()
+		local ok = false
+		pcall(function() ok = hasVipFileIO() and ensureVipFolder() end)
+		return ok
+	end
+
+	local function hasCustomAsset()
+		local ok, res = pcall(function() return type(getcustomasset) == "function" end)
+		return ok and res == true
+	end
+
+	local function canPlay()
+		return fileIO() and hasCustomAsset()
+	end
+
+	local function capabilityText()
+		if destroyed then return "Modul dimatikan." end
+		if canPlay() then
+			return "Playback: executor mendukung getcustomasset + file IO. Audio preview diputar dari cache lokal; dukungan tetap tergantung executor."
+		elseif fileIO() then
+			return "Playback nonaktif: getcustomasset tidak tersedia di executor ini. Metadata, pencarian & playlist tetap jalan."
+		end
+		return "Playback & cache nonaktif: file IO executor tidak tersedia. Metadata tetap bisa dilihat."
+	end
+
+	local function httpsUrl(url, allowHosts)
+		if type(url) ~= "string" then return nil end
+		local host = string.match(url, "^https://([%w%.%-]+)")
+		if not host then return nil end
+		host = string.lower(host)
+		if allowHosts then
+			local okHost = false
+			for _, suffix in ipairs(allowHosts) do
+				if host == suffix or string.sub(host, -#suffix - 1) == "." .. suffix then
+					okHost = true
+					break
+				end
+			end
+			if not okHost then return nil end
+		end
+		return url
+	end
+
+	local function urlEncode(s)
+		return (tostring(s or ""):gsub("[^%w%-_%.~]", function(c)
+			return string.format("%%%02X", string.byte(c))
+		end))
+	end
+
+	local function decodeJSON(body)
+		if type(body) ~= "string" or #body == 0 then return nil end
+		local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+		if ok and type(data) == "table" then return data end
+		return nil
+	end
+
+	local function httpFetch(url, noCache)
+		local reqFn = nil
+		pcall(function()
+			if type(request) == "function" then
+				reqFn = request
+			elseif type(http_request) == "function" then
+				reqFn = http_request
+			elseif type(http) == "table" and type(http.request) == "function" then
+				reqFn = http.request
+			elseif type(syn) == "table" and type(syn.request) == "function" then
+				reqFn = syn.request
+			end
+		end)
+		if reqFn then
+			local ok, res = pcall(reqFn, {
+				Url = url,
+				Method = "GET",
+				Headers = { ["Accept"] = "*/*", ["User-Agent"] = "HanxHub-TrendingMusic/1.0" },
+			})
+			if ok and type(res) == "table" then
+				local body = res.Body or res.body or res.Content
+				local code = tonumber(res.StatusCode or res.status_code or res.Status or 200) or 200
+				if type(body) == "string" then return body, code end
+				return nil, code
+			end
+		end
+		local ok2, body2 = pcall(function() return game:HttpGet(url) end)
+		if ok2 and type(body2) == "string" then return body2, 200 end
+		return nil, 0
+	end
+
+	local function cacheKeyFor(raw)
+		raw = tostring(raw or "track")
+		local h = 5381
+		for i = 1, #raw do
+			h = ((h * 33) + string.byte(raw, i)) % 2147483647
+		end
+		return tostring(h)
+	end
+
+	local function fmtTime(sec)
+		sec = math.max(0, math.floor(tonumber(sec) or 0))
+		return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+	end
+
+	local function getSoundLen(s)
+		if not s then return 0 end
+		local len = 0
+		pcall(function() len = tonumber(s.TimeLength) or 0 end)
+		if len <= 0 then pcall(function() len = tonumber(s.Length) or 0 end) end
+		return len or 0
+	end
+
+	local function cleanTrack(t)
+		if type(t) ~= "table" then return nil end
+		local id = safeToString(t.Id, "")
+		local title = safeToString(t.Title, "")
+		if id == "" or title == "" then return nil end
+		local preview = httpsUrl(t.Preview, { "deezer.com", "dzcdn.net" })
+		return {
+			Id = string.sub(id, 1, 80),
+			Title = string.sub(title, 1, 160),
+			Artist = string.sub(safeToString(t.Artist, "Unknown artist"), 1, 120),
+			Cover = httpsUrl(t.Cover, { "deezer.com", "dzcdn.net", "ytimg.com", "ggpht.com" }),
+			Preview = preview,
+			Duration = tonumber(t.Duration) or 30,
+			Source = string.sub(safeToString(t.Source, "Trending"), 1, 40),
+			Streamable = (t.Streamable == true and preview ~= nil),
+		}
+	end
+
+	local function packTrack(t)
+		return {
+			Id = t.Id,
+			Title = t.Title,
+			Artist = t.Artist,
+			Cover = t.Cover,
+			Preview = t.Preview,
+			Duration = t.Duration,
+			Source = t.Source,
+			Streamable = t.Streamable == true,
+		}
+	end
+
+	-- ===== PENYIMPANAN =====
+	local function stateFile()
+		return MUSIC_FOLDER .. "/trending_state_" .. tostring(LocalPlayer.UserId) .. ".json"
+	end
+
+	local function chartFile()
+		return MUSIC_FOLDER .. "/trending_chart_" .. tostring(LocalPlayer.UserId) .. ".json"
+	end
+
+	local function readJsonFile(path)
+		if not fileIO() then return nil end
+		local ok, raw = pcall(function()
+			if isfile(path) then return readfile(path) end
+			return nil
+		end)
+		if ok and type(raw) == "string" and #raw > 0 then
+			return decodeJSON(raw)
+		end
+		return nil
+	end
+
+	local function writeJsonFile(path, data)
+		if not fileIO() then return false end
+		local ok = pcall(function() writefile(path, HttpService:JSONEncode(data)) end)
+		return ok == true
+	end
+
+	local function loadState()
+		local data = readJsonFile(stateFile())
+		if type(data) ~= "table" then return end
+		state.volume = safeClamp(tonumber(data.volume) or 60, 0, 100)
+		state.shuffle = data.shuffle == true
+		local rm = data.repeatMode
+		state.repeatMode = (rm == "all" or rm == "one") and rm or "off"
+		local pl = {}
+		if type(data.playlist) == "table" then
+			for _, item in ipairs(data.playlist) do
+				if #pl >= MAX_PLAYLIST then break end
+				local t = cleanTrack(item)
+				if t then
+					local dup = false
+					for _, x in ipairs(pl) do
+						if x.Id == t.Id then dup = true break end
+					end
+					if not dup then pl[#pl + 1] = t end
+				end
+			end
+		end
+		state.playlist = pl
+	end
+
+	local function saveState()
+		if savePending then return end
+		savePending = true
+		task.delay(0.4, function()
+			savePending = false
+			if destroyed then return end
+			local pl = {}
+			for _, t in ipairs(state.playlist) do pl[#pl + 1] = packTrack(t) end
+			writeJsonFile(stateFile(), {
+				volume = state.volume,
+				shuffle = state.shuffle,
+				repeatMode = state.repeatMode,
+				playlist = pl,
+			})
+		end)
+	end
+
+	local function loadChartCache(ignoreTTL)
+		local data = readJsonFile(chartFile())
+		if type(data) ~= "table" or type(data.tracks) ~= "table" then return nil end
+		local savedAt = tonumber(data.savedAt) or 0
+		if not ignoreTTL and math.abs(os.time() - savedAt) > CHART_TTL then return nil end
+		local out = {}
+		for _, item in ipairs(data.tracks) do
+			local t = cleanTrack(item)
+			if t and t.Streamable then out[#out + 1] = t end
+		end
+		if #out == 0 then return nil end
+		return out, savedAt
+	end
+
+	local function saveChartCache(tracks)
+		local packed = {}
+		for _, t in ipairs(tracks) do packed[#packed + 1] = packTrack(t) end
+		writeJsonFile(chartFile(), { savedAt = os.time(), tracks = packed })
+	end
+
+	-- ===== SUMBER TRENDING =====
+	local function normalizeDeezer(raw, label)
+		local out = {}
+		local skipped = 0
+		local items = type(raw) == "table" and type(raw.data) == "table" and raw.data or {}
+		for _, item in ipairs(items) do
+			local okItem = type(item) == "table"
+			if okItem then
+				local id = item.id and tostring(item.id) or ""
+				local title = safeToString(item.title or item.title_short, "")
+				local artist = type(item.artist) == "table" and safeToString(item.artist.name, "") or ""
+				local album = type(item.album) == "table" and item.album or {}
+				local cover = httpsUrl(album.cover_medium or album.cover_big or album.cover_small, { "deezer.com", "dzcdn.net" })
+				local preview = httpsUrl(item.preview, { "deezer.com", "dzcdn.net" })
+				if id ~= "" and title ~= "" and preview then
+					out[#out + 1] = {
+						Id = "dz:" .. id,
+						Title = title,
+						Artist = artist ~= "" and artist or "Unknown artist",
+						Cover = cover,
+						Preview = preview,
+						Duration = tonumber(item.duration) or 30,
+						Source = label or "Deezer Chart",
+						Streamable = true,
+					}
+				else
+					skipped = skipped + 1
+				end
+			end
+		end
+		return out, skipped
+	end
+
+	local function youtubeKey()
+		local k = SharedEnv.HanxHub_TrendingYouTubeKey or SharedEnv.HANX_YOUTUBE_API_KEY
+		if type(k) ~= "string" or k == "" then
+			local cfg = SharedEnv.HanxHub_TrendingConfig
+			if type(cfg) == "table" and type(cfg.YouTubeApiKey) == "string" then k = cfg.YouTubeApiKey end
+		end
+		if type(k) == "string" and k ~= "" then return k end
+		return nil
+	end
+
+	local function initTikTok()
+		state.lists.TikTok = {}
+		state.sourceStatus.TikTok = "TikTok tidak punya API trending publik resmi. Tidak ada data yang diambil/di-scrape, jadi tidak ada lagu TikTok yang ditampilkan."
+	end
+
+	local function fetchTrend(force)
+		if state.fetching then return end
+		if not force then
+			local cached = loadChartCache(false)
+			if cached then
+				state.lists.Trend = cached
+				state.sourceStatus.Trend = string.format("Cache chart Deezer • %d lagu • preview resmi 30 detik", #cached)
+				renderAll()
+				return
+			end
+		end
+		state.fetching = true
+		state.sourceStatus.Trend = "Memuat chart trending Deezer..."
+		renderSources()
+		task.spawn(function()
+			local body, code = httpFetch("https://api.deezer.com/chart/0/tracks?limit=25")
+			local data = decodeJSON(body)
+			local tracks, skipped = nil, 0
+			if code >= 200 and code < 300 and data then
+				tracks, skipped = normalizeDeezer(data, "Deezer Chart")
+			end
+			state.fetching = false
+			if destroyed then return end
+			if tracks and #tracks > 0 then
+				state.lists.Trend = tracks
+				state.sourceStatus.Trend = string.format(
+					"%d lagu trending • preview resmi 30 detik%s",
+					#tracks,
+					skipped > 0 and (" • " .. tostring(skipped) .. " disaring tanpa preview") or ""
+				)
+				saveChartCache(tracks)
+			else
+				local cached = loadChartCache(true)
+				if cached then
+					state.lists.Trend = cached
+					state.sourceStatus.Trend = "API Deezer gagal (HTTP " .. tostring(code) .. ") • memakai cache lama " .. tostring(#cached) .. " lagu."
+				else
+					state.sourceStatus.Trend = "Gagal memuat chart Deezer (HTTP " .. tostring(code) .. "). Coba Refresh."
+				end
+			end
+			renderAll()
+		end)
+	end
+
+	local function fetchYouTube(force)
+		local key = youtubeKey()
+		if not key then
+			state.lists.YouTube = {}
+			state.sourceStatus.YouTube = "Butuh API key resmi YouTube Data API v3. Set SharedEnv.HanxHub_TrendingYouTubeKey. Tanpa key, data tidak diambil dan tidak ada scraping."
+			renderSources()
+			return
+		end
+		if state.ytFetching then return end
+		state.ytFetching = true
+		state.sourceStatus.YouTube = "Memuat YouTube trending..."
+		renderSources()
+		task.spawn(function()
+			local url = "https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&videoCategoryId=10&maxResults=25&regionCode=US&key=" .. urlEncode(key)
+			local body, code = httpFetch(url)
+			local data = decodeJSON(body)
+			local out = {}
+			if code >= 200 and code < 300 and data and type(data.items) == "table" then
+				for _, item in ipairs(data.items) do
+					local sn = type(item) == "table" and type(item.snippet) == "table" and item.snippet or nil
+					local id = type(item) == "table" and item.id and tostring(item.id) or ""
+					if sn and id ~= "" then
+						local thumbs = sn.thumbnails or {}
+						local thumb = (type(thumbs.high) == "table" and thumbs.high.url)
+							or (type(thumbs.medium) == "table" and thumbs.medium.url)
+							or (type(thumbs.default) == "table" and thumbs.default.url)
+						out[#out + 1] = {
+							Id = "yt:" .. id,
+							Title = safeToString(sn.title, "YouTube video"),
+							Artist = safeToString(sn.channelTitle, "YouTube"),
+							Cover = httpsUrl(thumb, { "ytimg.com", "ggpht.com" }),
+							Preview = nil,
+							Duration = 0,
+							Source = "YouTube Music",
+							Streamable = false,
+						}
+					end
+				end
+			end
+			state.ytFetching = false
+			if destroyed then return end
+			if #out > 0 then
+				state.lists.YouTube = out
+				state.sourceStatus.YouTube = string.format("%d video trending resmi YouTube • metadata saja (tanpa audio preview)", #out)
+			else
+				state.sourceStatus.YouTube = "Gagal memuat YouTube trending (HTTP " .. tostring(code) .. "). Periksa API key / kuota."
+			end
+			renderSources()
+		end)
+	end
+
+	local function searchDeezer(rawQuery)
+		local query = string.match(safeToString(rawQuery, ""), "^%s*(.-)%s*$") or ""
+		if query == "" then
+			state.searchResults = {}
+			state.searchQuery = ""
+			state.status = "Ketik nama lagu untuk mencari."
+			renderSearch()
+			renderPlayer()
+			return
+		end
+		if state.searching then return end
+		local key = string.lower(query)
+		local cached = searchCache[key]
+		if cached and (os.time() - cached.at) <= SEARCH_TTL then
+			state.searchResults = cached.tracks
+			state.searchQuery = query
+			state.status = "Hasil pencarian (cache): " .. query
+			renderSearch()
+			renderPlayer()
+			return
+		end
+		state.searching = true
+		state.status = "Mencari \"" .. query .. "\"..."
+		renderPlayer()
+		task.spawn(function()
+			local body, code = httpFetch("https://api.deezer.com/search?q=" .. urlEncode(query) .. "&limit=25")
+			local data = decodeJSON(body)
+			local tracks = nil
+			if code >= 200 and code < 300 and data then
+				tracks = normalizeDeezer(data, "Deezer Search")
+			end
+			state.searching = false
+			if destroyed then return end
+			if tracks then
+				state.searchResults = tracks
+				state.searchQuery = query
+				local count = 0
+				for _ in pairs(searchCache) do count = count + 1 end
+				if count >= 20 then searchCache = {} end
+				searchCache[key] = { at = os.time(), tracks = tracks }
+				state.status = #tracks > 0 and ("Ditemukan " .. tostring(#tracks) .. " lagu.") or "Tidak ada lagu dengan preview resmi yang cocok."
+			else
+				state.status = "Pencarian gagal (HTTP " .. tostring(code) .. "). Coba lagi."
+			end
+			renderSearch()
+			renderPlayer()
+		end)
+	end
+
+	-- ===== AUDIO PLAYER =====
+	local function pauseHanxMusic()
+		pcall(function()
+			local old = HanxMusic and HanxMusic.Sound
+			if old and old.Parent and old.IsPlaying == true then
+				old:Pause()
+			end
+			if HanxMusic then HanxMusic.Paused = true end
+			if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end
+		end)
+	end
+
+	local function stopSoundOnly()
+		if sound then pcall(function() sound:Stop() end) end
+	end
+
+	local function destroySound()
+		if sound then
+			local s = sound
+			sound = nil
+			pcall(function() s:Stop() end)
+			pcall(function() s:Destroy() end)
+		end
+	end
+
+	local function ensureSound()
+		if not canPlay() then return nil end
+		if sound and sound.Parent then return sound end
+		local ok, s = pcall(function()
+			local soundService = game:GetService("SoundService")
+			local existing = soundService:FindFirstChild("HanxTrendingMusicSound")
+			if existing then existing:Destroy() end
+			local ns = Instance.new("Sound")
+			ns.Name = "HanxTrendingMusicSound"
+			ns.Archivable = false
+			ns.Parent = soundService
+			return ns
+		end)
+		if ok and s then
+			sound = s
+			pcall(function()
+				s.Ended:Connect(function()
+					if sound ~= s then return end
+					pcall(onSoundEnded)
+				end)
+			end)
+		end
+		return sound
+	end
+
+	local function audioPathFor(track)
+		return MUSIC_FOLDER .. "/trending_audio_" .. tostring(LocalPlayer.UserId) .. "_" .. cacheKeyFor(track.Id .. "|" .. tostring(track.Preview)) .. ".mp3"
+	end
+
+	local function coverPathFor(url)
+		local ext = string.match(tostring(url or ""), "%.([%a%d]+)$") or "jpg"
+		ext = string.lower(ext)
+		if ext ~= "jpg" and ext ~= "jpeg" and ext ~= "png" and ext ~= "webp" then ext = "jpg" end
+		return MUSIC_FOLDER .. "/trending_cover_" .. tostring(LocalPlayer.UserId) .. "_" .. cacheKeyFor(url) .. "." .. ext
+	end
+
+	local function ensureAudioFile(track)
+		if not canPlay() then return nil, "getcustomasset/file IO tidak tersedia di executor ini" end
+		local preview = httpsUrl(track.Preview, { "deezer.com", "dzcdn.net" })
+		if not preview then return nil, "Tidak ada preview audio resmi untuk lagu ini" end
+		local path = audioPathFor(track)
+		local existed = false
+		pcall(function() existed = isfile(path) end)
+		if existed then
+			local aok, asset = pcall(getcustomasset, path)
+			if aok and type(asset) == "string" and asset ~= "" then return asset, nil end
+			pcall(function()
+				if type(delfile) == "function" and isfile(path) then delfile(path) end
+			end)
+		end
+		local body, code = httpFetch(preview)
+		if type(body) ~= "string" or #body < 1000 or code < 200 or code >= 300 then
+			return nil, "Gagal mengunduh preview (HTTP " .. tostring(code) .. ")"
+		end
+		local first = body:byte(1)
+		if not (body:sub(1, 3) == "ID3" or first == 0xFF) then
+			return nil, "Data preview bukan file MP3 yang valid"
+		end
+		local wok = pcall(function() writefile(path, body) end)
+		if not wok then return nil, "Gagal menyimpan cache audio" end
+		local aok, asset = pcall(getcustomasset, path)
+		if not aok or type(asset) ~= "string" or asset == "" then return nil, "getcustomasset gagal membuat asset audio" end
+		return asset, nil
+	end
+
+	local function loadCover(track, imageLabel)
+		if not imageLabel or type(track.Cover) ~= "string" or track.Cover == "" then return end
+		local coverUrl = httpsUrl(track.Cover, { "deezer.com", "dzcdn.net", "ytimg.com", "ggpht.com" })
+		if not coverUrl or not fileIO() or not hasCustomAsset() then return end
+		local coverId = track.Id
+		task.spawn(function()
+			pcall(function()
+				local path = coverPathFor(coverUrl)
+				if not isfile(path) then
+					local body, code = httpFetch(coverUrl)
+					if type(body) ~= "string" or #body < 100 or code < 200 or code >= 300 then return end
+					writefile(path, body)
+				end
+				local asset = getcustomasset(path)
+				if type(asset) == "string" and asset ~= "" then
+					if destroyed or not imageLabel.Parent then return end
+					if state.current and state.current.Id == coverId and ui.coverImg == imageLabel then
+						imageLabel.Image = asset
+						imageLabel.Visible = true
+						imageLabel.ImageTransparency = 0
+					end
+				end
+			end)
+		end)
+	end
+
+	local function activeList()
+		if state.source == "YouTube" then return state.lists.YouTube end
+		if state.source == "TikTok" then return state.lists.TikTok end
+		return state.lists.Trend
+	end
+
+	local function playTrack(track, list, index)
+		local clean = cleanTrack(track)
+		if not clean then
+			state.status = "Track tidak valid."
+			renderPlayer()
+			return
+		end
+		if not clean.Streamable then
+			state.current = clean
+			state.playing = false
+			state.errorMsg = ""
+			state.status = "Metadata saja: lagu ini tidak punya audio preview resmi yang bisa diputar."
+			renderAll()
+			return
+		end
+		if not canPlay() then
+			state.current = clean
+			state.playing = false
+			state.errorMsg = ""
+			state.status = "Playback nonaktif: executor tidak mendukung getcustomasset/file IO. Metadata tetap ditampilkan."
+			renderAll()
+			return
+		end
+		playToken = playToken + 1
+		local myToken = playToken
+		state.queue = list or state.queue or { clean }
+		state.queueIndex = index or 1
+		state.current = clean
+		state.loading = true
+		state.playing = false
+		state.errorMsg = ""
+		state.status = "Memuat audio preview: " .. clean.Title
+		stopSoundOnly()
+		renderAll()
+		task.spawn(function()
+			local asset, err = ensureAudioFile(clean)
+			if destroyed or myToken ~= playToken then return end
+			if not asset then
+				state.loading = false
+				state.errorMsg = err or "Audio tidak tersedia"
+				state.status = "Gagal memutar: " .. state.errorMsg
+				renderAll()
+				return
+			end
+			pauseHanxMusic()
+			local s = ensureSound()
+			if not s then
+				state.loading = false
+				state.errorMsg = "SoundService tidak bisa membuat audio player"
+				state.status = "Gagal memutar: " .. state.errorMsg
+				renderAll()
+				return
+			end
+			local ok = pcall(function()
+				s:Stop()
+				s.SoundId = asset
+				s.Volume = safeClamp(state.volume, 0, 100) / 100
+				s.Looped = (state.repeatMode == "one")
+				s.TimePosition = 0
+				s:Play()
+			end)
+			if not ok then
+				state.loading = false
+				state.errorMsg = "SoundId/Play gagal diterapkan"
+				state.status = "Gagal memutar: " .. state.errorMsg
+				renderAll()
+				return
+			end
+			task.wait(1)
+			if destroyed or myToken ~= playToken then return end
+			state.loading = false
+			if s.IsPlaying == true then
+				state.playing = true
+				state.status = "Memutar: " .. clean.Title .. " — " .. clean.Artist
+			else
+				state.playing = false
+				state.errorMsg = "Executor tidak dapat memutar file audio ini"
+				state.status = "Audio gagal diputar (format/asset tidak didukung executor)."
+			end
+			renderPlayer()
+			renderSources()
+			renderSearch()
+			renderPlaylist()
+		end)
+	end
+
+	local function moveTrack(step, auto)
+		local queue = state.queue
+		if type(queue) ~= "table" or #queue == 0 then
+			queue = activeList()
+			state.queue = queue
+			state.queueIndex = 0
+		end
+		if #queue == 0 then
+			state.status = "Belum ada daftar lagu. Muat trending atau cari dulu."
+			renderPlayer()
+			return
+		end
+		local idx = state.queueIndex or 0
+		if idx < 1 or idx > #queue then idx = (step > 0) and 0 or 1 end
+		local nidx
+		if state.shuffle and #queue > 1 then
+			nidx = idx
+			for _ = 1, 10 do
+				nidx = math.random(1, #queue)
+				if nidx ~= idx then break end
+			end
+		else
+			nidx = idx + step
+		end
+		if nidx > #queue then
+			if auto and state.repeatMode == "off" and not state.shuffle then
+				state.playing = false
+				state.status = "Selesai memutar."
+				destroySound()
+				renderAll()
+				return
+			end
+			nidx = 1
+		elseif nidx < 1 then
+			nidx = #queue
+		end
+		playTrack(queue[nidx], queue, nidx)
+	end
+
+	onSoundEnded = function()
+		if not sound then return end
+		state.playing = false
+		if state.repeatMode == "one" and state.current and state.current.Streamable and canPlay() then
+			pcall(function()
+				sound.Looped = true
+				sound.TimePosition = 0
+				sound:Play()
+			end)
+			task.delay(0.2, function()
+				if not destroyed and sound and sound.Parent then
+					state.playing = (sound.IsPlaying == true)
+					renderPlayer()
+				end
+			end)
+			return
+		end
+		if state.repeatMode == "off" and not state.shuffle then
+			local queue = state.queue
+			if type(queue) ~= "table" or #queue == 0 or (state.queueIndex or 1) >= #queue then
+				state.status = "Selesai memutar."
+				destroySound()
+				renderPlayer()
+				return
+			end
+		end
+		moveTrack(1, true)
+	end
+
+	local function togglePlay()
+		if state.loading then return end
+		if state.current and state.current.Streamable and sound and sound.Parent then
+			if state.playing then
+				pcall(function() sound:Pause() end)
+				state.playing = false
+				state.status = "Dijeda: " .. state.current.Title
+				renderPlayer()
+			else
+				if not canPlay() then
+					state.status = "Playback nonaktif: executor tidak mendukung getcustomasset/file IO."
+					renderPlayer()
+					return
+				end
+				pauseHanxMusic()
+				pcall(function()
+					sound.Looped = (state.repeatMode == "one")
+					sound:Resume()
+				end)
+				task.delay(0.15, function()
+					if destroyed or not sound or not sound.Parent then return end
+					if sound.IsPlaying ~= true then
+						pcall(function() sound:Play() end)
+						task.wait(0.2)
+					end
+					if destroyed or not sound or not sound.Parent then return end
+					state.playing = (sound.IsPlaying == true)
+					if not state.playing then
+						state.errorMsg = "Audio tidak bisa dilanjutkan"
+						state.status = "Audio gagal dilanjutkan."
+					end
+					renderPlayer()
+				end)
+			end
+			return
+		end
+		local list = activeList()
+		if type(list) == "table" and #list > 0 then
+			playTrack(list[1], list, 1)
+		elseif #state.playlist > 0 then
+			playTrack(state.playlist[1], state.playlist, 1)
+		else
+			state.status = "Belum ada lagu. Muat trending atau cari lagu dulu."
+			renderPlayer()
+		end
+	end
+
+	local function toggleShuffle()
+		state.shuffle = not state.shuffle
+		state.status = state.shuffle and "Shuffle aktif." or "Shuffle nonaktif."
+		saveState()
+		renderPlayer()
+	end
+
+	local function toggleRepeat()
+		if state.repeatMode == "off" then
+			state.repeatMode = "all"
+		elseif state.repeatMode == "all" then
+			state.repeatMode = "one"
+		else
+			state.repeatMode = "off"
+		end
+		if sound and sound.Parent then
+			pcall(function() sound.Looped = (state.repeatMode == "one") end)
+		end
+		state.status = "Repeat: " .. (state.repeatMode == "off" and "OFF" or (state.repeatMode == "all" and "ALL" or "ONE"))
+		saveState()
+		renderPlayer()
+	end
+
+	local function setVolume(v)
+		state.volume = safeClamp(tonumber(v) or 60, 0, 100)
+		if sound and sound.Parent then
+			pcall(function() sound.Volume = state.volume / 100 end)
+		end
+		if ui.playerSection and ui.playerSection.Parent then
+			ui.volFill.Size = UDim2.new(state.volume / 100, 0, 1, 0)
+			ui.volKnob.Position = UDim2.new(state.volume / 100, 0, 0.5, 0)
+			ui.volPct.Text = tostring(math.floor(state.volume + 0.5)) .. "%"
+		end
+		saveState()
+	end
+
+	local function seekToRatio(ratio)
+		if not sound or not sound.Parent then return end
+		local len = getSoundLen(sound)
+		if len <= 0 then return end
+		pcall(function()
+			sound.TimePosition = safeClamp(tonumber(ratio) or 0, 0, 1) * len
+		end)
+	end
+
+	local function addToPlaylist(track)
+		local t = cleanTrack(track)
+		if not t then return false end
+		for _, x in ipairs(state.playlist) do
+			if x.Id == t.Id then
+				state.status = "Sudah ada di playlist: " .. t.Title
+				renderAll()
+				return false
+			end
+		end
+		if #state.playlist >= MAX_PLAYLIST then
+			state.status = "Playlist penuh (maks " .. tostring(MAX_PLAYLIST) .. " lagu)."
+			renderAll()
+			return false
+		end
+		state.playlist[#state.playlist + 1] = t
+		state.status = "Ditambah ke playlist: " .. t.Title
+		saveState()
+		renderAll()
+		return true
+	end
+
+	local function removeFromPlaylist(index)
+		local t = table.remove(state.playlist, index)
+		if t then state.status = "Dihapus dari playlist: " .. t.Title end
+		saveState()
+		renderAll()
+	end
+
+	local function clearPlaylist()
+		state.playlist = {}
+		state.status = "Playlist dikosongkan."
+		saveState()
+		renderAll()
+	end
+
+	-- ===== UI HELPER =====
+	local function glyphLabel(parent, name, size, color)
+		return make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			Text = glyphFor(name),
+			TextColor3 = color or WHITE,
+			TextSize = math.max(8, math.floor(size * 0.78)),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextYAlignment = Enum.TextYAlignment.Center,
+		}, parent)
+	end
+
+	local function rowButton(parent, iconName, size, rightOffset, accent, onClick)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or Theme.Section,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, rightOffset, 0.5, 0),
+			Size = UDim2.fromOffset(size, size),
+			Text = "",
+		}, parent)
+		corner(b, math.floor(size * 0.3))
+		local bStroke = stroke(b, accent and ACCENT or Theme.Stroke, 1, accent and 0.35 or 0.5)
+		glyphLabel(b, iconName, math.floor(size * 0.58), WHITE)
+		local bScale = make("UIScale", { Scale = 1 }, b)
+		b.MouseEnter:Connect(function()
+			pcall(function() tween(bStroke, { Transparency = 0.1 }, 0.14) end)
+		end)
+		b.MouseLeave:Connect(function()
+			pcall(function() tween(bStroke, { Transparency = accent and 0.35 or 0.5 }, 0.18) end)
+			pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+		end)
+		b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 0.9 }, 0.06) end)
+			end
+		end)
+		b.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+			end
+		end)
+		b.MouseButton1Click:Connect(function()
+			pcall(onClick)
+		end)
+		return b
+	end
+
+	local function iconButton(parent, iconName, size, accent, onClick)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or Theme.Control,
+			BackgroundTransparency = accent and 0.02 or 0.18,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(size, size),
+			Text = "",
+		}, parent)
+		corner(b, math.floor(size * 0.32))
+		local st = stroke(b, accent and ACCENT or Theme.Stroke, 1, accent and 0.25 or 0.45)
+		local icon = addIcon(b, iconName, math.floor(size * 0.42), WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local bScale = make("UIScale", { Scale = 1 }, b)
+		b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 0.9 }, 0.06) end)
+			end
+		end)
+		b.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+			end
+		end)
+		b.MouseButton1Click:Connect(function()
+			pcall(onClick)
+		end)
+		return b, st, icon
+	end
+
+	-- ===== BUILD: PLAYER =====
+	local function buildPlayerCard(sec)
+		local np = make("Frame", {
+			Name = "NowPlaying",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 74),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local coverBox = make("Frame", {
+			Name = "Cover",
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(72, 72),
+		}, np)
+		corner(coverBox, 14)
+		stroke(coverBox, Theme.StrokeSoft, 1, 0.35)
+		addIcon(coverBox, "music", 26, Theme.Muted, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local coverImg = make("ImageLabel", {
+			Name = "CoverImage",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 1, 0),
+			Image = "",
+			ScaleType = Enum.ScaleType.Crop,
+			Visible = false,
+		}, coverBox)
+		corner(coverImg, 14)
+		local npTitle = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(84, 3),
+			Size = UDim2.new(1, -84, 0, 18),
+			Text = "Belum ada lagu",
+			TextColor3 = WHITE,
+			TextSize = fsz(12),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, np)
+		local npArtist = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(84, 24),
+			Size = UDim2.new(1, -84, 0, 16),
+			Text = "Pilih lagu dari trending atau cari lagu",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(10),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, np)
+		local npSource = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(84, 44),
+			Size = UDim2.new(1, -84, 0, 14),
+			Text = "",
+			TextColor3 = ACCENT,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, np)
+
+		local progWrap = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 32),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local progBar = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.02,
+			BorderSizePixel = 0,
+			Text = "",
+			Active = true,
+			Position = UDim2.fromOffset(0, 4),
+			Size = UDim2.new(1, 0, 0, 8),
+		}, progWrap)
+		corner(progBar, 99)
+		stroke(progBar, Theme.StrokeSoft, 1, 0.45)
+		local progFill = make("Frame", {
+			BackgroundColor3 = ACCENT,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.new(0, 0, 1, 0),
+		}, progBar)
+		corner(progFill, 99)
+		local progKnob = make("Frame", {
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			Size = UDim2.fromOffset(12, 12),
+			ZIndex = 3,
+		}, progBar)
+		corner(progKnob, 99)
+		local curTime = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, 15),
+			Size = UDim2.fromOffset(40, 16),
+			Text = "0:00",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, progWrap)
+		local durTime = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 15),
+			Size = UDim2.fromOffset(40, 16),
+			Text = "-:--",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, progWrap)
+
+		local seeking = false
+		local function seekFromX(x)
+			if not (sound and sound.Parent) then return end
+			local ratio = safeClamp(((tonumber(x) or 0) - progBar.AbsolutePosition.X) / math.max(1, progBar.AbsoluteSize.X), 0, 1)
+			seekToRatio(ratio)
+		end
+		progBar.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				seeking = true
+				pcall(seekFromX, input.Position.X)
+			end
+		end)
+		progBar.InputChanged:Connect(function(input)
+			if seeking then
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+					pcall(seekFromX, input.Position.X)
+				end
+			end
+		end)
+		progBar.InputEnded:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				seeking = false
+			end
+		end)
+
+		local controls = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 44),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, controls)
+		local shuffleBtn, shuffleStroke = iconButton(controls, "shuffle", 34, false, toggleShuffle)
+		shuffleBtn.LayoutOrder = 1
+		local prevBtn = iconButton(controls, "skip-back", 38, false, function() moveTrack(-1, false) end)
+		prevBtn.LayoutOrder = 2
+		local playBtn, _, playIcon = iconButton(controls, "play", 46, true, togglePlay)
+		playBtn.LayoutOrder = 3
+		local nextBtn = iconButton(controls, "skip-forward", 38, false, function() moveTrack(1, false) end)
+		nextBtn.LayoutOrder = 4
+		local repeatBtn, repeatStroke, repeatIcon = iconButton(controls, "repeat", 34, false, toggleRepeat)
+		repeatBtn.LayoutOrder = 5
+
+		local volRow = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		addIcon(volRow, "volume-2", 14, Theme.Muted, UDim2.fromOffset(2, 5))
+		local volBar = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.02,
+			BorderSizePixel = 0,
+			Text = "",
+			Active = true,
+			Position = UDim2.fromOffset(22, 8),
+			Size = UDim2.new(1, -64, 0, 8),
+		}, volRow)
+		corner(volBar, 99)
+		stroke(volBar, Theme.StrokeSoft, 1, 0.45)
+		local volFill = make("Frame", {
+			BackgroundColor3 = ACCENT,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.new(0.6, 0, 1, 0),
+		}, volBar)
+		corner(volFill, 99)
+		local volKnob = make("Frame", {
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.6, 0, 0.5, 0),
+			Size = UDim2.fromOffset(11, 11),
+			ZIndex = 3,
+		}, volBar)
+		corner(volKnob, 99)
+		local volPct = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(36, 16),
+			Text = "60%",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, volRow)
+		local volDragging = false
+		local function volFromX(x)
+			local ratio = safeClamp(((tonumber(x) or 0) - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
+			setVolume(ratio * 100)
+		end
+		volBar.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				volDragging = true
+				pcall(volFromX, input.Position.X)
+			end
+		end)
+		volBar.InputChanged:Connect(function(input)
+			if volDragging then
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+					pcall(volFromX, input.Position.X)
+				end
+			end
+		end)
+		volBar.InputEnded:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				volDragging = false
+			end
+		end)
+
+		local statusLabel = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = state.status,
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9.2),
+			Font = Enum.Font.Gotham,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+
+		ui.coverImg = coverImg
+		ui.npTitle = npTitle
+		ui.npArtist = npArtist
+		ui.npSource = npSource
+		ui.progFill = progFill
+		ui.progKnob = progKnob
+		ui.curTime = curTime
+		ui.durTime = durTime
+		ui.playIcon = playIcon
+		ui.shuffleStroke = shuffleStroke
+		ui.repeatStroke = repeatStroke
+		ui.repeatIcon = repeatIcon
+		ui.volFill = volFill
+		ui.volKnob = volKnob
+		ui.volPct = volPct
+		ui.statusLabel = statusLabel
+		ui.coverTrackId = nil
+	end
+
+	-- ===== BUILD: SOURCES =====
+	local function buildSourceCard(sec)
+		local tabRow = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 30),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 5),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, tabRow)
+		local function tabBtn(label, width, order)
+			local b = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.25,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(width, 28),
+				Text = label,
+				TextColor3 = WHITE,
+				TextSize = fsz(8.4),
+				Font = Enum.Font.GothamBold,
+				LayoutOrder = order,
+			}, tabRow)
+			corner(b, 10)
+			stroke(b, Theme.Stroke, 1, 0.45)
+			return b
+		end
+		local tabTrend = tabBtn("TRENDING", 78, 1)
+		local tabYT = tabBtn("YOUTUBE", 72, 2)
+		local tabTT = tabBtn("TIKTOK", 64, 3)
+		local refreshBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(30, 28),
+			Text = "",
+			LayoutOrder = 4,
+		}, tabRow)
+		corner(refreshBtn, 10)
+		stroke(refreshBtn, Theme.Stroke, 1, 0.45)
+		glyphLabel(refreshBtn, "refresh-cw", 16, WHITE)
+
+		tabTrend.MouseButton1Click:Connect(function()
+			pcall(function()
+				state.source = "Trend"
+				if #state.lists.Trend == 0 then fetchTrend(false) end
+				renderSources()
+			end)
+		end)
+		tabYT.MouseButton1Click:Connect(function()
+			pcall(function()
+				state.source = "YouTube"
+				if #state.lists.YouTube == 0 then fetchYouTube(false) end
+				renderSources()
+			end)
+		end)
+		tabTT.MouseButton1Click:Connect(function()
+			pcall(function()
+				state.source = "TikTok"
+				initTikTok()
+				renderSources()
+			end)
+		end)
+		refreshBtn.MouseButton1Click:Connect(function()
+			pcall(function()
+				if state.source == "YouTube" then
+					fetchYouTube(true)
+				elseif state.source == "TikTok" then
+					initTikTok()
+					state.status = "TikTok: tidak ada API trending resmi."
+					renderSources()
+					renderPlayer()
+				else
+					fetchTrend(true)
+				end
+			end)
+		end)
+
+		local notice = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = "",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9),
+			Font = Enum.Font.Gotham,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+
+		local list = make("ScrollingFrame", {
+			Name = "TrackList",
+			BackgroundColor3 = Theme.Panel,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 250),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 5,
+			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageTransparency = 0.1,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ClipsDescendants = true,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		corner(list, 14)
+		stroke(list, Theme.StrokeSoft, 1, 0.5)
+		pad(list, 6, 8, 6, 8)
+		listLayout(list, Enum.FillDirection.Vertical, 6)
+
+		ui.tabTrend = tabTrend
+		ui.tabYT = tabYT
+		ui.tabTT = tabTT
+		ui.sourceNotice = notice
+		ui.sourceList = list
+	end
+
+	-- ===== BUILD: SEARCH =====
+	local function buildSearchCard(sec)
+		local searchRow = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 30),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local box = make("TextBox", {
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			ClearTextOnFocus = false,
+			PlaceholderText = "Cari judul / artis...",
+			PlaceholderColor3 = Theme.Muted,
+			Text = "",
+			TextColor3 = WHITE,
+			TextSize = fsz(10),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -44, 1, 0),
+		}, searchRow)
+		corner(box, 10)
+		stroke(box, Theme.StrokeSoft, 1, 0.5)
+		pad(box, 30, 8, 0, 0)
+		addIcon(searchRow, "search", 13, Theme.Muted, UDim2.fromOffset(9, 8))
+		local searchBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Color3.fromRGB(48, 42, 84),
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.fromOffset(38, 30),
+			Text = "",
+		}, searchRow)
+		corner(searchBtn, 10)
+		stroke(searchBtn, ACCENT, 1, 0.4)
+		addIcon(searchBtn, "search", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		searchBtn.MouseButton1Click:Connect(function()
+			pcall(function() searchDeezer(box.Text) end)
+		end)
+		box.FocusLost:Connect(function(enterPressed)
+			if enterPressed then
+				pcall(function() searchDeezer(box.Text) end)
+			end
+		end)
+
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = "Cari lagu lewat Deezer (preview resmi 30 detik). Track tanpa preview resmi tidak ditampilkan.",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9),
+			Font = Enum.Font.Gotham,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+
+		local list = make("ScrollingFrame", {
+			Name = "SearchList",
+			BackgroundColor3 = Theme.Panel,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 220),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 5,
+			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageTransparency = 0.1,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ClipsDescendants = true,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		corner(list, 14)
+		stroke(list, Theme.StrokeSoft, 1, 0.5)
+		pad(list, 6, 8, 6, 8)
+		listLayout(list, Enum.FillDirection.Vertical, 6)
+
+		ui.searchBox = box
+		ui.searchList = list
+	end
+
+	-- ===== BUILD: PLAYLIST =====
+	local function buildPlaylistCard(sec)
+		local head = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local countLbl = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(1, -64, 1, 0),
+			Text = "0 lagu",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9.2),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, head)
+		local clearBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(58, 22),
+			Text = "CLEAR",
+			TextColor3 = WHITE,
+			TextSize = fsz(8.2),
+			Font = Enum.Font.GothamBold,
+		}, head)
+		corner(clearBtn, 8)
+		stroke(clearBtn, Theme.Stroke, 1, 0.45)
+		clearBtn.MouseButton1Click:Connect(function()
+			pcall(clearPlaylist)
+		end)
+
+		local list = make("ScrollingFrame", {
+			Name = "PlaylistList",
+			BackgroundColor3 = Theme.Panel,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 180),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 5,
+			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageTransparency = 0.1,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ClipsDescendants = true,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		corner(list, 14)
+		stroke(list, Theme.StrokeSoft, 1, 0.5)
+		pad(list, 6, 8, 6, 8)
+		listLayout(list, Enum.FillDirection.Vertical, 6)
+
+		ui.playlistCount = countLbl
+		ui.playlistList = list
+	end
+
+	-- ===== RENDER =====
+	local function renderTrackList(frame, list, mode)
+		if not frame or not frame.Parent then return end
+		for _, child in ipairs(frame:GetChildren()) do
+			if child:IsA("GuiObject") then child:Destroy() end
+		end
+		if type(list) ~= "table" or #list == 0 then
+			local msg = "Belum ada lagu."
+			if mode == "search" then
+				msg = "Belum ada hasil. Cari lagu dengan preview resmi Deezer."
+			elseif mode == "playlist" then
+				msg = "Playlist kosong. Tambah lagu dengan tombol +."
+			end
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Text = msg,
+				TextColor3 = Theme.Muted,
+				TextSize = fsz(9.2),
+				Font = Enum.Font.Gotham,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				LayoutOrder = 1,
+			}, frame)
+			return
+		end
+		for i, track in ipairs(list) do
+			local row = make("Frame", {
+				Name = "Track_" .. tostring(i),
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.1,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 44),
+				LayoutOrder = i,
+			}, frame)
+			corner(row, 12)
+			local rowStroke = stroke(row, Theme.StrokeSoft, 1, 0.5)
+			local isCurTrack = state.current and state.current.Id == track.Id
+			local baseStrokeColor = isCurTrack and ACCENT or Theme.StrokeSoft
+			local baseStrokeTrans = isCurTrack and 0.15 or 0.5
+			if isCurTrack then
+				rowStroke.Color = ACCENT
+				rowStroke.Transparency = 0.15
+			end
+			row.MouseEnter:Connect(function()
+				pcall(function() tween(rowStroke, { Color = ACCENT, Transparency = 0.12 }, 0.14) end)
+			end)
+			row.MouseLeave:Connect(function()
+				pcall(function() tween(rowStroke, { Color = baseStrokeColor, Transparency = baseStrokeTrans }, 0.2) end)
+			end)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(10, 5),
+				Size = UDim2.new(1, -86, 0, 16),
+				Text = tostring(i) .. ". " .. tostring(track.Title),
+				TextColor3 = WHITE,
+				TextSize = fsz(9.8),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, row)
+			local subText = tostring(track.Artist) .. " • " .. tostring(track.Source) .. (track.Streamable and " • 30s preview" or " • metadata saja")
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(10, 23),
+				Size = UDim2.new(1, -86, 0, 14),
+				Text = subText,
+				TextColor3 = track.Streamable and Theme.Muted or ACCENT,
+				TextSize = fsz(8.2),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, row)
+			if mode == "playlist" then
+				rowButton(row, "trash", 26, -6, false, function()
+					removeFromPlaylist(i)
+				end)
+				if track.Streamable then
+					rowButton(row, "play", 30, -36, true, function()
+						playTrack(track, state.playlist, i)
+					end)
+				end
+			else
+				rowButton(row, "plus", 26, -6, false, function()
+					addToPlaylist(track)
+				end)
+				if track.Streamable then
+					rowButton(row, "play", 30, -36, true, function()
+						playTrack(track, list, i)
+					end)
+				end
+			end
+		end
+	end
+
+	function renderPlayer()
+		if not ui.playerSection or not ui.playerSection.Parent then return end
+		pcall(function()
+			local cur = state.current
+			if cur then
+				if ui.npTitle.Text ~= cur.Title then ui.npTitle.Text = cur.Title end
+				if ui.npArtist.Text ~= cur.Artist then ui.npArtist.Text = cur.Artist end
+				local srcText = cur.Source .. " • " .. (cur.Streamable and "preview resmi 30 detik" or "metadata saja")
+				if ui.npSource.Text ~= srcText then ui.npSource.Text = srcText end
+				if ui.coverTrackId ~= cur.Id then
+					ui.coverTrackId = cur.Id
+					ui.coverImg.Image = ""
+					ui.coverImg.Visible = false
+					if cur.Cover then loadCover(cur, ui.coverImg) end
+				end
+			else
+				if ui.npTitle.Text ~= "Belum ada lagu" then ui.npTitle.Text = "Belum ada lagu" end
+				if ui.npArtist.Text ~= "Pilih lagu dari trending atau cari lagu" then
+					ui.npArtist.Text = "Pilih lagu dari trending atau cari lagu"
+				end
+				if ui.npSource.Text ~= "" then ui.npSource.Text = "" end
+				if ui.coverTrackId ~= nil then
+					ui.coverTrackId = nil
+					ui.coverImg.Image = ""
+					ui.coverImg.Visible = false
+				end
+			end
+			setIconGlyph(ui.playIcon, state.playing and "pause" or "play", 20, WHITE)
+			if ui.shuffleStroke then
+				ui.shuffleStroke.Color = state.shuffle and ACCENT or Theme.Stroke
+				ui.shuffleStroke.Transparency = state.shuffle and 0.15 or 0.45
+			end
+			if ui.repeatStroke then
+				ui.repeatStroke.Color = (state.repeatMode ~= "off") and ACCENT or Theme.Stroke
+				ui.repeatStroke.Transparency = (state.repeatMode ~= "off") and 0.15 or 0.45
+			end
+			local rIcon = state.repeatMode == "one" and "repeat-1" or "repeat"
+			if ui.repeatIconName ~= rIcon then
+				ui.repeatIconName = rIcon
+				setIconGlyph(ui.repeatIcon, rIcon, 15, WHITE)
+			end
+			if ui.volFill then ui.volFill.Size = UDim2.new(state.volume / 100, 0, 1, 0) end
+			if ui.volKnob then ui.volKnob.Position = UDim2.new(state.volume / 100, 0, 0.5, 0) end
+			if ui.volPct then
+				local vp = tostring(math.floor(state.volume + 0.5)) .. "%"
+				if ui.volPct.Text ~= vp then ui.volPct.Text = vp end
+			end
+			if ui.statusLabel then
+				local statusText = state.status
+				if state.errorMsg and state.errorMsg ~= "" then
+					statusText = statusText .. "\nError: " .. state.errorMsg
+				end
+				statusText = statusText .. "\n" .. capabilityText()
+				if ui.statusLabel.Text ~= statusText then ui.statusLabel.Text = statusText end
+			end
+		end)
+	end
+
+	function renderSources()
+		if not ui.sourceSection or not ui.sourceSection.Parent then return end
+		pcall(function()
+			local tabs = { Trend = ui.tabTrend, YouTube = ui.tabYT, TikTok = ui.tabTT }
+			for key, btn in pairs(tabs) do
+				if btn then
+					local active = (state.source == key)
+					btn.BackgroundColor3 = active and Theme.Hover or Theme.Control
+					btn.BackgroundTransparency = active and 0.02 or 0.25
+					local st = btn:FindFirstChildOfClass("UIStroke")
+					if st then
+						st.Color = active and ACCENT or Theme.Stroke
+						st.Transparency = active and 0.2 or 0.45
+					end
+				end
+			end
+			if ui.sourceNotice then
+				local note = state.sourceStatus[state.source] or ""
+				if ui.sourceNotice.Text ~= note then ui.sourceNotice.Text = note end
+			end
+			renderTrackList(ui.sourceList, state.lists[state.source] or {}, "source")
+		end)
+	end
+
+	function renderSearch()
+		if not ui.searchSection or not ui.searchSection.Parent then return end
+		pcall(function()
+			renderTrackList(ui.searchList, state.searchResults, "search")
+		end)
+	end
+
+	function renderPlaylist()
+		if not ui.playlistSection or not ui.playlistSection.Parent then return end
+		pcall(function()
+			if ui.playlistCount then
+				local n = #state.playlist
+				local txt = tostring(n) .. " lagu"
+				if ui.playlistCount.Text ~= txt then ui.playlistCount.Text = txt end
+			end
+			renderTrackList(ui.playlistList, state.playlist, "playlist")
+		end)
+	end
+
+	renderAll = function()
+		renderPlayer()
+		renderSources()
+		renderSearch()
+		renderPlaylist()
+	end
+
+	local function updateProgressUI()
+		if not ui.progFill or not ui.curTime then return end
+		local len = getSoundLen(sound)
+		local pos = 0
+		if sound and sound.Parent and state.current then
+			pos = tonumber(sound.TimePosition) or 0
+		end
+		local ratio = len > 0 and safeClamp(pos / len, 0, 1) or 0
+		ui.progFill.Size = UDim2.new(ratio, 0, 1, 0)
+		if ui.progKnob then ui.progKnob.Position = UDim2.new(ratio, 0, 0.5, 0) end
+		local ct = fmtTime(pos)
+		local dt = len > 0 and fmtTime(len) or "-:--"
+		if ui.curTime.Text ~= ct then ui.curTime.Text = ct end
+		if ui.durTime and ui.durTime.Text ~= dt then ui.durTime.Text = dt end
+	end
+
+	-- ===== HALAMAN =====
+	function M.BuildPage()
+		if destroyed then return end
+		local playerSec = sectionCard(GUIRefs.LeftColumn, "TRENDING PLAYER", ACCENT)
+		local sourceSec = sectionCard(GUIRefs.RightColumn, "TRENDING SOURCES", ACCENT)
+		local searchSec = sectionCard(GUIRefs.LeftColumn, "SEARCH SONGS", ACCENT)
+		local playlistSec = sectionCard(GUIRefs.RightColumn, "PLAYLIST", ACCENT)
+		addModuleRow({ playerSec }, { sourceSec })
+		addModuleRow({ searchSec }, { playlistSec })
+		ui = {
+			playerSection = playerSec,
+			sourceSection = sourceSec,
+			searchSection = searchSec,
+			playlistSection = playlistSec,
+		}
+		buildPlayerCard(playerSec)
+		buildSourceCard(sourceSec)
+		buildSearchCard(searchSec)
+		buildPlaylistCard(playlistSec)
+		renderAll()
+		if #state.lists.Trend == 0 then fetchTrend(false) end
+		if state.source == "YouTube" and #state.lists.YouTube == 0 then fetchYouTube(false) end
+	end
+
+	function M.Destroy()
+		destroyed = true
+		playToken = playToken + 1
+		if heartbeat then
+			pcall(function() heartbeat:Disconnect() end)
+			heartbeat = nil
+		end
+		destroySound()
+		ui = {}
+	end
+
+	if hasVipFileIO() then pcall(loadState) end
+	initTikTok()
+
+	heartbeat = RunService.Heartbeat:Connect(function()
+		if destroyed then return end
+		pcall(function()
+			if not ui.playerSection or not ui.playerSection.Parent then return end
+			updateProgressUI()
+			local busy = state.loading or state.fetching or state.searching or state.ytFetching
+			if ui.statusLabel then
+				if busy then
+					local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.0)
+					local tr = 0.25 + 0.35 * pulse
+					if math.abs(ui.statusLabel.TextTransparency - tr) > 0.02 then ui.statusLabel.TextTransparency = tr end
+				elseif ui.statusLabel.TextTransparency ~= 0 then
+					ui.statusLabel.TextTransparency = 0
+				end
+			end
+			if state.playing and not state.loading then
+				local old = HanxMusic and HanxMusic.Sound
+				if old and old.Parent and old.IsPlaying == true then
+					if sound and sound.Parent then pcall(function() sound:Stop() end) end
+					state.playing = false
+					state.status = "Trending Music berhenti: Music Player lama mulai memutar."
+					renderPlayer()
+				end
+			end
+		end)
+	end)
+
+	table.insert(TOFCleanupHooks, function()
+		pcall(M.Destroy)
+	end)
+
+	return M
+end)()
 
 -- ===== HD MODE (VIP): kebalikan anti lag, semua tekstur & grafis maksimal =====
 
@@ -11706,6 +13578,17 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 	}, btn)
 
 	addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
+	local rowScale = make("UIScale", { Scale = 1 }, btn)
+	trackConn(btn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(rowScale, { Scale = 0.985 }, 0.06) end)
+		end
+	end))
+	trackConn(btn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(rowScale, { Scale = 1 }, 0.16) end)
+		end
+	end))
 	trackConn(btn.MouseButton1Click:Connect(function()
 		pcall(onClick)
 	end))
@@ -11713,19 +13596,22 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 end
 
 local function buildMisc()
-	local mLeft = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
+	local mServer = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
+	local mPerf = sectionCard(GUIRefs.RightColumn, "PERFORMANCE & COMFORT")
 	local mDisplay = sectionCard(GUIRefs.LeftColumn, "DISPLAY & CURSOR")
-	local mCamera = sectionCard(GUIRefs.LeftColumn, "CAMERA DBD")
-	addActionRow(mLeft, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
+	local mCamera = sectionCard(GUIRefs.RightColumn, "CAMERA DBD")
+
+	addActionRow(mServer, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
 		Callbacks["Misc / Rejoin"](true)
 	end)
-	addActionRow(mLeft, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
+	addActionRow(mServer, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
 		Callbacks["Misc / ServerHop"](true)
 	end)
-	addActionRow(mLeft, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
+	addActionRow(mServer, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
 		Callbacks["Misc / ServerLow"](true)
 	end)
-	addFeatureRow(mLeft, {
+
+	addFeatureRow(mPerf, {
 		Title = "FPS Booster",
 		Subtitle = "Remove textures, leaves & colors • objects stay • FREE",
 		Icon = "gauge",
@@ -11734,7 +13620,7 @@ local function buildMisc()
 		SyncKey = "BoostFPS",
 		GetState = function() return FeatureState.BoostFPS == true end,
 	})
-	addFeatureRow(mLeft, {
+	addFeatureRow(mPerf, {
 		Title = "Ping Booster",
 		Subtitle = "Stabilize ping, less lag spike • FREE",
 		Icon = "activity",
@@ -11743,6 +13629,16 @@ local function buildMisc()
 		SyncKey = "PingBooster",
 		GetState = function() return FeatureState.PingBooster == true end,
 	})
+	addFeatureRow(mPerf, {
+		Title = "Anti AFK",
+		Subtitle = "Anti kick idle • FREE",
+		Icon = "clock",
+		Key = "Misc / AntiAFK",
+		Vip = false,
+		SyncKey = "AntiAFK",
+		GetState = function() return FeatureState.AntiAFK == true end,
+	})
+
 	addFeatureRow(mDisplay, {
 		Title = "Fullbright",
 		Subtitle = "Full bright, no fog & shadows • FREE",
@@ -11761,6 +13657,7 @@ local function buildMisc()
 		SyncKey = "CamDBDFreeCursor",
 		GetState = function() return FeatureState.CamDBDFreeCursor == true end,
 	})
+
 	addFeatureRow(mCamera, {
 		Title = "Camera DBD",
 		Subtitle = "DBD style shoulder camera • FREE",
@@ -11797,26 +13694,29 @@ local function buildMisc()
 			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return FeatureState.CamDBDV2FOV end },
 		},
 	})
-	addFeatureRow(mLeft, {
-		Title = "Anti AFK",
-		Subtitle = "Anti kick idle • FREE",
-		Icon = "clock",
-		Key = "Misc / AntiAFK",
-		Vip = false,
-		SyncKey = "AntiAFK",
-		GetState = function() return FeatureState.AntiAFK end,
-	})
 
-	-- ================= MUSIC PLAYER (REDESIGN PREMIUM) =================
-	local mRight = sectionCard(GUIRefs.RightColumn, "MUSIC PLAYER")
-	do
-		-- Turunkan isi kolom Music Player sedikit dan beri ruang bawah lebih lega.
-		local mPad = mRight:FindFirstChildOfClass("UIPadding")
-		if mPad then
-			mPad.PaddingTop = UDim.new(0, 18)
-			mPad.PaddingBottom = UDim.new(0, 10)
-		end
+	addModuleRow({ mServer }, { mPerf })
+	addModuleRow({ mDisplay }, { mCamera })
+
+	-- Music Player dipindah ke tab Music (full page).
+end
+
+HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
+	local mRight = sectionCard(parentTarget or GUIRefs.LeftColumn, "MUSIC PLAYER")
+	mRight.LayoutOrder = orderIndex or 1
+	mRight.AutomaticSize = Enum.AutomaticSize.None
+	mRight.Size = UDim2.new(1, 0, 1, 0)
+	mRight.BackgroundTransparency = 0.08
+	local mPad = mRight:FindFirstChildOfClass("UIPadding")
+	if mPad then
+		mPad.PaddingTop = UDim.new(0, 10)
+		mPad.PaddingBottom = UDim.new(0, 10)
+		mPad.PaddingLeft = UDim.new(0, 14)
+		mPad.PaddingRight = UDim.new(0, 14)
 	end
+	local mLay = mRight:FindFirstChildOfClass("UIListLayout")
+	if mLay then mLay.Padding = UDim.new(0, 8) end
+
 	local musicRefreshers = {}
 	local function setMusicLabel(lbl, base)
 		local txt = base
@@ -11828,56 +13728,57 @@ local function buildMisc()
 		end)
 	end
 
-	-- Palet gelap violet yang tenang: #130B25, #1B1032, #30204D, #A78BFA, #D8D2E8, #9289A8
+	-- Palet gelap violet + aksen gold tipis khas HANX HUB.
 	local musicPal = {
-		Deep = Color3.fromRGB(19, 11, 37),
-		Dark = Color3.fromRGB(27, 16, 50),
-		Muted = Color3.fromRGB(48, 32, 77),
+		Deep = Color3.fromRGB(17, 10, 34),
+		Dark = Color3.fromRGB(25, 15, 48),
+		Muted = Color3.fromRGB(49, 33, 80),
 		Lavender = Color3.fromRGB(167, 139, 250),
-		Bright = Color3.fromRGB(205, 190, 255),
-		Glass = Color3.fromRGB(34, 23, 64),
-		TextSoft = Color3.fromRGB(222, 216, 238),
-		TextDim = Color3.fromRGB(154, 146, 178),
+		Bright = Color3.fromRGB(211, 197, 255),
+		Gold = Color3.fromRGB(214, 184, 132),
+		TextSoft = Color3.fromRGB(226, 220, 242),
+		TextDim = Color3.fromRGB(157, 148, 184),
 	}
+
 	local musicCard = make("Frame", {
 		Name = "MusicCard",
 		BackgroundColor3 = musicPal.Deep,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, 0, 0, 310),
 		AutomaticSize = Enum.AutomaticSize.None,
 		LayoutOrder = nextOrder(mRight),
 		ClipsDescendants = false,
 	}, mRight)
-	corner(musicCard, 20)
+	corner(musicCard, 18)
 	local cardGrad = luxFill(musicCard, musicPal.Dark, musicPal.Deep, 115)
-	local cardStroke = stroke(musicCard, musicPal.Lavender, 1, 0.72)
+	local cardStroke = stroke(musicCard, musicPal.Lavender, 1.1, 0.58)
 
-	-- Lapisan glass tipis: hanya gradient ringan, tanpa blur/shadow berat (aman untuk HP).
-	local cardGlass = make("Frame", {
-		Name = "MusicGlass",
-		BackgroundColor3 = musicPal.Glass,
-		BackgroundTransparency = 0,
+	-- Ambient glow lembut, tanpa blur (ringan di HP).
+	local ambient = make("Frame", {
+		Name = "MusicAmbient",
+		BackgroundColor3 = Color3.fromRGB(124, 94, 214),
+		BackgroundTransparency = 0.9,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 1, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(0.55, 0, 0.9, 0),
 		ZIndex = 0,
-		ClipsDescendants = true,
 	}, musicCard)
-	corner(cardGlass, 20)
+	corner(ambient, 18)
 	do
-		local gg = Instance.new("UIGradient")
-		gg.Rotation = 90
-		gg.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 170, 255)),
-			ColorSequenceKeypoint.new(0.38, musicPal.Lavender),
-			ColorSequenceKeypoint.new(1, musicPal.Deep),
-		})
-		gg.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.84),
-			NumberSequenceKeypoint.new(0.35, 0.94),
+		local ag = Instance.new("UIGradient")
+		ag.Rotation = 120
+		ag.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		gg.Parent = cardGlass
+		ag.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(167, 139, 250)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(92, 62, 168)),
+			ColorSequenceKeypoint.new(1, musicPal.Deep),
+		})
+		ag.Parent = ambient
 	end
 
 	local musicBody = make("Frame", {
@@ -11886,24 +13787,24 @@ local function buildMisc()
 		Size = UDim2.new(1, 0, 1, 0),
 		ZIndex = 2,
 	}, musicCard)
-	pad(musicBody, 9, 9, 5, 7)
-	listLayout(musicBody, Enum.FillDirection.Vertical, 4)
+	pad(musicBody, 10, 10, 8, 8)
+	listLayout(musicBody, Enum.FillDirection.Vertical, 5)
 
 	local musicAccent = musicPal.Lavender
 	local musicAccent2 = musicPal.TextSoft
 
-	-- Hero: album artwork berputar + judul + status
+	-- ===== HERO: artwork berputar + judul + status =====
 	local heroRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, 0, 0, 44),
 		LayoutOrder = nextOrder(musicBody),
 	}, musicBody)
 	local coverGlow = make("Frame", {
 		BackgroundColor3 = musicPal.Lavender,
-		BackgroundTransparency = 0.9,
+		BackgroundTransparency = 0.88,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(-4, -4),
-		Size = UDim2.fromOffset(46, 46),
+		Size = UDim2.fromOffset(48, 48),
 		ZIndex = 0,
 	}, heroRow)
 	corner(coverGlow, 999)
@@ -11911,7 +13812,7 @@ local function buildMisc()
 		BackgroundColor3 = musicPal.Muted,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromOffset(38, 38),
+		Size = UDim2.fromOffset(40, 40),
 		ZIndex = 2,
 		ClipsDescendants = true,
 	}, heroRow)
@@ -11924,18 +13825,18 @@ local function buildMisc()
 		Position = UDim2.fromScale(0, 0),
 		ZIndex = 2,
 	}, cover)
-	local coverGrad = luxFill(artSpin, Color3.fromRGB(136, 112, 224), Color3.fromRGB(62, 44, 106), 35)
-	local coverStroke = stroke(cover, musicPal.Lavender, 1, 0.5)
+	local coverGrad = luxFill(artSpin, Color3.fromRGB(138, 112, 228), Color3.fromRGB(58, 40, 104), 35)
+	local coverStroke = stroke(cover, musicPal.Lavender, 1, 0.45)
 	local artRing = make("Frame", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.72, 0.72),
+		Size = UDim2.fromScale(0.74, 0.74),
 		ZIndex = 3,
 	}, artSpin)
 	corner(artRing, 999)
-	stroke(artRing, Color3.fromRGB(220, 210, 255), 1, 0.72)
-	local coverIcon = addIcon(artSpin, "music", 15, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	stroke(artRing, Color3.fromRGB(224, 214, 255), 1, 0.7)
+	addIcon(artSpin, "music", 16, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	local artDot = make("Frame", {
 		BackgroundColor3 = musicPal.Bright,
 		BackgroundTransparency = 0.15,
@@ -11947,51 +13848,76 @@ local function buildMisc()
 	}, artSpin)
 	corner(artDot, 99)
 	local coverScale = make("UIScale", { Scale = 1 }, artSpin)
+
 	local kickerLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 0),
-		Size = UDim2.new(1, -48, 0, 9),
+		Position = UDim2.fromOffset(52, 1),
+		Size = UDim2.new(1, -200, 0, 9),
 		Text = "HANX MUSIC",
 		TextColor3 = musicPal.Lavender,
 		TextTransparency = 0.05,
-		TextSize = fsz(8.2),
+		TextSize = fsz(7.6),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, heroRow)
 	local titleLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 9),
-		Size = UDim2.new(1, -48, 0, 17),
+		Position = UDim2.fromOffset(52, 10),
+		Size = UDim2.new(1, -200, 0, 19),
 		Text = "Music",
-		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(13),
+		TextColor3 = Color3.fromRGB(246, 242, 255),
+		TextSize = fsz(14),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, heroRow)
 	local statusLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 26),
-		Size = UDim2.new(1, -48, 0, 12),
+		Position = UDim2.fromOffset(52, 29),
+		Size = UDim2.new(1, -200, 0, 11),
 		Text = "Off",
 		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.8),
+		TextSize = fsz(8.4),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, heroRow)
 
-	-- Progress: waveform/equalizer + garis waktu (bisa diklik / digeser untuk seek)
-	local WAVE_N = 28
+	local idBadge = make("Frame", {
+		BackgroundColor3 = musicPal.Dark,
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(104, 24),
+		ZIndex = 3,
+	}, heroRow)
+	corner(idBadge, 99)
+	stroke(idBadge, musicPal.Gold, 1, 0.5)
+	addIcon(idBadge, "sparkles", 11, musicPal.Gold, UDim2.fromOffset(9, 6))
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(24, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Text = "ASSET ID ONLY",
+		TextColor3 = musicPal.Gold,
+		TextSize = fsz(7.4),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, idBadge)
+
+	-- ===== PROGRESS: waveform + waktu =====
+	local WAVE_N = 34
 	local progRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.new(1, 0, 0, 22),
 		LayoutOrder = nextOrder(musicBody),
 	}, musicBody)
 	local waveBox = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 15),
+		Size = UDim2.new(1, 0, 0, 12),
 	}, progRow)
 	local trackLine = make("Frame", {
 		BackgroundColor3 = musicPal.Muted,
@@ -12031,7 +13957,7 @@ local function buildMisc()
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(9, 9),
+		Size = UDim2.fromOffset(8, 8),
 		ZIndex = 4,
 		Visible = false,
 	}, waveBox)
@@ -12046,30 +13972,30 @@ local function buildMisc()
 	}, waveBox)
 	local curTimeLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 15),
-		Size = UDim2.fromOffset(70, 11),
+		Position = UDim2.fromOffset(0, 13),
+		Size = UDim2.fromOffset(60, 9),
 		Text = "0:00",
 		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(8.6),
+		TextSize = fsz(8.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, progRow)
 	local durTimeLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 15),
-		Size = UDim2.fromOffset(80, 11),
+		Position = UDim2.new(1, 0, 0, 13),
+		Size = UDim2.fromOffset(70, 9),
 		Text = "--:--",
 		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.6),
+		TextSize = fsz(8.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, progRow)
 
-	-- Kontrol pemutar (ukuran tombol lebih ramah jari)
+	-- ===== KONTROL UTAMA =====
 	local ctrlRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 36),
+		Size = UDim2.new(1, 0, 0, 40),
 		LayoutOrder = nextOrder(musicBody),
 	}, musicBody)
 	local function mkMusicCtrl(iconName, size, offsetX, primary)
@@ -12085,18 +14011,18 @@ local function buildMisc()
 			ZIndex = 2,
 		}, ctrlRow)
 		corner(b, 99)
-		local st = stroke(b, primary and musicPal.Bright or musicPal.Lavender, 1, primary and 0.45 or 0.72)
+		local st = stroke(b, primary and musicPal.Bright or musicPal.Lavender, 1, primary and 0.4 or 0.7)
 		local ic = addIcon(b, iconName, math.floor(size * 0.46), primary and musicPal.Deep or musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		local sc = make("UIScale", { Scale = 1 }, b)
 		return b, ic, st, sc
 	end
 	local playGlow = make("Frame", {
 		BackgroundColor3 = musicPal.Lavender,
-		BackgroundTransparency = 0.9,
+		BackgroundTransparency = 0.88,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.fromOffset(48, 48),
+		Size = UDim2.fromOffset(46, 46),
 		ZIndex = 0,
 	}, ctrlRow)
 	corner(playGlow, 99)
@@ -12106,19 +14032,19 @@ local function buildMisc()
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.fromOffset(44, 44),
+		Size = UDim2.fromOffset(40, 40),
 		ZIndex = 1,
 		Visible = false,
 	}, ctrlRow)
 	corner(loadingRing, 999)
 	local loadingStroke = stroke(loadingRing, musicPal.Bright, 2, 0.35)
-	local prevBtn, prevIcon, prevStroke, prevScale = mkMusicCtrl("skip-back", 32, -50, false)
-	local playBtn, playIcon, playStroke, playScale = mkMusicCtrl("play", 38, 0, true)
-	local nextBtn, nextIcon, nextStroke, nextScale = mkMusicCtrl("skip-forward", 32, 50, false)
+	local prevBtn, prevIcon, prevStroke, prevScale = mkMusicCtrl("skip-back", 30, -44, false)
+	local playBtn, playIcon, playStroke, playScale = mkMusicCtrl("play", 36, 0, true)
+	local nextBtn, nextIcon, nextStroke, nextScale = mkMusicCtrl("skip-forward", 30, 44, false)
 	local playGrad = make("UIGradient", {
 		Rotation = 35,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(195, 176, 255)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(199, 180, 255)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(143, 114, 238)),
 		}),
 	}, playBtn)
@@ -12156,50 +14082,56 @@ local function buildMisc()
 		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
 	end))
 
-	-- Volume (area sentuh lebih tinggi dari garis track)
-	local volRow = make("Frame", {
+	-- ===== BARIS BAWAH: Volume + Toggle =====
+	local bottomRow = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 14),
+		Size = UDim2.new(1, 0, 0, 24),
 		LayoutOrder = nextOrder(musicBody),
 	}, musicBody)
+
+	local volWrap = make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(0.40, -6, 1, 0),
+		Position = UDim2.fromOffset(0, 0),
+	}, bottomRow)
 	local volLabel = make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(48, 13),
+		Size = UDim2.fromOffset(40, 14),
 		Text = "Volume",
 		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.8),
+		TextSize = fsz(8.2),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, volRow)
+	}, volWrap)
 	local volVal = make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(40, 13),
+		Size = UDim2.fromOffset(34, 14),
 		Text = "60%",
 		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(8.8),
+		TextSize = fsz(8.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
-	}, volRow)
+	}, volWrap)
 	local volBar = make("TextButton", {
 		AutoButtonColor = false,
 		Text = "",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 52, 0.5, 0),
-		Size = UDim2.new(1, -102, 0, 14),
-	}, volRow)
+		Position = UDim2.new(0, 46, 0.5, 0),
+		Size = UDim2.new(1, -88, 0, 14),
+	}, volWrap)
 	local trackBg = make("Frame", {
 		BackgroundColor3 = musicPal.Dark,
 		BackgroundTransparency = 0.05,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.new(1, 0, 0, 6),
+		Size = UDim2.new(1, 0, 0, 5),
 		ZIndex = 1,
 	}, volBar)
 	corner(trackBg, 99)
@@ -12215,7 +14147,7 @@ local function buildMisc()
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.6, 0, 0.5, 0),
-		Size = UDim2.fromOffset(12, 12),
+		Size = UDim2.fromOffset(11, 11),
 		ZIndex = 3,
 	}, volBar)
 	corner(volKnob, 99)
@@ -12229,8 +14161,634 @@ local function buildMisc()
 		volVal.Text = tostring(v) .. "%"
 		invokeCallback("Misc / MusicVolume", v)
 	end
+	trackConn(volBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			volDragging = true
+			volFromX(inp.Position.X)
+		end
+	end))
 
-	-- Seek (klik / geser gelombang)
+	local togWrap = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0.40, 0, 0, 0),
+		Size = UDim2.new(0.60, 0, 1, 0),
+	}, bottomRow)
+	local function mkIconChip(order, labelText, iconName, key, getState)
+		local chip = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = musicPal.Dark,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			Text = "",
+		}, togWrap)
+		if order == 1 then
+			chip.Position = UDim2.new(0, 0, 0, 0)
+			chip.Size = UDim2.new(1 / 3, -3, 1, 0)
+		elseif order == 2 then
+			chip.Position = UDim2.new(1 / 3, 1, 0, 0)
+			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
+		else
+			chip.Position = UDim2.new(2 / 3, 2, 0, 0)
+			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
+		end
+		corner(chip, 8)
+		local cStroke = stroke(chip, musicPal.Muted, 1, 0.35)
+		local ic = addIcon(chip, iconName, 10, musicPal.TextDim, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
+		local lbl = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 18, 0.5, 0),
+			Size = UDim2.new(1, -20, 0, 11),
+			Text = labelText,
+			TextColor3 = musicPal.TextDim,
+			TextSize = fsz(8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, chip)
+		local chipScale = make("UIScale", { Scale = 1 }, chip)
+		local st = (getState() == true)
+		local function draw()
+			pcall(function() tween(chip, { BackgroundColor3 = st and musicPal.Muted or musicPal.Dark }, 0.14) end)
+			cStroke.Color = st and musicPal.Lavender or musicPal.Muted
+			cStroke.Transparency = st and 0.4 or 0.35
+			if ic then pcall(function() setIconGlyph(ic, iconName, 10, st and musicPal.Bright or musicPal.TextDim) end) end
+			lbl.TextColor3 = st and musicPal.TextSoft or musicPal.TextDim
+		end
+		draw()
+		trackConn(chip.MouseButton1Click:Connect(function()
+			st = not st
+			draw()
+			invokeCallback(key, st)
+		end))
+		trackConn(chip.MouseButton1Down:Connect(function()
+			pcall(function() tween(chipScale, { Scale = 0.96 }, 0.06) end)
+		end))
+		trackConn(chip.MouseButton1Up:Connect(function()
+			pcall(function() tween(chipScale, { Scale = 1 }, 0.14) end)
+		end))
+		trackConn(chip.MouseEnter:Connect(function()
+			if not st then pcall(function() tween(chip, { BackgroundColor3 = Color3.fromRGB(38, 25, 62) }, 0.12) end) end
+		end))
+		trackConn(chip.MouseLeave:Connect(function()
+			if not st then pcall(function() tween(chip, { BackgroundColor3 = musicPal.Dark }, 0.16) end) end
+			pcall(function() tween(chipScale, { Scale = 1 }, 0.14) end)
+		end))
+		table.insert(musicRefreshers, function()
+			local now = (getState() == true)
+			if now ~= st then st = now end
+			draw()
+		end)
+	end
+	mkIconChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
+	mkIconChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
+	mkIconChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
+
+	-- ===== PLAYLIST ASSET ID (tanpa pencarian, tanpa scroll halaman) =====
+	local playlistBox = make("Frame", {
+		Name = "MusicPlaylist",
+		BackgroundColor3 = musicPal.Deep,
+		BackgroundTransparency = 0.18,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 144),
+		LayoutOrder = nextOrder(musicBody),
+	}, musicBody)
+	corner(playlistBox, 14)
+	stroke(playlistBox, musicPal.Lavender, 1, 0.55)
+
+	local plHead = make("Frame", {
+		Name = "PlaylistHead",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 8, 0, 5),
+		Size = UDim2.new(1, -16, 0, 16),
+	}, playlistBox)
+	local plBar = make("Frame", {
+		BackgroundColor3 = musicPal.Gold,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(3, 11),
+	}, plHead)
+	corner(plBar, 99)
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(8, 0),
+		Size = UDim2.fromOffset(66, 16),
+		Text = "PLAYLIST",
+		TextColor3 = musicPal.Gold,
+		TextSize = fsz(8.8),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, plHead)
+	local plHint = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(76, 0),
+		Size = UDim2.new(1, -220, 1, 0),
+		Text = "",
+		TextColor3 = musicPal.TextDim,
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamSemibold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, plHead)
+
+	local function mkHeadBtn(iconName, rightOffset, sizeX, sizeY)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = musicPal.Dark,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, rightOffset, 0.5, 0),
+			Size = UDim2.fromOffset(sizeX, sizeY),
+			Text = "",
+		}, plHead)
+		corner(b, 7)
+		local st = stroke(b, musicPal.Muted, 1, 0.35)
+		local ic = addIcon(b, iconName, 11, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local sc = make("UIScale", { Scale = 1 }, b)
+		b.MouseEnter:Connect(function()
+			pcall(function() tween(b, { BackgroundColor3 = musicPal.Muted }, 0.12) end)
+			pcall(function() tween(st, { Transparency = 0.1 }, 0.12) end)
+		end)
+		b.MouseLeave:Connect(function()
+			pcall(function() tween(b, { BackgroundColor3 = musicPal.Dark }, 0.16) end)
+			pcall(function() tween(st, { Transparency = 0.35 }, 0.16) end)
+			pcall(function() tween(sc, { Scale = 1 }, 0.14) end)
+		end)
+		b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(sc, { Scale = 0.9 }, 0.06) end)
+			end
+		end)
+		b.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(sc, { Scale = 1 }, 0.16) end)
+			end
+		end)
+		return b, ic, st
+	end
+	local addToggle, addToggleIcon = mkHeadBtn("plus", 0, 22, 18)
+	local nextPageBtn, nextPageIcon, nextPageStroke = mkHeadBtn("chevron-right", -28, 20, 18)
+	local pageLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -54, 0.5, 0),
+		Size = UDim2.fromOffset(32, 16),
+		Text = "1/1",
+		TextColor3 = musicPal.TextSoft,
+		TextSize = fsz(8),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, plHead)
+	local prevPageBtn, prevPageIcon, prevPageStroke = mkHeadBtn("chevron-left", -90, 20, 18)
+
+	local listFrame = make("Frame", {
+		Name = "MusicTracks",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 4, 0, 25),
+		Size = UDim2.new(1, -8, 0, 114),
+		ClipsDescendants = true,
+	}, playlistBox)
+	listLayout(listFrame, Enum.FillDirection.Vertical, 4)
+
+	-- Sheet tambah ID lagu (asset ID Roblox) tetap ada, tanpa pencarian.
+	local addSheet = make("Frame", {
+		Name = "MusicAddSheet",
+		BackgroundColor3 = musicPal.Dark,
+		BackgroundTransparency = 0.02,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -6),
+		Size = UDim2.new(1, -16, 0, 42),
+		Visible = false,
+		ZIndex = 20,
+	}, musicCard)
+	corner(addSheet, 12)
+	stroke(addSheet, musicPal.Gold, 1, 0.55)
+	local function mkMusicBox(placeholder, size, offsetX)
+		local box = make("TextBox", {
+			BackgroundColor3 = musicPal.Deep,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			ClearTextOnFocus = false,
+			PlaceholderText = placeholder,
+			PlaceholderColor3 = musicPal.TextDim,
+			Text = "",
+			TextColor3 = musicPal.TextSoft,
+			TextSize = fsz(8.5),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.new(offsetX, 8, 0, 7),
+			Size = size,
+			ClipsDescendants = true,
+			ZIndex = 21,
+		}, addSheet)
+		corner(box, 9)
+		stroke(box, musicPal.Muted, 1, 0.15)
+		pad(box, 7, 7, 0, 0)
+		return box
+	end
+	local idBox = mkMusicBox("Tempel ID lagu (angka)", UDim2.new(0.56, -22, 0, 28), 0)
+	local nameBox = mkMusicBox("Nama (opsional)", UDim2.new(0.44, -68, 0, 28), 0.56)
+	local addBtn = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = musicPal.Muted,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -38, 0, 7),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 21,
+	}, addSheet)
+	corner(addBtn, 9)
+	stroke(addBtn, musicPal.Lavender, 1, 0.5)
+	addIcon(addBtn, "plus", 13, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addClose = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = musicPal.Deep,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -6, 0, 7),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 21,
+	}, addSheet)
+	corner(addClose, 9)
+	stroke(addClose, musicPal.Muted, 1, 0.2)
+	addIcon(addClose, "x", 12, musicPal.TextDim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addOpen = false
+	local function setAddOpen(open)
+		addOpen = open == true
+		addSheet.Visible = addOpen
+		pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 11, addOpen and musicPal.Gold or musicPal.TextSoft) end)
+	end
+	trackConn(addToggle.MouseButton1Click:Connect(function()
+		setAddOpen(not addOpen)
+	end))
+	trackConn(addClose.MouseButton1Click:Connect(function()
+		setAddOpen(false)
+	end))
+	-- Klik area playlist menutup sheet tambah ID.
+	trackConn(listFrame.InputBegan:Connect(function(inp)
+		if addOpen and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			setAddOpen(false)
+		end
+	end))
+	local function normalizeMusicId(raw)
+		local s = string.gsub(safeToString(raw, ""), "%s+", "")
+		if s == "" then return nil end
+		local digits = string.match(s, "id=(%d+)") or string.match(s, "(%d+)")
+		if not digits or #digits < 6 then return nil end
+		return "rbxassetid://" .. digits
+	end
+	trackConn(addBtn.MouseButton1Click:Connect(function()
+		local id = normalizeMusicId(idBox.Text)
+		if not id then
+			idBox.PlaceholderText = "ID salah. Masukkan angka ID lagu saja."
+			return
+		end
+		local nm = string.match(safeToString(nameBox.Text, ""), "^%s*(.-)%s*$") or ""
+		local list = {}
+		for _, t in ipairs(FeatureState.MusicCustom or {}) do
+			list[#list + 1] = { Name = t.Name, Id = t.Id }
+		end
+		if nm == "" then nm = "Lagu " .. tostring(#list + 1) end
+		list[#list + 1] = { Name = string.sub(nm, 1, 40), Id = id }
+		invokeCallback("Misc / MusicCustom", list)
+		idBox.Text = ""
+		nameBox.Text = ""
+		idBox.PlaceholderText = "Lagu ditambah. Tempel ID lain kalau mau."
+		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+	end))
+
+	-- ===== STATE & RENDER =====
+	local trackBtns = {}
+	local rowConns = {}
+	local trackSig = ""
+	local listPage = 1
+	local pageSize = 3
+	local lastShownIdx = -1
+	local musicRefresh
+	local function trackRowConn(c)
+		if c then table.insert(rowConns, c) end
+		return c
+	end
+	local function clearRowConns()
+		for _, c in ipairs(rowConns) do pcall(function() c:Disconnect() end) end
+		table.clear(rowConns)
+	end
+
+	local function rebuildTracks(list)
+		clearRowConns()
+		for _, ch in ipairs(listFrame:GetChildren()) do
+			if ch:IsA("GuiObject") then ch:Destroy() end
+		end
+		table.clear(trackBtns)
+		if #list == 0 then
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -4, 1, 0),
+				Text = "Belum ada lagu asset ID.",
+				TextColor3 = musicPal.TextDim,
+				TextSize = fsz(8.5),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}, listFrame)
+			return
+		end
+		for i, tr in ipairs(list) do
+			local refIdx = tr.Ref or i
+			local grp = tostring(tr.Group or "DJ")
+			local b = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = musicPal.Dark,
+				BackgroundTransparency = 0,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, -2, 0, 32),
+				LayoutOrder = i,
+				Text = "",
+			}, listFrame)
+			corner(b, 10)
+			local bStroke = stroke(b, musicPal.Muted, 1, 0.35)
+			local isCustom = tr.CustomIndex ~= nil
+			local rightPad = isCustom and 30 or 8
+			local activeBar = make("Frame", {
+				BackgroundColor3 = musicPal.Lavender,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(0, 7),
+				Size = UDim2.fromOffset(3, 18),
+				Visible = false,
+			}, b)
+			corner(activeBar, 99)
+			local badge = make("TextLabel", {
+				BackgroundColor3 = musicPal.Muted,
+				BackgroundTransparency = 0.1,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(8, 9),
+				Size = UDim2.fromOffset(26, 14),
+				Text = isCustom and "ME" or "DJ",
+				TextColor3 = isCustom and musicPal.Lavender or musicPal.TextSoft,
+				TextSize = fsz(7),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextYAlignment = Enum.TextYAlignment.Center,
+			}, b)
+			corner(badge, 5)
+			local rowTitle = make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(40, 1),
+				Size = UDim2.new(1, -40 - rightPad - 58, 0, 15),
+				Text = tostring(tr.Name),
+				TextColor3 = musicPal.TextSoft,
+				TextSize = fsz(8.8),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, b)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(40, 16),
+				Size = UDim2.new(1, -40 - rightPad - 58, 0, 11),
+				Text = grp,
+				TextColor3 = musicPal.TextDim,
+				TextSize = fsz(7.2),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, b)
+			local tag = make("TextLabel", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -rightPad, 0.5, 0),
+				Size = UDim2.fromOffset(54, 12),
+				Text = "",
+				TextColor3 = musicPal.Lavender,
+				TextSize = fsz(6.8),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Right,
+			}, b)
+			local rowScale = make("UIScale", { Scale = 1 }, b)
+			local row = { btn = b, tag = tag, title = rowTitle, strokeObj = bStroke, badge = badge, ref = refIdx, activeBar = activeBar, isActive = false, scale = rowScale, isCustom = isCustom }
+			trackBtns[i] = row
+			trackRowConn(b.MouseButton1Click:Connect(function()
+				invokeCallback("Misc / MusicTrack", refIdx)
+				if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+			end))
+			trackRowConn(b.MouseEnter:Connect(function()
+				if not row.isActive then
+					pcall(function()
+						tween(b, { BackgroundColor3 = Color3.fromRGB(40, 27, 68) }, 0.12)
+						tween(bStroke, { Color = musicPal.Lavender, Transparency = 0.25 }, 0.12)
+					end)
+				end
+			end))
+			trackRowConn(b.MouseLeave:Connect(function()
+				if not row.isActive then
+					pcall(function()
+						tween(b, { BackgroundColor3 = musicPal.Dark }, 0.16)
+						tween(bStroke, { Color = musicPal.Muted, Transparency = 0.35 }, 0.16)
+					end)
+				end
+			end))
+			trackRowConn(b.MouseButton1Down:Connect(function()
+				pcall(function() tween(rowScale, { Scale = 0.985 }, 0.06) end)
+			end))
+			trackRowConn(b.MouseButton1Up:Connect(function()
+				pcall(function() tween(rowScale, { Scale = 1 }, 0.14) end)
+			end))
+			if isCustom then
+				local del = make("TextButton", {
+					AutoButtonColor = false,
+					BackgroundTransparency = 1,
+					Text = "",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -2, 0.5, 0),
+					Size = UDim2.fromOffset(24, 24),
+				}, b)
+				addIcon(del, "x", 11, musicPal.TextDim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				local cidx = tr.CustomIndex
+				trackRowConn(del.MouseButton1Click:Connect(function()
+					local nl = {}
+					local src = FeatureState.MusicCustom or {}
+					for j, t in ipairs(src) do
+						if j ~= cidx then nl[#nl + 1] = { Name = t.Name, Id = t.Id } end
+					end
+					invokeCallback("Misc / MusicCustom", nl)
+					if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+				end))
+			end
+		end
+	end
+
+	local playingColor = musicPal.Bright
+	local pausedColor = musicPal.TextDim
+	local offColor = musicPal.TextDim
+	musicRefresh = function()
+		local list = hanxMusicList()
+		local total = #list
+		local idx = hanxMusicIndex()
+		local tr = list[idx]
+		local pageCount = math.max(1, math.ceil(total / pageSize))
+		if idx ~= lastShownIdx then
+			lastShownIdx = idx
+			listPage = safeClamp(math.floor((idx - 1) / pageSize) + 1, 1, pageCount)
+		end
+		if listPage > pageCount then listPage = pageCount end
+		if listPage < 1 then listPage = 1 end
+		local disp = {}
+		local startI = (listPage - 1) * pageSize + 1
+		local lastI = math.min(startI + pageSize - 1, total)
+		for i = startI, lastI do
+			local t = list[i]
+			if t then
+				disp[#disp + 1] = { Name = t.Name, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
+			end
+		end
+		local parts = { tostring(listPage), tostring(pageSize), tostring(total) }
+		for i, t in ipairs(disp) do parts[i + 3] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Group) end
+		local sig = table.concat(parts, ";")
+		if sig ~= trackSig then
+			trackSig = sig
+			rebuildTracks(disp)
+		end
+		if pageLbl then pageLbl.Text = tostring(listPage) .. "/" .. tostring(pageCount) end
+		if plHint then plHint.Text = tostring(total) .. " lagu asset ID" end
+		if prevPageBtn then
+			local dis = listPage <= 1
+			prevPageBtn.BackgroundTransparency = dis and 0.55 or 0.05
+			prevPageStroke.Transparency = dis and 0.7 or 0.35
+			if prevPageIcon then pcall(function() setIconGlyph(prevPageIcon, "chevron-left", 11, dis and musicPal.TextDim or musicPal.TextSoft) end) end
+		end
+		if nextPageBtn then
+			local dis = listPage >= pageCount
+			nextPageBtn.BackgroundTransparency = dis and 0.55 or 0.05
+			nextPageStroke.Transparency = dis and 0.7 or 0.35
+			if nextPageIcon then pcall(function() setIconGlyph(nextPageIcon, "chevron-right", 11, dis and musicPal.TextDim or musicPal.TextSoft) end) end
+		end
+
+		local snd = HanxMusic.Sound
+		local on = FeatureState.MusicEnabled == true
+		local haveSnd = snd ~= nil and snd.Parent ~= nil
+		local sndPaused = haveSnd and snd.IsPaused == true
+		local reallyPlaying = on and haveSnd and snd.IsPlaying == true and sndPaused ~= true
+		local loading = on and haveSnd and snd.IsLoaded == false
+		local paused = on and not loading and (sndPaused or (HanxMusic.Paused == true and not reallyPlaying) or (haveSnd and snd.IsPlaying ~= true))
+		local playing = reallyPlaying and not paused and not loading
+		local running = on and not paused
+		titleLbl.Text = tr and tostring(tr.Name) or "Music"
+		kickerLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
+		setMusicLabel(statusLbl, loading and "Loading..." or (paused and "Paused" or (on and "Now playing" or "Off")))
+		statusLbl.TextColor3 = loading and musicPal.Bright or ((playing or running) and playingColor or (paused and pausedColor or offColor))
+		setIconGlyph(playIcon, playing and "pause" or "play", 16, musicPal.Deep)
+		loadingRing.Visible = loading == true
+		local v = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100)
+		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
+		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
+		volVal.Text = tostring(math.floor(v + 0.5)) .. "%"
+		if not on then
+			curTimeLbl.Text = "0:00"
+			durTimeLbl.Text = "--:--"
+			playhead.Visible = false
+			progressFill.Size = UDim2.new(0, 0, 0, 2)
+		end
+		for i, row in ipairs(trackBtns) do
+			local cur = (row.ref == idx)
+			row.isActive = cur
+			row.btn.BackgroundColor3 = cur and musicPal.Muted or musicPal.Dark
+			row.btn.BackgroundTransparency = 0
+			if row.strokeObj then
+				row.strokeObj.Color = cur and musicPal.Lavender or musicPal.Muted
+				row.strokeObj.Transparency = cur and 0.2 or 0.35
+			end
+			if row.title then row.title.TextColor3 = cur and Color3.fromRGB(248, 245, 255) or musicPal.TextSoft end
+			if row.badge then
+				row.badge.BackgroundColor3 = cur and musicPal.Lavender or musicPal.Muted
+				row.badge.TextColor3 = cur and musicPal.Deep or ((row.isCustom == true) and musicPal.Lavender or musicPal.TextSoft)
+			end
+			if row.activeBar then row.activeBar.Visible = cur end
+			if cur and on and not loading and not playing then
+				row.tag.Text = "PAUSED"
+			elseif cur and on and loading then
+				row.tag.Text = "LOADING"
+			elseif cur and playing then
+				row.tag.Text = "PLAYING"
+			elseif cur then
+				row.tag.Text = "SELECTED"
+			else
+				row.tag.Text = ""
+			end
+			row.tag.TextColor3 = cur and (playing and musicPal.Bright or musicPal.TextDim) or musicPal.Lavender
+		end
+		if loading then
+			local pulse = 0.5 + 0.5 * math.sin(os.clock() * 6)
+			loadingRing.Visible = true
+			loadingStroke.Transparency = 0.15 + 0.55 * pulse
+			loadingRing.Size = UDim2.fromOffset(38 + 4 * pulse, 38 + 4 * pulse)
+		else
+			loadingRing.Visible = false
+		end
+		for _, fn in ipairs(musicRefreshers) do pcall(fn) end
+	end
+	SharedEnv.HanxMusicRefresh = musicRefresh
+	table.insert(PageSyncHooks, musicRefresh)
+
+	trackConn(prevPageBtn.MouseButton1Click:Connect(function()
+		if listPage > 1 then
+			listPage = listPage - 1
+			pcall(musicRefresh)
+		end
+	end))
+	trackConn(nextPageBtn.MouseButton1Click:Connect(function()
+		local total = #hanxMusicList()
+		local pageCount = math.max(1, math.ceil(total / pageSize))
+		if listPage < pageCount then
+			listPage = listPage + 1
+			pcall(musicRefresh)
+		end
+	end))
+
+	-- ===== FIT: isi penuh area tanpa scroll =====
+	local lastFitH = nil
+	local function fitMusicPanel()
+		local h = 310
+		pcall(function()
+			if mRight and mRight.AbsoluteSize and mRight.AbsoluteSize.Y > 0 then
+				local sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1
+				if sc and sc > 0 then
+					h = math.floor(mRight.AbsoluteSize.Y / sc) - 46
+				end
+			end
+		end)
+		h = safeClamp(h, 300, 620)
+		if lastFitH == h then return end
+		lastFitH = h
+		musicCard.Size = UDim2.new(1, 0, 0, h)
+		local listH = h - 196
+		if listH < 104 then listH = 104 end
+		listFrame.Size = UDim2.new(1, -8, 0, listH)
+		playlistBox.Size = UDim2.new(1, 0, 0, listH + 30)
+		local rows = math.max(3, math.floor((listH + 4) / 36))
+		if rows ~= pageSize then
+			pageSize = rows
+			lastShownIdx = -1
+			pcall(musicRefresh)
+		end
+	end
+	trackConn(mRight:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		pcall(fitMusicPanel)
+	end))
+	table.insert(PageSyncHooks, fitMusicPanel)
+	fitMusicPanel()
+	task.defer(function()
+		pcall(fitMusicPanel)
+		pcall(musicRefresh)
+	end)
+
+	-- ===== WAKTU & WAVEFORM =====
 	local fallbackPos = 0
 	local seekDragging = false
 	local function fmtMusicTime(sec)
@@ -12241,9 +14799,7 @@ local function buildMisc()
 		if not snd then return 0 end
 		local len = 0
 		pcall(function() len = tonumber(snd.Length) or 0 end)
-		if len <= 0 then
-			pcall(function() len = tonumber(snd.TimeLength) or 0 end)
-		end
+		if len <= 0 then pcall(function() len = tonumber(snd.TimeLength) or 0 end) end
 		return len or 0
 	end
 	local function drawWave(ratio, playing, phase, energy)
@@ -12254,8 +14810,6 @@ local function buildMisc()
 			local b = waveBars[i]
 			local h
 			if playing then
-				-- Visualizer mengikuti PlaybackLoudness audio. Kalau nilainya belum tersedia,
-				-- gerakan tetap hanya aktif saat audio benar-benar berputar.
 				local wave = math.abs(math.sin(i * 0.55 + phase * 2.6)) * 0.55 + math.abs(math.sin(i * 1.17 - phase * 1.8 + 1.1)) * 0.45
 				if e > 0.01 then
 					h = 0.22 + (0.3 + 0.7 * e) * wave
@@ -12265,7 +14819,7 @@ local function buildMisc()
 			else
 				h = 0.16 + 0.12 * (0.5 + 0.5 * math.sin(i * 0.7))
 			end
-			local px = safeClamp(math.floor(h * 18 + 0.5), 2, 18)
+			local px = safeClamp(math.floor(h * 11 + 0.5), 2, 11)
 			b.Size = UDim2.new(1 / n, -2, 0, px)
 			if (i - 0.5) / n <= ratio then
 				b.BackgroundColor3 = musicPal.Lavender
@@ -12298,12 +14852,6 @@ local function buildMisc()
 			seekFromX(inp.Position.X)
 		end
 	end))
-	trackConn(volBar.InputBegan:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			volDragging = true
-			volFromX(inp.Position.X)
-		end
-	end))
 	local musicDragConn, musicEndConn
 	musicDragConn = UserInputService.InputChanged:Connect(function(inp)
 		if unloaded or not mRight or not mRight.Parent then
@@ -12328,648 +14876,7 @@ local function buildMisc()
 	end)
 	trackConn(musicEndConn)
 
-	-- Toggle: Auto Play, Auto Replay, Auto Next
-	local togRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 18),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local function mkIconChip(order, labelText, iconName, key, getState)
-		local chip = make("TextButton", {
-			AutoButtonColor = false,
-			BackgroundColor3 = musicPal.Dark,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			Text = "",
-		}, togRow)
-		if order == 1 then
-			chip.Position = UDim2.new(0, 0, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -3, 1, 0)
-		elseif order == 2 then
-			chip.Position = UDim2.new(1 / 3, 1, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
-		else
-			chip.Position = UDim2.new(2 / 3, 2, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
-		end
-		corner(chip, 8)
-		local cStroke = stroke(chip, musicPal.Muted, 1, 0.35)
-		local ic = addIcon(chip, iconName, 10, musicPal.TextDim, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
-		local lbl = make("TextLabel", {
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 18, 0.5, 0),
-			Size = UDim2.new(1, -20, 0, 13),
-			Text = labelText,
-			TextColor3 = musicPal.TextDim,
-			TextSize = fsz(8.2),
-			Font = Enum.Font.GothamSemibold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-		}, chip)
-		local chipScale = make("UIScale", { Scale = 1 }, chip)
-		local st = (getState() == true)
-		local function draw()
-			pcall(function()
-				tween(chip, { BackgroundColor3 = st and musicPal.Muted or musicPal.Dark }, 0.14)
-			end)
-			cStroke.Color = st and musicPal.Lavender or musicPal.Muted
-			cStroke.Transparency = st and 0.4 or 0.35
-			if ic then pcall(function() setIconGlyph(ic, iconName, 10, st and musicPal.Bright or musicPal.TextDim) end) end
-			lbl.TextColor3 = st and musicPal.TextSoft or musicPal.TextDim
-		end
-		draw()
-		trackConn(chip.MouseButton1Click:Connect(function()
-			st = not st
-			draw()
-			invokeCallback(key, st)
-		end))
-		trackConn(chip.MouseButton1Down:Connect(function()
-			pcall(function() tween(chipScale, { Scale = 0.96 }, 0.06) end)
-		end))
-		trackConn(chip.MouseButton1Up:Connect(function()
-			pcall(function() tween(chipScale, { Scale = 1 }, 0.14) end)
-		end))
-		trackConn(chip.MouseEnter:Connect(function()
-			if not st then tween(chip, { BackgroundColor3 = Color3.fromRGB(38, 25, 62) }, 0.12) end
-		end))
-		trackConn(chip.MouseLeave:Connect(function()
-			if not st then tween(chip, { BackgroundColor3 = musicPal.Dark }, 0.16) end
-			tween(chipScale, { Scale = 1 }, 0.14)
-		end))
-		table.insert(musicRefreshers, function()
-			local now = (getState() == true)
-			if now ~= st then st = now end
-			draw()
-		end)
-	end
-	mkIconChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
-	mkIconChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
-	mkIconChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
-
-	-- Palet gelap violet yang konsisten (satu gaya)
-	local function applyMusicStyle()
-		musicAccent = musicPal.Lavender
-		musicAccent2 = musicPal.TextSoft
-		pcall(function()
-			cardGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, musicPal.Dark),
-				ColorSequenceKeypoint.new(1, musicPal.Deep),
-			})
-			cardStroke.Color = musicPal.Lavender
-			coverGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(126, 104, 204)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(62, 44, 106)),
-			})
-			playGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(183, 160, 252)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(143, 114, 238)),
-			})
-			volFill.BackgroundColor3 = musicPal.Lavender
-			trackBg.BackgroundColor3 = musicPal.Dark
-			playGlow.BackgroundColor3 = musicPal.Lavender
-			coverGlow.BackgroundColor3 = musicPal.Lavender
-			playStroke.Color = musicPal.Bright
-		end)
-	end
-
-	-- Baris pencarian + tombol tambah lagu (sheet tambah ID muncul di bawah, overlay)
-	local searchRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 20),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local searchBox = make("TextBox", {
-		BackgroundColor3 = musicPal.Dark,
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		ClearTextOnFocus = false,
-		PlaceholderText = "Search song...",
-		PlaceholderColor3 = musicPal.TextDim,
-		Text = "",
-		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(9.6),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -32, 1, 0),
-	}, searchRow)
-	corner(searchBox, 9)
-	stroke(searchBox, musicPal.Muted, 1, 0.28)
-	pad(searchBox, 26, 8, 0, 0)
-	addIcon(searchRow, "search", 12, musicPal.TextDim, UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
-	local addToggle = make("TextButton", {
-		AutoButtonColor = false,
-		BackgroundColor3 = musicPal.Muted,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		Text = "",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(22, 22),
-	}, searchRow)
-	corner(addToggle, 8)
-	stroke(addToggle, musicPal.Lavender, 1, 0.55)
-	addIcon(addToggle, "plus", 13, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	trackConn(addToggle.MouseEnter:Connect(function()
-		pcall(function() tween(addToggle, { BackgroundColor3 = Color3.fromRGB(64, 46, 102) }, 0.12) end)
-	end))
-	trackConn(addToggle.MouseLeave:Connect(function()
-		pcall(function() tween(addToggle, { BackgroundColor3 = musicPal.Muted }, 0.16) end)
-	end))
-	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
-	end))
-
-	-- Playlist: panel sendiri dengan header dan area scroll terpisah dari kontrol pemutar.
-	-- HANYA area daftar ini yang bisa di-scroll. Kontrol di atas tetap diam.
-	local playlistBox = make("Frame", {
-		Name = "MusicPlaylist",
-		BackgroundColor3 = musicPal.Deep,
-		BackgroundTransparency = 0.22,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 138),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	corner(playlistBox, 14)
-	stroke(playlistBox, musicPal.Lavender, 1, 0.72)
-
-	local plHead = make("Frame", {
-		Name = "PlaylistHead",
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 10, 0, 4),
-		Size = UDim2.new(1, -20, 0, 15),
-	}, playlistBox)
-	local plBar = make("Frame", {
-		BackgroundColor3 = musicPal.Lavender,
-		BackgroundTransparency = 0.15,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(3, 11),
-	}, plHead)
-	corner(plBar, 99)
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(8, 0),
-		Size = UDim2.new(0.5, -8, 1, 0),
-		Text = "PLAYLIST",
-		TextColor3 = musicPal.Lavender,
-		TextSize = fsz(9.2),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, plHead)
-	local plHint = make("TextLabel", {
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.new(0.5, 0, 1, 0),
-		Text = "",
-		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.2),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, plHead)
-
-	local listFrame = make("ScrollingFrame", {
-		Name = "MusicTracks",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 4, 0, 20),
-		Size = UDim2.new(1, -8, 0, 96),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 7,
-		ScrollBarImageColor3 = musicPal.Lavender,
-		ScrollBarImageTransparency = 0.05,
-		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ClipsDescendants = true,
-		ElasticBehavior = Enum.ElasticBehavior.Never,
-	}, playlistBox)
-			pad(listFrame, 2, 7, 1, 0)
-		listLayout(listFrame, Enum.FillDirection.Vertical, 5)
-		-- Spacer bawah supaya lagu terakhir tidak terpotong (bukan item lagu).
-		local listSpacer = make("Frame", {
-			Name = "ListBottomSpacer",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, 12),
-			LayoutOrder = 999999,
-		}, listFrame)
-
-	-- Sheet tambah ID lagu sendiri (overlay, tidak mengubah tinggi playlist)
-	local addSheet = make("Frame", {
-		Name = "MusicAddSheet",
-		BackgroundColor3 = musicPal.Dark,
-		BackgroundTransparency = 0.02,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 8, 1, -8),
-		Size = UDim2.new(1, -16, 0, 40),
-		Visible = false,
-		ZIndex = 20,
-	}, musicCard)
-	corner(addSheet, 12)
-	stroke(addSheet, musicPal.Lavender, 1, 0.68)
-	local function mkMusicBox(placeholder, size, offsetX, anchorX)
-		local box = make("TextBox", {
-			BackgroundColor3 = musicPal.Deep,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			ClearTextOnFocus = false,
-			PlaceholderText = placeholder,
-			PlaceholderColor3 = musicPal.TextDim,
-			Text = "",
-			TextColor3 = musicPal.TextSoft,
-			TextSize = fsz(8.5),
-			Font = Enum.Font.Gotham,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			AnchorPoint = Vector2.new(anchorX or 0, 0),
-			Position = UDim2.new(offsetX or 0, anchorX and -2 or 8, 0, 6),
-			Size = size,
-			ClipsDescendants = true,
-			ZIndex = 21,
-		}, addSheet)
-		corner(box, 9)
-		stroke(box, musicPal.Muted, 1, 0.15)
-		pad(box, 7, 7, 0, 0)
-		return box
-	end
-	local idBox = mkMusicBox("Tempel ID lagu (angka)", UDim2.new(0.56, -22, 0, 28), 0, 0)
-	local nameBox = mkMusicBox("Nama (opsional)", UDim2.new(0.44, -68, 0, 28), 0.56, 0)
-	do
-		-- Posisi nameBox: mulai di 56% lebar sheet
-		nameBox.Position = UDim2.new(0.56, 2, 0, 6)
-	end
-	local addBtn = make("TextButton", {
-		AutoButtonColor = false,
-		BackgroundColor3 = musicPal.Muted,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		Text = "",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -36, 0, 6),
-		Size = UDim2.fromOffset(28, 28),
-		ZIndex = 21,
-	}, addSheet)
-	corner(addBtn, 9)
-	stroke(addBtn, musicPal.Lavender, 1, 0.5)
-	addIcon(addBtn, "plus", 13, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	local addClose = make("TextButton", {
-		AutoButtonColor = false,
-		BackgroundColor3 = musicPal.Deep,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		Text = "",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 6),
-		Size = UDim2.fromOffset(28, 28),
-		ZIndex = 21,
-	}, addSheet)
-	corner(addClose, 9)
-	stroke(addClose, musicPal.Muted, 1, 0.2)
-	addIcon(addClose, "x", 12, musicPal.TextDim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	local addOpen = false
-	local function setAddOpen(open)
-		addOpen = open == true
-		addSheet.Visible = addOpen
-	end
-	trackConn(addToggle.MouseButton1Click:Connect(function()
-		setAddOpen(not addOpen)
-	end))
-	trackConn(addClose.MouseButton1Click:Connect(function()
-		setAddOpen(false)
-	end))
-	local function normalizeMusicId(raw)
-		local s = string.gsub(safeToString(raw, ""), "%s+", "")
-		if s == "" then return nil end
-		local digits = string.match(s, "id=(%d+)") or string.match(s, "(%d+)")
-		if not digits or #digits < 6 then return nil end
-		return "rbxassetid://" .. digits
-	end
-	trackConn(addBtn.MouseButton1Click:Connect(function()
-		local id = normalizeMusicId(idBox.Text)
-		if not id then
-			idBox.PlaceholderText = "ID salah. Masukkan angka ID lagu saja."
-			return
-		end
-		local nm = string.match(safeToString(nameBox.Text, ""), "^%s*(.-)%s*$") or ""
-		local list = {}
-		for _, t in ipairs(FeatureState.MusicCustom or {}) do
-			list[#list + 1] = { Name = t.Name, Id = t.Id }
-		end
-		if nm == "" then nm = "Lagu " .. tostring(#list + 1) end
-		list[#list + 1] = { Name = string.sub(nm, 1, 40), Id = id }
-		invokeCallback("Misc / MusicCustom", list)
-		idBox.Text = ""
-		nameBox.Text = ""
-		idBox.PlaceholderText = "Lagu ditambah. Tempel ID lain kalau mau."
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
-	end))
-
-	local trackBtns = {}
-	local trackSig = ""
-	local rowConns = {}
-	local function trackRowConn(c)
-		if c then table.insert(rowConns, c) end
-		return c
-	end
-	local function updateScrollCue()
-		local tor = #trackBtns
-		local more = false
-		pcall(function()
-			more = (listFrame.CanvasPosition.Y + listFrame.AbsoluteWindowSize.Y) < (listFrame.CanvasSize.Y.Offset - 2)
-		end)
-		plHint.Text = tor > 0 and (tostring(tor) .. (more and "  \u{25BC}" or "")) or ""
-	end
-	for _, sig in ipairs({ "CanvasPosition", "CanvasSize", "AbsoluteWindowSize", "AbsoluteSize" }) do
-		trackConn(listFrame:GetPropertyChangedSignal(sig):Connect(updateScrollCue))
-	end
-	local function rebuildTracks(list)
-		for _, c in ipairs(rowConns) do pcall(function() c:Disconnect() end) end
-		table.clear(rowConns)
-		for _, ch in ipairs(listFrame:GetChildren()) do
-			if ch ~= listSpacer and not ch:IsA("UIListLayout") and not ch:IsA("UIPadding") then ch:Destroy() end
-		end
-		table.clear(trackBtns)
-		if #list == 0 then
-			make("TextLabel", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -4, 0, 40),
-				LayoutOrder = 1,
-				Text = "Song not found.",
-				TextColor3 = musicPal.TextDim,
-				TextSize = fsz(8.5),
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Center,
-			}, listFrame)
-			task.defer(updateScrollCue)
-			return
-		end
-		for i, tr in ipairs(list) do
-			local refIdx = tr.Ref or i
-			local grp = tostring(tr.Group or "DJ")
-			local b = make("TextButton", {
-				AutoButtonColor = false,
-				BackgroundColor3 = musicPal.Dark,
-				BackgroundTransparency = 0,
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, -2, 0, 40),
-				LayoutOrder = i,
-				Text = "",
-			}, listFrame)
-			corner(b, 12)
-			local bStroke = stroke(b, musicPal.Muted, 1, 0.35)
-			local isCustom = tr.CustomIndex ~= nil
-			local rightPad = isCustom and 34 or 8
-			local activeBar = make("Frame", {
-				BackgroundColor3 = musicPal.Lavender,
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(0, 11),
-				Size = UDim2.fromOffset(3, 18),
-				Visible = false,
-			}, b)
-			corner(activeBar, 99)
-			local badge = make("TextLabel", {
-				BackgroundColor3 = musicPal.Muted,
-				BackgroundTransparency = 0.1,
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(10, 11),
-				Size = UDim2.fromOffset(30, 18),
-				Text = isCustom and "ME" or "DJ",
-				TextColor3 = isCustom and musicPal.Lavender or musicPal.TextSoft,
-				TextSize = fsz(8),
-				Font = Enum.Font.GothamBold,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextYAlignment = Enum.TextYAlignment.Center,
-			}, b)
-			corner(badge, 6)
-			local rowTitle = make("TextLabel", {
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(46, 4),
-				Size = UDim2.new(1, -46 - rightPad - 62, 0, 15),
-				Text = tostring(tr.Name),
-				TextColor3 = musicPal.TextSoft,
-				TextSize = fsz(10.2),
-				Font = Enum.Font.GothamSemibold,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}, b)
-			make("TextLabel", {
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(46, 21),
-				Size = UDim2.new(1, -46 - rightPad - 62, 0, 12),
-				Text = grp,
-				TextColor3 = musicPal.TextDim,
-				TextSize = fsz(8.2),
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			}, b)
-			local tag = make("TextLabel", {
-				BackgroundTransparency = 1,
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -rightPad, 0.5, 0),
-				Size = UDim2.fromOffset(62, 15),
-				Text = "",
-				TextColor3 = musicPal.Lavender,
-				TextSize = fsz(7.4),
-				Font = Enum.Font.GothamBold,
-				TextXAlignment = Enum.TextXAlignment.Right,
-			}, b)
-			local rowScale = make("UIScale", { Scale = 1 }, b)
-			local row = { btn = b, tag = tag, title = rowTitle, strokeObj = bStroke, badge = badge, ref = refIdx, activeBar = activeBar, isActive = false, scale = rowScale }
-			trackBtns[i] = row
-			trackRowConn(b.MouseButton1Click:Connect(function()
-				invokeCallback("Misc / MusicTrack", refIdx)
-				if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
-			end))
-			trackRowConn(b.MouseEnter:Connect(function()
-				if not row.isActive then pcall(function() tween(b, { BackgroundColor3 = Color3.fromRGB(40, 27, 68) }, 0.12) end) end
-			end))
-			trackRowConn(b.MouseLeave:Connect(function()
-				if not row.isActive then pcall(function() tween(b, { BackgroundColor3 = musicPal.Dark }, 0.16) end) end
-			end))
-			trackRowConn(b.MouseButton1Down:Connect(function()
-				pcall(function() tween(rowScale, { Scale = 0.985 }, 0.06) end)
-			end))
-			trackRowConn(b.MouseButton1Up:Connect(function()
-				pcall(function() tween(rowScale, { Scale = 1 }, 0.14) end)
-			end))
-			if isCustom then
-				local del = make("TextButton", {
-					AutoButtonColor = false,
-					BackgroundTransparency = 1,
-					Text = "",
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -2, 0.5, 0),
-					Size = UDim2.fromOffset(26, 26),
-				}, b)
-				addIcon(del, "x", 12, musicPal.TextDim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-				local cidx = tr.CustomIndex
-				trackRowConn(del.MouseButton1Click:Connect(function()
-					local nl = {}
-					local src = FeatureState.MusicCustom or {}
-					for j, t in ipairs(src) do
-						if j ~= cidx then nl[#nl + 1] = { Name = t.Name, Id = t.Id } end
-					end
-					invokeCallback("Misc / MusicCustom", nl)
-					if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
-				end))
-			end
-		end
-		task.defer(updateScrollCue)
-	end
-
-	local playingColor = Color3.fromRGB(167, 139, 250)
-	local pausedColor = Color3.fromRGB(146, 137, 168)
-	local offColor = Color3.fromRGB(146, 137, 168)
-	local musicRefresh
-	musicRefresh = function()
-		local list = hanxMusicList()
-		local idx = hanxMusicIndex()
-		local tr = list[idx]
-		-- Filter pencarian: cocokkan nama lagu atau kategori (tidak peka huruf besar/kecil).
-		local q = string.lower(safeToString(searchBox.Text, ""))
-		q = string.match(q, "^%s*(.-)%s*$") or ""
-		local disp = {}
-		for i, t in ipairs(list) do
-			if q == "" or string.find(string.lower(tostring(t.Name)), q, 1, true) or string.find(string.lower(tostring(t.Group or "")), q, 1, true) then
-				disp[#disp + 1] = { Name = t.Name, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
-			end
-		end
-		-- Bangun ulang daftar lagu hanya kalau isinya berubah (hemat, tidak flicker).
-		local parts = { q }
-		for i, t in ipairs(disp) do parts[i + 1] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Group) end
-		local sig = table.concat(parts, ";")
-		if sig ~= trackSig then
-			trackSig = sig
-			rebuildTracks(disp)
-		end
-		applyMusicStyle()
-		local snd = HanxMusic.Sound
-		local on = FeatureState.MusicEnabled == true
-		local haveSnd = snd ~= nil and snd.Parent ~= nil
-		local sndPaused = haveSnd and snd.IsPaused == true
-		local reallyPlaying = on and haveSnd and snd.IsPlaying == true and sndPaused ~= true
-		local loading = on and haveSnd and snd.IsLoaded == false
-		local paused = on and not loading and (sndPaused or (HanxMusic.Paused == true and not reallyPlaying) or (haveSnd and snd.IsPlaying ~= true))
-		local playing = reallyPlaying and not paused and not loading
-		local running = on and not paused
-		local phText = "Search song..."
-		pcall(function()
-			if LangState and LangState.Code == "ID" then phText = "Cari lagu..." end
-		end)
-		if searchBox.PlaceholderText ~= phText then searchBox.PlaceholderText = phText end
-		titleLbl.Text = tr and tostring(tr.Name) or "Music"
-		kickerLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
-		setMusicLabel(statusLbl, loading and "Loading..." or (paused and "Paused" or (on and "Now playing" or "Off")))
-		statusLbl.TextColor3 = loading and musicPal.Bright or ((playing or running) and playingColor or (paused and pausedColor or offColor))
-		setIconGlyph(playIcon, playing and "pause" or "play", 16, musicPal.Deep)
-		loadingRing.Visible = loading == true
-		local v = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100)
-		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
-		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
-		volVal.Text = tostring(math.floor(v + 0.5)) .. "%"
-		if not on then
-			curTimeLbl.Text = "0:00"
-			durTimeLbl.Text = "--:--"
-			playhead.Visible = false
-			progressFill.Size = UDim2.new(0, 0, 0, 2)
-			drawWave(0, false, 0, 0)
-		end
-		for i, row in ipairs(trackBtns) do
-			local cur = (row.ref == idx)
-			row.isActive = cur
-			row.btn.BackgroundColor3 = cur and musicPal.Muted or musicPal.Dark
-			row.btn.BackgroundTransparency = 0
-			if row.strokeObj then
-				row.strokeObj.Color = cur and musicPal.Lavender or musicPal.Muted
-				row.strokeObj.Transparency = cur and 0.25 or 0.4
-			end
-			if row.title then row.title.TextColor3 = cur and Color3.fromRGB(246, 242, 255) or musicPal.TextSoft end
-			if row.badge then
-				row.badge.BackgroundColor3 = cur and musicPal.Lavender or musicPal.Muted
-				row.badge.TextColor3 = cur and musicPal.Deep or ((row.isCustom == true) and musicPal.Lavender or musicPal.TextSoft)
-			end
-			if row.activeBar then row.activeBar.Visible = cur end
-			if cur and on and not loading and not playing then
-				row.tag.Text = "PAUSED"
-			elseif cur and on and loading then
-				row.tag.Text = "LOADING"
-			elseif cur and playing then
-				row.tag.Text = "PLAYING"
-			elseif cur then
-				row.tag.Text = "SELECTED"
-			else
-				row.tag.Text = ""
-			end
-			row.tag.TextColor3 = cur and (playing and musicPal.Bright or musicPal.TextDim) or musicPal.Lavender
-		end
-		for _, fn in ipairs(musicRefreshers) do pcall(fn) end
-	end
-	SharedEnv.HanxMusicRefresh = musicRefresh
-	table.insert(PageSyncHooks, musicRefresh)
-
-	-- Misc: kolom kiri (Server Setting, Display & Cursor, Camera DBD) scroll sendiri.
-	-- Kolom kanan hanya Music Player dan tidak punya scroll halaman; hanya daftar lagu yang scroll.
-	local miscLayout = ActiveLayout
-	if miscLayout and miscLayout.mode == "misc" then
-		for i, obj in ipairs({ mLeft, mDisplay, mCamera }) do
-			obj.Parent = miscLayout.leftScroll
-			obj.LayoutOrder = i
-		end
-		mRight.Parent = miscLayout.right
-		mRight.LayoutOrder = 1
-	end
-
-	-- Yang bisa di-scroll di kolom kanan hanya daftar lagu (listFrame). Kontrol di atas tetap diam.
-	local lastFitH = nil
-	local function fitMusicPanel()
-		local colH = 0
-		pcall(function()
-			if miscLayout and miscLayout.right then colH = miscLayout.right.AbsoluteSize.Y end
-		end)
-		if colH <= 0 then return end
-		local sc = 1
-		pcall(function() sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1 end)
-		if not sc or sc <= 0 then sc = 1 end
-		-- Music Player mengisi penuh tinggi kolom kanan.
-		local units = math.floor(colH / sc)
-		if units < 240 then units = 240 end
-		if lastFitH == units then return end
-		lastFitH = units
-		-- 56 = padding section (18 atas + 10 bawah) + header 18 + jarak 10
-		local cardH = math.max(190, units - 56)
-		mRight.AutomaticSize = Enum.AutomaticSize.None
-		mRight.Size = UDim2.new(1, 0, 0, units)
-		musicCard.AutomaticSize = Enum.AutomaticSize.None
-		musicCard.Size = UDim2.new(1, 0, 0, cardH)
-		local fixedH = 0
-		local count = 0
-		for _, ch in ipairs(musicBody:GetChildren()) do
-			if ch ~= playlistBox and ch:IsA("GuiObject") then
-				fixedH = fixedH + ch.Size.Y.Offset
-				count = count + 1
-			end
-		end
-		-- 12 = padding atas/bawah kartu, count*4 = jarak antar baris, 26 = header + margin playlist
-		local listH = math.floor(cardH - 12 - fixedH - count * 4 - 26)
-		if listH < 40 then listH = 40 end
-		listFrame.Size = UDim2.new(1, -8, 0, listH)
-		playlistBox.Size = UDim2.new(1, 0, 0, listH + 26)
-		task.defer(function() pcall(updateScrollCue) end)
-	end
-	if miscLayout and miscLayout.right then
-		table.insert(miscLayout.conns, miscLayout.right:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitMusicPanel))
-	end
-	table.insert(PageSyncHooks, fitMusicPanel)
-	fitMusicPanel()
-	task.defer(function() pcall(fitMusicPanel) end)
-	musicRefresh()
-
-	-- Animasi musik (Heartbeat): artwork, visualizer, glow, loading, dan progress.
+	-- ===== ANIMASI (Heartbeat) =====
 	local lastState = nil
 	local lastTrackIdx = nil
 	local waveAcc = 0
@@ -12983,7 +14890,6 @@ local function buildMisc()
 	local lastLoading = false
 	local musicHbConn
 	musicHbConn = RunService.Heartbeat:Connect(function(dt)
-		-- Hentikan loop UI musik saat halaman ditinggalkan (hemat performa, audio tetap jalan).
 		if unloaded or not mRight or not mRight.Parent then
 			if musicHbConn then pcall(function() musicHbConn:Disconnect() end) end
 			return
@@ -13034,13 +14940,13 @@ local function buildMisc()
 					end)
 				end)
 				pcall(function()
-					titleLbl.Position = UDim2.fromOffset(58, 9)
-					titleLbl.TextTransparency = 0.65
-					tween(titleLbl, { Position = UDim2.fromOffset(48, 9), TextTransparency = 0 }, 0.3)
+					titleLbl.Position = UDim2.fromOffset(58, 10)
+					titleLbl.TextTransparency = 0.55
+					tween(titleLbl, { Position = UDim2.fromOffset(52, 10), TextTransparency = 0 }, 0.3)
 				end)
 				pcall(function()
-					cardStroke.Transparency = 0.3
-					tween(cardStroke, { Transparency = 0.72 }, 0.35)
+					cardStroke.Transparency = 0.25
+					tween(cardStroke, { Transparency = 0.58 }, 0.35)
 				end)
 				pcall(musicRefresh)
 			end
@@ -13072,7 +14978,6 @@ local function buildMisc()
 					drawWave(ratio, playing, animPhase, energy)
 				end
 			end
-			-- Animasi hanya hidup saat audio berputar atau sedang memuat.
 			if playing or loading then
 				fxIdle = false
 				fxAcc = fxAcc + dt
@@ -13082,16 +14987,16 @@ local function buildMisc()
 					if playing then
 						local pulse = 0.5 + 0.5 * math.sin(t * 3.0)
 						pcall(function()
-							cardStroke.Transparency = 0.62 + 0.14 * pulse
-							playGlow.BackgroundTransparency = 0.76 + 0.12 * pulse
-							coverGlow.BackgroundTransparency = 0.8 + 0.1 * pulse
+							cardStroke.Transparency = 0.5 + 0.14 * pulse
+							playGlow.BackgroundTransparency = 0.74 + 0.12 * pulse
+							coverGlow.BackgroundTransparency = 0.78 + 0.1 * pulse
 							cardGrad.Offset = Vector2.new(math.sin(t * 0.9) * 0.05, 0)
 							artSpin.Rotation = coverSpin
 							coverScale.Scale = 1 + 0.02 * pulse
 						end)
 					else
 						pcall(function()
-							cardStroke.Transparency = 0.72
+							cardStroke.Transparency = 0.58
 							playGlow.BackgroundTransparency = 0.86
 							coverGlow.BackgroundTransparency = 0.88
 							cardGrad.Offset = Vector2.new(0, 0)
@@ -13103,7 +15008,7 @@ local function buildMisc()
 						pcall(function()
 							loadingRing.Visible = true
 							loadingStroke.Transparency = 0.18 + 0.5 * lp
-							loadingRing.Size = UDim2.fromOffset(42 + 5 * lp, 42 + 5 * lp)
+							loadingRing.Size = UDim2.fromOffset(38 + 4 * lp, 38 + 4 * lp)
 						end)
 					else
 						pcall(function() loadingRing.Visible = false end)
@@ -13113,9 +15018,9 @@ local function buildMisc()
 				fxIdle = true
 				fxAcc = 0
 				pcall(function()
-					cardStroke.Transparency = 0.78
-					playGlow.BackgroundTransparency = 0.9
-					coverGlow.BackgroundTransparency = 0.92
+					cardStroke.Transparency = 0.58
+					playGlow.BackgroundTransparency = 0.88
+					coverGlow.BackgroundTransparency = 0.9
 					cardGrad.Offset = Vector2.new(0, 0)
 					artSpin.Rotation = coverSpin
 					coverScale.Scale = 1
@@ -13134,9 +15039,9 @@ local function buildMisc()
 				playhead.Visible = false
 				progressFill.Size = UDim2.new(0, 0, 0, 2)
 				pcall(function()
-					cardStroke.Transparency = 0.78
-					playGlow.BackgroundTransparency = 0.9
-					coverGlow.BackgroundTransparency = 0.92
+					cardStroke.Transparency = 0.58
+					playGlow.BackgroundTransparency = 0.88
+					coverGlow.BackgroundTransparency = 0.9
 					cardGrad.Offset = Vector2.new(0, 0)
 					coverScale.Scale = 1
 					playScale.Scale = 1
@@ -13162,6 +15067,12 @@ local function buildMisc()
 		end
 	end)
 	trackConn(musicHbConn)
+end
+
+HanxTrendingMusic.BuildMusicPage = function()
+	local layout = ActiveLayout
+	local parent = (layout and layout.stage) or GUIRefs.LeftColumn
+	HanxTrendingMusic.BuildHanxMusicPlayer(parent, 1)
 end
 
 -- ============================================================================
@@ -19798,6 +21709,7 @@ GUIRefs.Pages = {
 	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(104, 144, 172), Build = buildVisuals },
 	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(168, 128, 132), Build = buildKiller },
 	{ Name = "Misc",     Subtitle = "Server settings, FPS booster & anti AFK",        Icon = "layers",   Color = Color3.fromRGB(160, 148, 122), Build = buildMisc },
+	{ Name = "Music",    Subtitle = "Asset ID music player & playlist", Icon = "music", Color = Color3.fromRGB(186, 156, 130), Build = HanxTrendingMusic.BuildMusicPage },
 	{ Name = "Config",   Subtitle = "Save presets, multi load & auto load",          Icon = "settings", Color = Color3.fromRGB(118, 160, 142), Build = buildConfig },
 }
 
@@ -19806,6 +21718,35 @@ local NAV_TEXT = Color3.fromRGB(234, 236, 242)
 GUIRefs.navButtons = {}
 GUIRefs.activePageName = nil
 
+local function playPageTransition(layout)
+	if not layout then return end
+	local targets = {}
+	for _, t in ipairs({ layout.scroll, layout.stage, layout.leftScroll, layout.rightScroll, layout.left, layout.right }) do
+		if t and t.Parent then table.insert(targets, t) end
+	end
+	for _, t in ipairs(targets) do
+		local basePos = t.Position
+		t.Position = basePos + UDim2.fromOffset(16, 0)
+		tween(t, { Position = basePos }, 0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	end
+	local oldVeil = GUIRefs.Columns:FindFirstChild("HanxPageFade")
+	if oldVeil then pcall(function() oldVeil:Destroy() end) end
+	local veil = make("Frame", {
+		Name = "HanxPageFade",
+		BackgroundColor3 = Color3.fromRGB(10, 7, 22),
+		BackgroundTransparency = 0.62,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(0, 0, 0, 0),
+		ZIndex = 40,
+	}, GUIRefs.Columns)
+	corner(veil, 16)
+	tween(veil, { BackgroundTransparency = 1 }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay(0.34, function()
+		if veil and veil.Parent then pcall(function() veil:Destroy() end) end
+	end)
+end
+
 local function selectPage(page)
 	if not page or GUIRefs.activePageName == page.Name then return end
 	GUIRefs.activePageName = page.Name
@@ -19813,7 +21754,7 @@ local function selectPage(page)
 	GUIRefs.PageSubTitle.Text = page.Subtitle
 	GUIRefs.pageColor = page.Color or Color3.fromRGB(234, 236, 242)
 	clearColumns()
-	setupPageLayout(page.Name)
+	local layout = setupPageLayout(page.Name)
 	local ok, err = pcall(page.Build)
 	if not ok then
 		warn("Page build failed [" .. safeToString(page.Name, "?") .. "]:", safeToString(err, "unknown"))
@@ -19823,6 +21764,7 @@ local function selectPage(page)
 		pcall(fn)
 	end
 	tickVipState()
+	pcall(playPageTransition, layout)
 
 	for name, entry in pairs(GUIRefs.navButtons) do
 		local selected = (name == page.Name)
@@ -19856,6 +21798,7 @@ local function buildNavButton(page, idx, rowHeight)
 	}, GUIRefs.NavScroll)
 	corner(navBtn, 12)
 	local nStroke = stroke(navBtn, WHITE, 1.15, 0.92)
+	local navScale = make("UIScale", { Scale = 1 }, navBtn)
 
 	local icon = addIcon(navBtn, page.Icon, 15, NAV_TEXT, UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
 	local label = make("TextLabel", {
@@ -19886,6 +21829,17 @@ local function buildNavButton(page, idx, rowHeight)
 	trackConn(navBtn.MouseLeave:Connect(function()
 		if GUIRefs.activePageName ~= page.Name then
 			tween(navBtn, { BackgroundColor3 = WHITE, BackgroundTransparency = 1 }, 0.2)
+		end
+		pcall(function() tween(navScale, { Scale = 1 }, 0.16) end)
+	end))
+	trackConn(navBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(navScale, { Scale = 0.96 }, 0.06) end)
+		end
+	end))
+	trackConn(navBtn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(navScale, { Scale = 1 }, 0.16) end)
 		end
 	end))
 	trackConn(navBtn.MouseButton1Click:Connect(function()
@@ -19955,6 +21909,20 @@ local function applySearchFilter(rawQuery)
 			pair.rightSlot.Visible = (not hr) or ar
 		end
 		scheduleSyncLayout(layout)
+	elseif layout and layout.mode == "single" and layout.scroll then
+		for _, slot in ipairs(layout.scroll:GetChildren()) do
+			if slot:IsA("Frame") and string.sub(slot.Name, 1, 5) == "MRow_" then
+				local hasSec = false
+				local anyVisible = false
+				for _, d in ipairs(slot:GetDescendants()) do
+					if d:IsA("Frame") and string.sub(d.Name, 1, 8) == "Section_" then
+						hasSec = true
+						if d.Visible then anyVisible = true end
+					end
+				end
+				slot.Visible = (not hasSec) or anyVisible
+			end
+		end
 	end
 end
 
