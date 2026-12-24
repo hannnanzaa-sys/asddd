@@ -1419,7 +1419,7 @@ do
 				end
 				return nil
 			end
-			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 1000))
+			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 2000))
 			invokeCallback("Visuals / ObjectDistance", safeClamp(tonumber(viz.Distance) or 500, 50, 1000))
 			invokeCallback("Visuals / FillTransparency", safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95))
 			local c1 = toCol(viz.SurvivorColor); if c1 then invokeCallback("Visuals / C_Survivor", c1) end
@@ -9549,6 +9549,8 @@ local HanxFullVisuals = {
 	GenLastScan  = 0,
 	TrapLastScan = 0,
 	Initialized  = false,
+	PlayerElapsed = 0,
+	KeepUntil     = {},
 }
 SharedEnv.HanxFullVisuals = HanxFullVisuals
 
@@ -10072,6 +10074,7 @@ local function clearPlayerESP()
 		destroySafe(tag)
 		HanxFullVisuals.PlayerTags[plr] = nil
 	end
+	table.clear(HanxFullVisuals.KeepUntil)
 end
 
 local function isBotCharacter(char)
@@ -10154,6 +10157,26 @@ local function isKillerCharacter(char)
 	return false
 end
 
+-- [FIX CARRY] Atribut yang dipakai game saat killer mengangkat/menggendong survivor.
+-- Dipakai hanya untuk menjaga klasifikasi killer dan memberi masa tenggang (grace)
+-- supaya Highlight tidak dihapus saat status karakter berubah sesaat.
+local CARRYING_ATTRS = { "IsCarrying", "Carrying", "IsGrabbing", "Grabbing", "Carry", "Dragging", "IsDragging" }
+local CARRIED_ATTRS = { "IsCarried", "Carried", "BeingCarried" }
+local function hasTrueAttr(inst, names)
+	if not inst then return false end
+	for _, n in ipairs(names) do
+		local ok, v = pcall(function() return inst:GetAttribute(n) end)
+		if ok and v == true then return true end
+	end
+	return false
+end
+local function isCarryingState(char, plrRef)
+	return hasTrueAttr(char, CARRYING_ATTRS) or hasTrueAttr(plrRef, CARRYING_ATTRS)
+end
+local function isCarriedState(char, plrRef)
+	return hasTrueAttr(char, CARRIED_ATTRS) or hasTrueAttr(plrRef, CARRIED_ATTRS)
+end
+
 local function updatePlayerESP(camPos)
 	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then
 		clearPlayerESP()
@@ -10166,7 +10189,15 @@ local function updatePlayerESP(camPos)
 		if not char or not char.Parent then return end
 		local root = getCharacterRoot(char)
 		local hum = char:FindFirstChildOfClass("Humanoid")
-		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
+		local carryGrace = isCarryingState(char, plrRef) or isCarriedState(char, plrRef)
+		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
+			-- Saat angkat/gendong, struktur karakter bisa berubah sesaat.
+			-- Jangan langsung hapus ESP; beri tenggang supaya muncul lagi di tick berikutnya.
+			if carryGrace then
+				HanxFullVisuals.KeepUntil[key] = os.clock() + 2.5
+			end
+			return
+		end
 
 		local allowed = (killer and HanxFullVisuals.KillerEsp)
 			or ((not killer) and HanxFullVisuals.SurvivorEsp)
@@ -10176,6 +10207,7 @@ local function updatePlayerESP(camPos)
 		if dist > (HanxFullVisuals.PlayerMaxDist or 500) then return end
 
 		active[key] = true
+		HanxFullVisuals.KeepUntil[key] = nil
 		local col = killer and HanxFullVisuals.KillerColor or HanxFullVisuals.SurvivorColor
 
 		local h = HanxFullVisuals.PlayerHighlights[key]
@@ -10260,6 +10292,7 @@ local function updatePlayerESP(camPos)
 			local killer = false
 			local okK, resK = pcall(isKillerPlayerVisual, plr)
 			killer = okK and resK == true
+			if not killer and isCarryingState(plr.Character, plr) then killer = true end
 			applyEsp(plr, plr.Character, killer, plr.Name, plr)
 		end
 	end
@@ -10286,17 +10319,22 @@ local function updatePlayerESP(camPos)
 		end
 		for _, inst in ipairs(HanxFullVisuals.BotCache) do
 			if inst.Parent then
-				applyEsp(inst, inst, isKillerCharacter(inst), inst.Name, nil)
+				local botKiller = isKillerCharacter(inst) or isCarryingState(inst, nil)
+				applyEsp(inst, inst, botKiller, inst.Name, nil)
 			end
 		end
 	end
 
+	local keepNow = os.clock()
 	for key, h in pairs(HanxFullVisuals.PlayerHighlights) do
-		if not active[key] then
+		if active[key] then
+			HanxFullVisuals.KeepUntil[key] = nil
+		elseif (HanxFullVisuals.KeepUntil[key] or 0) <= keepNow then
 			destroySafe(h)
 			HanxFullVisuals.PlayerHighlights[key] = nil
 			destroySafe(HanxFullVisuals.PlayerTags[key])
 			HanxFullVisuals.PlayerTags[key] = nil
+			HanxFullVisuals.KeepUntil[key] = nil
 		end
 	end
 end
@@ -10404,16 +10442,23 @@ local function ensureVisualRuntime()
 	trackVisualConn(RunService.Heartbeat:Connect(function(dt)
 		if isVisualStale() then return end
 		HanxFullVisuals.Elapsed += dt
+		HanxFullVisuals.PlayerElapsed = (HanxFullVisuals.PlayerElapsed or 0) + dt
+
+		local cam = Workspace.CurrentCamera
+		local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+		-- [FIX VISIBILITAS] ESP pemain (killer/survivor) diperbarui lebih cepat
+		-- supaya posisi jauh tetap terlihat konsisten; objek tetap memakai interval lama.
+		if HanxFullVisuals.PlayerElapsed >= (FeatureState.SlowMode and 0.45 or 0.25) then
+			HanxFullVisuals.PlayerElapsed = 0
+			local camPos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
+			pcall(updatePlayerESP, camPos)
+		end
+
 		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.3 or 0.75) then return end
 		HanxFullVisuals.Elapsed = 0
 
 		local now = os.clock()
-		local cam = Workspace.CurrentCamera
-		local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		local camPos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
-
-		updatePlayerESP(camPos)
-
 		if not root then return end
 
 		local anyObj = HanxFullVisuals.Pallet or HanxFullVisuals.Vault or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap or HanxFullVisuals.GeneratorEsp
@@ -10862,11 +10907,13 @@ end
 
 -- Bridge Save/Load untuk halaman Visuals (toggle, slider, warna).
 Callbacks["Visuals / SurvivorESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.SurvivorEsp = (v == true)
 	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
 	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then clearPlayerESP() end
 end
 Callbacks["Visuals / KillerESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.KillerEsp = (v == true)
 	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
 	FeatureState.KillerOutline = HanxFullVisuals.KillerEsp
@@ -10883,6 +10930,7 @@ Callbacks["Visuals / ShowGenProgress"] = function(v)
 	end
 end
 Callbacks["Visuals / GeneratorESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.GeneratorEsp = (v == true)
 	if HanxFullVisuals.GeneratorEsp then
 		ensureObjectCache()
@@ -10892,6 +10940,7 @@ Callbacks["Visuals / GeneratorESP"] = function(v)
 	end
 end
 Callbacks["Visuals / PalletESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.Pallet = (v == true)
 	if HanxFullVisuals.Pallet then
 		ensureObjectCache()
@@ -10900,6 +10949,7 @@ Callbacks["Visuals / PalletESP"] = function(v)
 	end
 end
 Callbacks["Visuals / VaultESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.Vault = (v == true)
 	if HanxFullVisuals.Vault then
 		ensureObjectCache()
@@ -10909,6 +10959,7 @@ Callbacks["Visuals / VaultESP"] = function(v)
 	end
 end
 Callbacks["Visuals / SCPESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.SCP = (v == true)
 	if HanxFullVisuals.SCP then
 		ensureObjectCache()
@@ -10917,6 +10968,7 @@ Callbacks["Visuals / SCPESP"] = function(v)
 	end
 end
 Callbacks["Visuals / BearTrapESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.BearTrap = (v == true)
 	if HanxFullVisuals.BearTrap then
 		ensureObjectCache()
@@ -10925,7 +10977,7 @@ Callbacks["Visuals / BearTrapESP"] = function(v)
 		clearAllBearTrapESP()
 	end
 end
-Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 1000) end
+Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 2000) end
 Callbacks["Visuals / ObjectDistance"] = function(v) HanxFullVisuals.Distance = safeClamp(tonumber(v) or 500, 50, 1000) end
 Callbacks["Visuals / FillTransparency"] = function(v) HanxFullVisuals.Transparency = safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
 Callbacks["Visuals / C_Survivor"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.SurvivorColor = c end end
@@ -11038,7 +11090,7 @@ local function buildVisuals()
 	addVisualSliderControl(vPlayer, {
 		Title = "Player Max Distance",
 		Min = 50,
-		Max = 1000,
+		Max = 2000,
 		Step = 25,
 		Default = HanxFullVisuals.PlayerMaxDist,
 		Suffix = "m",
