@@ -1127,14 +1127,10 @@ do
 	function ConfigManager.ApplySnapshot(data)
 		if type(data) ~= "table" then return false end
 		local vip = isVipUnlocked()
-		-- Beri jeda kecil tiap 10 fitur supaya load/auto load tidak bikin lag spike.
-		local __rawInvoke = invokeCallback
-		local __count = 0
-		local function invokeCallback(k, v)
-			__rawInvoke(k, v)
-			__count += 1
-			if __count % 10 == 0 then task.wait() end
-		end
+		-- [FIX LOAD] Tidak ada task.wait di sini. invokeCallback global sudah
+		-- menjalankan tiap callback di thread sendiri (task.spawn + pcall), jadi
+		-- loader tidak perlu yield. Dulu yield tiap 10 fitur bikin load bisa gagal
+		-- / berhenti di tengah di Delta.
 
 		FeatureState.PlayerESP          = (data.PlayerESP == true)
 		FeatureState.AntiAFK            = (data.AntiAFK == true)
@@ -1412,23 +1408,60 @@ do
 		
 		-- Terapkan setting halaman Visuals (toggle + slider + warna).
 		local viz = (type(data.Visuals) == "table") and data.Visuals or nil
+		local hv = SharedEnv.HanxFullVisuals
+		if type(hv) ~= "table" then hv = nil end
+		local function toCol(v)
+			if type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) and tonumber(v[3]) then
+				return Color3.new(safeClamp(tonumber(v[1]), 0, 1), safeClamp(tonumber(v[2]), 0, 1), safeClamp(tonumber(v[3]), 0, 1))
+			end
+			return nil
+		end
 		if viz then
-			local function toCol(v)
-				if type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) and tonumber(v[3]) then
-					return Color3.new(safeClamp(tonumber(v[1]), 0, 1), safeClamp(tonumber(v[2]), 0, 1), safeClamp(tonumber(v[3]), 0, 1))
+			local _c1 = toCol(viz.SurvivorColor)
+			local _c2 = toCol(viz.KillerColor)
+			local _c3 = toCol(viz.GenColor)
+			local _c4 = toCol(viz.PalletColor)
+			local _c5 = toCol(viz.VaultColor)
+			local _c6 = toCol(viz.SCPColor)
+			local _c7 = toCol(viz.BearTrapColor)
+			-- [FIX LOAD ESP] Tulis state ESP langsung ke tabel visual, jadi tidak
+			-- bergantung pada urutan thread callback. Ini yang bikin Player ESP
+			-- kadang tidak nyala setelah load config.
+			if hv then
+				hv.PlayerMaxDist = safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 1000)
+				hv.Distance = safeClamp(tonumber(viz.Distance) or 500, 50, 1000)
+				hv.Transparency = safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95)
+				if _c1 then hv.SurvivorColor = _c1 end
+				if _c2 then hv.KillerColor = _c2 end
+				if _c3 then hv.GenColor = _c3 end
+				if type(hv.Colors) == "table" then
+					if _c4 then hv.Colors.Pallet = _c4 end
+					if _c5 then hv.Colors.Window = _c5 end
+					if _c6 then hv.Colors.SCP = _c6 end
+					if _c7 then hv.Colors.BearTrap = _c7 end
 				end
-				return nil
+				hv.ShowNameDist = (viz.ShowNameDist == true)
+				hv.ShowStatusHooks = (viz.ShowStatusHooks == true)
+				hv.OutlineOnly = (viz.OutlineOnly ~= false)
+				hv.ShowGenProgress = (viz.ShowGenProgress ~= false)
+				hv.GeneratorEsp = (viz.GeneratorEsp == true)
+				hv.Pallet = (viz.Pallet == true)
+				hv.Vault = (viz.Vault == true)
+				hv.SCP = (viz.SCP == true)
+				hv.BearTrap = (viz.BearTrap == true)
+				hv.SurvivorEsp = (viz.SurvivorEsp == true)
+				hv.KillerEsp = (viz.KillerEsp == true)
 			end
 			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 1000))
 			invokeCallback("Visuals / ObjectDistance", safeClamp(tonumber(viz.Distance) or 500, 50, 1000))
 			invokeCallback("Visuals / FillTransparency", safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95))
-			local c1 = toCol(viz.SurvivorColor); if c1 then invokeCallback("Visuals / C_Survivor", c1) end
-			local c2 = toCol(viz.KillerColor); if c2 then invokeCallback("Visuals / C_Killer", c2) end
-			local c3 = toCol(viz.GenColor); if c3 then invokeCallback("Visuals / C_Gen", c3) end
-			local c4 = toCol(viz.PalletColor); if c4 then invokeCallback("Visuals / C_Pallet", c4) end
-			local c5 = toCol(viz.VaultColor); if c5 then invokeCallback("Visuals / C_Vault", c5) end
-			local c6 = toCol(viz.SCPColor); if c6 then invokeCallback("Visuals / C_SCP", c6) end
-			local c7 = toCol(viz.BearTrapColor); if c7 then invokeCallback("Visuals / C_BearTrap", c7) end
+			if _c1 then invokeCallback("Visuals / C_Survivor", _c1) end
+			if _c2 then invokeCallback("Visuals / C_Killer", _c2) end
+			if _c3 then invokeCallback("Visuals / C_Gen", _c3) end
+			if _c4 then invokeCallback("Visuals / C_Pallet", _c4) end
+			if _c5 then invokeCallback("Visuals / C_Vault", _c5) end
+			if _c6 then invokeCallback("Visuals / C_SCP", _c6) end
+			if _c7 then invokeCallback("Visuals / C_BearTrap", _c7) end
 			invokeCallback("Visuals / NameDist", viz.ShowNameDist == true)
 			invokeCallback("Visuals / StatusHooks", viz.ShowStatusHooks == true)
 			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly ~= false)
@@ -1442,13 +1475,26 @@ do
 			invokeCallback("Visuals / KillerESP", viz.KillerEsp == true)
 		else
 			-- Config lama (belum ada blok Visuals): toggle ESP lama dipakai untuk ESP baru.
+			if hv then
+				hv.SurvivorEsp = (data.PlayerESP == true)
+				hv.KillerEsp = (data.KillerOutline == true)
+			end
 			invokeCallback("Visuals / SurvivorESP", data.PlayerESP == true)
 			invokeCallback("Visuals / KillerESP", data.KillerOutline == true)
+		end
+		if hv then
+			FeatureState.PlayerESP = (hv.SurvivorEsp == true) or (hv.KillerEsp == true)
 		end
 		if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then
 			pcall(SharedEnv.HanxRefreshToggleVisuals)
 			task.delay(0.15, function()
 				if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(SharedEnv.HanxRefreshToggleVisuals) end
+			end)
+		end
+		-- [FIX LOAD ESP] Paksa runtime ESP jalan + scan ulang setelah config masuk.
+		if type(SharedEnv.HanxForceVisualRefresh) == "function" then
+			task.defer(function()
+				if type(SharedEnv.HanxForceVisualRefresh) == "function" then pcall(SharedEnv.HanxForceVisualRefresh) end
 			end)
 		end
 		return true
@@ -1461,7 +1507,10 @@ do
 			return false, "Slot '" .. name .. "' not found"
 		end
 		FeatureState.ActiveSlotName = name
-		ConfigManager.ApplySnapshot(data)
+		local okApply, errApply = pcall(ConfigManager.ApplySnapshot, data)
+		if not okApply then
+			return false, "Load error: " .. safeToString(errApply, "unknown")
+		end
 		return true, "Loaded slot '" .. name .. "'"
 	end
 
@@ -10372,6 +10421,7 @@ end
 local function ensureVisualRuntime()
 	if HanxFullVisuals.Initialized then return end
 	HanxFullVisuals.Initialized = true
+	HanxFullVisuals.Elapsed = 0
 
 	trackVisualConn(Workspace.DescendantAdded:Connect(function(obj)
 		if isVisualStale() then return end
@@ -10432,6 +10482,29 @@ local function ensureVisualRuntime()
 		updateGeneratorESP(root, now)
 	end))
 end
+
+-- [FIX DELTA] Paksa ESP langsung jalan dan scan ulang tanpa perlu toggle off/on.
+-- Juga memastikan runtime dibuat walau halaman Visuals belum pernah dibuka
+-- (misal ESP dinyalakan lewat Auto Load Config).
+local function forceVisualRefresh()
+	ensureVisualRuntime()
+	HanxFullVisuals.Elapsed = 0
+	HanxFullVisuals.LastScan = 0
+	HanxFullVisuals.GenLastScan = 0
+	HanxFullVisuals.TrapLastScan = 0
+	HanxFullVisuals.BotScanAt = 0
+	HanxFullVisuals.BotCache = nil
+	HanxFullVisuals.CacheReady = false
+	if HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp then
+		pcall(function()
+			local cam = Workspace.CurrentCamera
+			local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+			local pos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
+			updatePlayerESP(pos)
+		end)
+	end
+end
+SharedEnv.HanxForceVisualRefresh = forceVisualRefresh
 
 local function addSpectrumBoxColorControl(parentContainer, opts)
 	if not parentContainer then return end
@@ -10864,13 +10937,21 @@ end
 Callbacks["Visuals / SurvivorESP"] = function(v)
 	HanxFullVisuals.SurvivorEsp = (v == true)
 	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
-	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then clearPlayerESP() end
+	if HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp then
+		forceVisualRefresh()
+	else
+		clearPlayerESP()
+	end
 end
 Callbacks["Visuals / KillerESP"] = function(v)
 	HanxFullVisuals.KillerEsp = (v == true)
 	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
 	FeatureState.KillerOutline = HanxFullVisuals.KillerEsp
-	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then clearPlayerESP() end
+	if HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp then
+		forceVisualRefresh()
+	else
+		clearPlayerESP()
+	end
 end
 Callbacks["Visuals / NameDist"] = function(v) HanxFullVisuals.ShowNameDist = (v == true) end
 Callbacks["Visuals / StatusHooks"] = function(v) HanxFullVisuals.ShowStatusHooks = (v == true) end
@@ -10885,7 +10966,7 @@ end
 Callbacks["Visuals / GeneratorESP"] = function(v)
 	HanxFullVisuals.GeneratorEsp = (v == true)
 	if HanxFullVisuals.GeneratorEsp then
-		ensureObjectCache()
+		forceVisualRefresh()
 		HanxFullVisuals.GenLastScan = 0
 	else
 		clearGeneratorESP()
@@ -10894,7 +10975,7 @@ end
 Callbacks["Visuals / PalletESP"] = function(v)
 	HanxFullVisuals.Pallet = (v == true)
 	if HanxFullVisuals.Pallet then
-		ensureObjectCache()
+		forceVisualRefresh()
 	else
 		for obj in pairs(HanxFullVisuals.CachedPallet) do removeESP(obj) end
 	end
@@ -10902,7 +10983,7 @@ end
 Callbacks["Visuals / VaultESP"] = function(v)
 	HanxFullVisuals.Vault = (v == true)
 	if HanxFullVisuals.Vault then
-		ensureObjectCache()
+		forceVisualRefresh()
 		scanAllWindows()
 	else
 		for model in pairs(HanxFullVisuals.WindowObjects) do removeWindowESP(model) end
@@ -10911,7 +10992,7 @@ end
 Callbacks["Visuals / SCPESP"] = function(v)
 	HanxFullVisuals.SCP = (v == true)
 	if HanxFullVisuals.SCP then
-		ensureObjectCache()
+		forceVisualRefresh()
 	else
 		for obj in pairs(HanxFullVisuals.CachedSCP) do removeESP(obj) end
 	end
@@ -10919,7 +11000,7 @@ end
 Callbacks["Visuals / BearTrapESP"] = function(v)
 	HanxFullVisuals.BearTrap = (v == true)
 	if HanxFullVisuals.BearTrap then
-		ensureObjectCache()
+		forceVisualRefresh()
 		HanxFullVisuals.TrapLastScan = 0
 	else
 		clearAllBearTrapESP()
@@ -13437,8 +13518,10 @@ HanxAutoParry = (function()
 
 	-- ===== PARRY CLIENT RESOLVER =====
 	local cachedParryControllers = {}
-	local clientModule, origClientNew, hookTried = nil, nil, false
+	local clientModule, origClientNew = nil, nil
 	local lastScan = 0
+	local lastHookTry = 0
+	local lastForcedScan = 0
 
 	local function ownedTool(tool)
 		if typeof(tool) ~= "Instance" then return false end
@@ -13465,9 +13548,14 @@ HanxAutoParry = (function()
 		return ok and res == true
 	end
 
+	-- [FIX DELTA] Di Delta game kadang belum selesai load saat script jalan.
+	-- Dulu hook ditandai "sudah dicoba" walau modul belum ada, jadi tidak pernah
+	-- dipasang ulang. Sekarang coba lagi tiap 2 detik sampai berhasil.
 	local function hookClientModule()
-		if hookTried then return end
-		hookTried = true
+		if clientModule then return end
+		local nowH = os.clock()
+		if (nowH - lastHookTry) < 2 then return end
+		lastHookTry = nowH
 		pcall(function()
 			local RS = game:GetService("ReplicatedStorage")
 			local M = RS:FindFirstChild("Modules")
@@ -13591,7 +13679,17 @@ HanxAutoParry = (function()
 		while API.Alive do
 			local on = (activeTier() ~= nil)
 			API.Enabled = on
-			if on then pcall(refreshParryControllers, false) end
+			if on then
+				-- [FIX DELTA] Kalau controller parry belum ketemu, coba scan paksa
+				-- tiap 2 detik. Dulu harus toggle off/on supaya mau scan ulang.
+				local nowP = os.clock()
+				if #cachedParryControllers == 0 and (nowP - lastForcedScan) >= 2 then
+					lastForcedScan = nowP
+					pcall(refreshParryControllers, true)
+				else
+					pcall(refreshParryControllers, false)
+				end
+			end
 			task.wait(0.5)
 		end
 	end)
@@ -13738,6 +13836,7 @@ HanxAutoParry = (function()
 	local lastParryAttempt = 0
 	local lastTry = 0
 	local busy = false
+	local busySince = 0
 
 	local faceToken = 0
 	local function faceKiller(myRoot, killerRoot)
@@ -13762,6 +13861,8 @@ HanxAutoParry = (function()
 	end
 
 	local function tryClientParry(ctrl, char)
+		local beforeToken
+		pcall(function() beforeToken = rawget(ctrl, "cooldownToken") end)
 		local ok, res = pcall(function()
 			local cc = rawget(ctrl, "character")
 			if cc ~= nil and cc ~= char and type(ctrl._bindCharacter) == "function" then
@@ -13769,9 +13870,24 @@ HanxAutoParry = (function()
 			end
 			if ctrl.isParryOnCooldown == true then return false end
 			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then return false end
+			if type(ctrl.Parry) ~= "function" then return false end
 			return ctrl:Parry()
 		end)
-		return ok and res ~= false
+		if not ok then return false end
+		if res == true then return true end
+		if res == false then return false end
+		-- [FIX AUTOPARRY] Kalau Parry() balikin nil, jangan langsung dianggap sukses.
+		-- Cek controller benar-benar masuk cooldown (token ganti / flag nyala).
+		-- Dulu nil = dianggap sukses, jadi fallback remote/tombol tidak pernah
+		-- dicoba lagi setelah parry pertama.
+		local afterToken, afterCooldown
+		pcall(function()
+			afterToken = rawget(ctrl, "cooldownToken")
+			afterCooldown = ctrl.isParryOnCooldown
+		end)
+		if afterCooldown == true then return true end
+		if afterToken ~= nil and afterToken ~= beforeToken then return true end
+		return false
 	end
 
 	-- Remote parry resmi game: Remotes.Items["Parrying Dagger"].parry
@@ -13848,12 +13964,18 @@ HanxAutoParry = (function()
 	end
 
 	local function ExecuteLegitParry(killerRoot)
-		if busy or not API.Enabled or not LP.Character then return false end
+		if not API.Enabled or not LP.Character then return false end
 		local now = os.clock()
+		-- [FIX AUTOPARRY] Busy dibuat timeout. Kalau ctrl:Parry() yield lama /
+		-- nyangkut, busy tidak boleh mengunci auto parry selamanya (dulu cuma
+		-- bisa parry sekali lalu mati total).
+		if busy and (now - busySince) < 0.6 then return false end
+		busy = false
 		if (now - lastTry) < 0.03 then return false end
 		if (now - lastParryAttempt) < 0.18 then return false end
 		lastTry = now
 		busy = true
+		busySince = now
 		local didParry = false
 
 		pcall(function()
@@ -15827,8 +15949,14 @@ HanxKillerTools = (function()
 	end
 	function API.SetAimM1(on)
 		on = (on == true)
+		-- [FIX DELTA] Koneksi lama bisa mati / belum sempat dibuat. Bersihkan dulu.
+		if aimM1.Conn and aimM1.Conn.Connected == false then aimM1.Conn = nil end
 		if aimM1.On == on then
-			if on then startAimM1Loop() end
+			if on then
+				aimM1.RoleKiller = localIsKiller()
+				aimM1.RoleCheckT = os.clock()
+				startAimM1Loop()
+			end
 			return
 		end
 		ensureHoldInputs()
@@ -15838,6 +15966,8 @@ HanxKillerTools = (function()
 			aimM1.Target = nil
 			aimM1.LastDir = nil
 			aimM1.Holding = false
+			aimM1.RoleKiller = localIsKiller()
+			aimM1.RoleCheckT = os.clock()
 			startAimM1Loop()
 			pcall(startAimPick)
 		else
