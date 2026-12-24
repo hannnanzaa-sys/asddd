@@ -20499,6 +20499,18 @@ task.spawn(function()
 	if unloaded then return end
 	runAutoActivate()
 end)
+
+-- [AUTO VIP SYNC] Beli di web sudah otomatis redeem ke username order.
+-- Cek berkala selama belum VIP supaya HANX HUB di Roblox langsung aktif tanpa redeem manual.
+task.spawn(function()
+	while not unloaded and isTokenValid() do
+		task.wait(10)
+		if unloaded or not isTokenValid() then return end
+		if State.IsVip ~= true then
+			pcall(restoreSavedVipIfValid)
+		end
+	end
+end)
 tickVipState()
 
 GUIRefs.lastStatsUpdate = 0
