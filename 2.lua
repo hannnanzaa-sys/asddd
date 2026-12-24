@@ -34,8 +34,103 @@ local HANX_ENDPOINTS = {
 	website       = "https://hannxhub.vercel.app",
 }
 
+-- [SOLARA COMPAT] Safe wrappers for executor APIs. Feature logic stays the same.
+local function hxSafeGetEnv()
+	if type(getgenv) == "function" then
+		local ok, env = pcall(getgenv)
+		if ok and type(env) == "table" then return env end
+	end
+	return _G
+end
+
+local function hxGetNamecallMethod()
+	if type(getnamecallmethod) ~= "function" then return nil end
+	local ok, method = pcall(getnamecallmethod)
+	if ok then return method end
+	return nil
+end
+
+local function hxSetNamecallMethod(method)
+	if type(setnamecallmethod) ~= "function" then return false end
+	return pcall(setnamecallmethod, method)
+end
+
+local function hxCheckCaller()
+	if type(checkcaller) ~= "function" then return false end
+	local ok, result = pcall(checkcaller)
+	return ok and result == true
+end
+
+local function hxGetConnections(signal)
+	if signal == nil or type(getconnections) ~= "function" then return {} end
+	local ok, conns = pcall(getconnections, signal)
+	if ok and type(conns) == "table" then return conns end
+	return {}
+end
+
+local function hxFireSignal(signal)
+	if signal == nil then return false end
+	if type(firesignal) == "function" then
+		local ok = pcall(firesignal, signal)
+		if ok then return true end
+	end
+	local conns = hxGetConnections(signal)
+	if #conns > 0 then
+		for _, conn in ipairs(conns) do
+			pcall(function() conn:Fire() end)
+		end
+		return true
+	end
+	return false
+end
+
+local function hxGetGuiParent(fallback)
+	if type(gethui) == "function" then
+		local ok, hui = pcall(gethui)
+		if ok and typeof(hui) == "Instance" then return hui end
+	end
+	return fallback
+end
+
+local function hxSetClipboard(text)
+	if type(setclipboard) ~= "function" then return false end
+	return pcall(setclipboard, text)
+end
+
+local function hxWrapClosure(fn)
+	if type(newcclosure) == "function" then
+		local ok, wrapped = pcall(newcclosure, fn)
+		if ok and type(wrapped) == "function" then return wrapped end
+	end
+	return fn
+end
+
+local function hxHookMetamethod(obj, name, fn)
+	if type(hookmetamethod) ~= "function" then
+		error("hookmetamethod is not supported by this executor", 2)
+	end
+	local ok, original = pcall(hookmetamethod, obj, name, fn)
+	if not ok then error(original, 2) end
+	if type(original) ~= "function" then error("hookmetamethod failed", 2) end
+	return original
+end
+
+local function hxGetRawMetatable(obj)
+	if type(getrawmetatable) ~= "function" then return nil end
+	local ok, mt = pcall(getrawmetatable, obj)
+	if ok then return mt end
+	return nil
+end
+
+local function hxLoadstring(src)
+	if type(loadstring) ~= "function" then return nil end
+	local ok, fn = pcall(loadstring, src)
+	if ok then return fn end
+	return nil
+end
+
 local GUARD_TOKEN = tostring(os.clock()) .. "_" .. tostring(math.random(100000, 999999))
-local SharedEnv = (type(getgenv) == "function") and getgenv() or _G
+local SharedEnv = hxSafeGetEnv()
 SharedEnv.HanxHubV4_ActiveToken = GUARD_TOKEN
 SharedEnv.HanxHubV4_SurvivorDefaultsSet = false -- reset tiap script dijalankan ulang
 SharedEnv.HanxHubV4_UsedKeys = SharedEnv.HanxHubV4_UsedKeys or {}
@@ -241,7 +336,7 @@ local function loadLucideLibrary()
 		if httpGetFn then
 			local src = httpGetFn("https://github.com/latte-soft/lucide-roblox/releases/latest/download/lucide-roblox.luau")
 			if type(src) == "string" and #src > 0 then
-				local fn = loadstring(src)
+				local fn = hxLoadstring(src)
 				if type(fn) == "function" then
 					Lucide = fn()
 					if type(Lucide) == "table" then SharedEnv.HanxHubV4_Lucide = Lucide end
@@ -329,6 +424,7 @@ local FeatureState = {
 	MusicAutoReplay    = false,
 	MusicAutoNext      = false,
 	MusicTrack         = 1,
+	MusicShuffle       = false,
 	MusicStyle         = "Modern",
 	MusicCustom        = {},
 	CamDBD             = false,
@@ -684,11 +780,11 @@ local function copyToClip(txt)
 	local clean = safeToString(txt, "")
 	pcall(function()
 		if type(setclipboard) == "function" then
-			setclipboard(clean)
+			hxSetClipboard(clean)
 		elseif type(toclipboard) == "function" then
-			toclipboard(clean)
+			pcall(toclipboard, clean)
 		elseif type(set_clipboard) == "function" then
-			set_clipboard(clean)
+			pcall(set_clipboard, clean)
 		end
 	end)
 end
@@ -897,7 +993,8 @@ do
 			MusicAutoPlay      = FeatureState.MusicAutoPlay == true,
 			MusicAutoReplay    = FeatureState.MusicAutoReplay == true,
 			MusicAutoNext      = FeatureState.MusicAutoNext == true,
-			MusicTrack         = safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, 64),
+			MusicShuffle       = FeatureState.MusicShuffle == true,
+			MusicTrack         = safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, 2000),
 			MusicStyle         = (FeatureState.MusicStyle == "Neon") and "Neon" or "Modern",
 			MusicCustom        = (function()
 				local out = {}
@@ -1141,7 +1238,8 @@ do
 		FeatureState.MusicAutoPlay      = (data.MusicAutoPlay == true)
 		FeatureState.MusicAutoReplay    = (data.MusicAutoReplay == true)
 		FeatureState.MusicAutoNext      = (data.MusicAutoNext == true)
-		FeatureState.MusicTrack         = safeClamp(math.floor((tonumber(data.MusicTrack) or 1) + 0.5), 1, 64)
+		FeatureState.MusicShuffle       = (data.MusicShuffle == true)
+		FeatureState.MusicTrack         = safeClamp(math.floor((tonumber(data.MusicTrack) or 1) + 0.5), 1, 2000)
 		FeatureState.MusicStyle         = (data.MusicStyle == "Neon") and "Neon" or "Modern"
 		FeatureState.MusicCustom        = {}
 		if type(data.MusicCustom) == "table" then
@@ -1278,6 +1376,7 @@ do
 		invokeCallback("Misc / MusicAutoPlay", FeatureState.MusicAutoPlay)
 		invokeCallback("Misc / MusicAutoReplay", FeatureState.MusicAutoReplay)
 		invokeCallback("Misc / MusicAutoNext", FeatureState.MusicAutoNext)
+		invokeCallback("Misc / MusicShuffle", FeatureState.MusicShuffle)
 		invokeCallback("Misc / MusicStyle", FeatureState.MusicStyle)
 		invokeCallback("Misc / MusicCustom", FeatureState.MusicCustom)
 		invokeCallback("Misc / MusicTrack", FeatureState.MusicTrack)
@@ -1428,7 +1527,7 @@ do
 			-- bergantung pada urutan thread callback. Ini yang bikin Player ESP
 			-- kadang tidak nyala setelah load config.
 			if hv then
-				hv.PlayerMaxDist = safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 1000)
+				hv.PlayerMaxDist = safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 2000)
 				hv.Distance = safeClamp(tonumber(viz.Distance) or 500, 50, 1000)
 				hv.Transparency = safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95)
 				if _c1 then hv.SurvivorColor = _c1 end
@@ -1452,7 +1551,7 @@ do
 				hv.SurvivorEsp = (viz.SurvivorEsp == true)
 				hv.KillerEsp = (viz.KillerEsp == true)
 			end
-			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 1000))
+			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 2000))
 			invokeCallback("Visuals / ObjectDistance", safeClamp(tonumber(viz.Distance) or 500, 50, 1000))
 			invokeCallback("Visuals / FillTransparency", safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95))
 			if _c1 then invokeCallback("Visuals / C_Survivor", _c1) end
@@ -4689,58 +4788,387 @@ end)()
 -- Satu Sound saja di SoundService, dibuat saat Music dinyalakan (hemat, tidak lag).
 -- Ganti judul / ID lagu di tabel HanxMusicTracks. ID format: "rbxassetid://angka".
 -- Semua lagu di HanxMusicTracks sudah dicek ke katalog Roblox (Des 2026):
--- aset ada, publik/published, dan durasi > 0 detik. Kategori = field Group.
--- Kategori: DJ Jedag Jedug, Slow Bass, Full Bass, Funkot, Breakbeat, Koplo, Hipdut, Santai.
+-- aset ada, publik/published, durasi > 0 detik, kreator terverifikasi, lagu (bukan SFX).
+-- Field: Name = judul lagu, Artist = artis, Group = kategori, Id = asset audio Roblox.
+-- Artwork diambil otomatis dari thumbnail aset audio (rbxthumb), tanpa URL gambar.
+-- Kategori: Trending English, Trending Indonesia, Indonesian Pop, Javanese, DJ Remix,
+-- DJ Slow Bass, DJ Breakbeat, DJ TikTok, Viral TikTok, Phonk, EDM, Hip-Hop & Rap,
+-- R&B, Lo-fi, Sad, Chill, Nostalgic, Throwback (+ kategori DJ lama).
 local HanxMusicTracks = {
 	-- === Lagu lama (tetap ada) ===
-	{ Name = "DJ SO ASU SLOWED", Id = "rbxassetid://115832485029273", Group = "Slow Bass" },
-	{ Name = "DJ MAMA MUDA", Id = "rbxassetid://134073539670673", Group = "Jedag Jedug" },
-	{ Name = "MARI YETY MARI YO", Id = "rbxassetid://140638998570396", Group = "Jedag Jedug" },
-	{ Name = "DJ MALU BOY", Id = "rbxassetid://110273485966406", Group = "Jedag Jedug" },
-	{ Name = "DJ MAAF SULTAN GA PANDANG MISKIN", Id = "rbxassetid://92006998095665", Group = "Jedag Jedug" },
-	{ Name = "DJ BREAKBEAT BARAT", Id = "rbxassetid://115153624060642", Group = "Breakbeat" },
-	{ Name = "DJ POKEMON", Id = "rbxassetid://76818308184811", Group = "Jedag Jedug" },
-	{ Name = "DJ CINNAMON GIRL", Id = "rbxassetid://135018311294635", Group = "Jedag Jedug" },
-	{ Name = "DJ PHUT PHON", Id = "rbxassetid://85427648559465", Group = "Full Bass" },
-	{ Name = "SPONE BOB", Id = "rbxassetid://138444813846419", Group = "Funkot" },
-	-- === Daftar dari user (yang lolos cek) ===
-	{ Name = "Tabola Bale", Id = "rbxassetid://104207837699519", Group = "Funkot" },
-	{ Name = "Jamilah Itu Bukan Anunya Aisyah", Id = "rbxassetid://116255319981650", Group = "Funkot" },
-	{ Name = "Kita Usahakan Lagi", Id = "rbxassetid://96077163288111", Group = "Santai" },
-	{ Name = "Coba Coba", Id = "rbxassetid://77533933904801", Group = "Slow Bass" },
-	{ Name = "Tantae", Id = "rbxassetid://116647235474599", Group = "Slow Bass" },
-	{ Name = "Cikini Gondangdia", Id = "rbxassetid://122665842844850", Group = "Santai" },
-	{ Name = "DJ Phut Hon Indo Full Bass", Id = "rbxassetid://85427648559465", Group = "Full Bass" },
-	{ Name = "Aku Suka Jedag Jedug Full Bass", Id = "rbxassetid://100787734732008", Group = "Jedag Jedug" },
-	{ Name = "Boomshakalakaboom", Id = "rbxassetid://101824470324116", Group = "Jedag Jedug" },
-	{ Name = "Joget Lalalala", Id = "rbxassetid://79073283903510", Group = "Jedag Jedug" },
-	{ Name = "Pargoy Cenat Cenut", Id = "rbxassetid://111530724718992", Group = "Jedag Jedug" },
-	{ Name = "DJ Bahagiamu Sayang Funkot", Id = "rbxassetid://110691393637838", Group = "Funkot" },
-	{ Name = "Funkot Tung Tung Sahur", Id = "rbxassetid://70860648654984", Group = "Funkot" },
-	{ Name = "Janji Koplo", Id = "rbxassetid://107302164689882", Group = "Koplo" },
-	-- === Tambahan viral (dicek, publik) ===
-	{ Name = "Kick It", Id = "rbxassetid://117319879647586", Group = "Jedag Jedug" },
-	{ Name = "Jedag Jedug Pecah", Id = "rbxassetid://85439184658669", Group = "Jedag Jedug" },
-	{ Name = "Cinderella Jedag Jedug", Id = "rbxassetid://94299109467073", Group = "Jedag Jedug" },
-	{ Name = "Funkot Stesu Stesu", Id = "rbxassetid://105935548669522", Group = "Funkot" },
-	{ Name = "Pawai Horeg Agustusan", Id = "rbxassetid://103289113979478", Group = "Funkot" },
-	{ Name = "Grebeg Horeg", Id = "rbxassetid://138571619618281", Group = "Funkot" },
-	{ Name = "Janda Muda", Id = "rbxassetid://95373906477475", Group = "Hipdut" },
-	{ Name = "Koplo Persatuan Kampungku", Id = "rbxassetid://87585997282125", Group = "Koplo" },
-	{ Name = "Memendam Rasa", Id = "rbxassetid://115933072822345", Group = "Koplo" },
-	{ Name = "Malaikat Cinta", Id = "rbxassetid://79791127438214", Group = "Koplo" },
-	{ Name = "Bukan Boneka", Id = "rbxassetid://133439091957971", Group = "Koplo" },
-	{ Name = "Berharap Tak Berpisah", Id = "rbxassetid://72820481079659", Group = "Koplo" },
-	{ Name = "Joged Bareng Sayang", Id = "rbxassetid://108733665602479", Group = "Koplo" },
-	{ Name = "Galau dan Sepi", Id = "rbxassetid://129008330358425", Group = "Santai" },
-	{ Name = "Rindu Malam Ini", Id = "rbxassetid://106873300572062", Group = "Santai" },
-	{ Name = "Hujan Air Mata", Id = "rbxassetid://116775202981479", Group = "Santai" },
-	{ Name = "Kesalahan Besar", Id = "rbxassetid://74686230423502", Group = "Santai" },
-	{ Name = "Bukan Aku Tak Percaya", Id = "rbxassetid://138631365846775", Group = "Santai" },
-	{ Name = "Lelah Berharap", Id = "rbxassetid://90650312125003", Group = "Santai" },
-	{ Name = "Galau", Id = "rbxassetid://134372988543154", Group = "Santai" },
-	{ Name = "Lagu Jawa (Kowe Siji)", Id = "rbxassetid://83463789936127", Group = "Santai" },
-	{ Name = "Udan Ning Atiku", Id = "rbxassetid://135480789776959", Group = "Santai" },
+	{ Name = "DJ SO ASU SLOWED", Artist = "DJEMUUR", Id = "rbxassetid://115832485029273", Group = "Slow Bass" },
+	{ Name = "DJ MAMA MUDA", Artist = "DJ FUNKOT", Id = "rbxassetid://134073539670673", Group = "Jedag Jedug" },
+	{ Name = "MARI YETY MARI YO", Artist = "Kaylla Fvnky", Id = "rbxassetid://140638998570396", Group = "Jedag Jedug" },
+	{ Name = "DJ MALU BOY", Artist = "DJEMUUR", Id = "rbxassetid://110273485966406", Group = "Jedag Jedug" },
+	{ Name = "DJ MAAF SULTAN GA PANDANG MISKIN", Artist = "Kaylla Fvnky", Id = "rbxassetid://92006998095665", Group = "Jedag Jedug" },
+	{ Name = "DJ BREAKBEAT BARAT", Artist = "RASTAWAVE", Id = "rbxassetid://115153624060642", Group = "Breakbeat" },
+	{ Name = "DJ POKEMON", Artist = "DJ CACA", Id = "rbxassetid://76818308184811", Group = "Jedag Jedug" },
+	{ Name = "DJ CINNAMON GIRL", Artist = "Riyo Fvnky", Id = "rbxassetid://135018311294635", Group = "Jedag Jedug" },
+	{ Name = "DJ PHUT PHON", Artist = "DJ Breakbeat", Id = "rbxassetid://85427648559465", Group = "Full Bass" },
+	{ Name = "SPONE BOB", Artist = "DJLes", Id = "rbxassetid://138444813846419", Group = "Funkot" },
+	{ Name = "Tabola Bale", Artist = "Riyo YETE", Id = "rbxassetid://104207837699519", Group = "Funkot" },
+	{ Name = "Jamilah Itu Bukan Anunya Aisyah", Artist = "DJ FUNKOT", Id = "rbxassetid://116255319981650", Group = "Funkot" },
+	{ Name = "Kita Usahakan Lagi", Artist = "Riyo YETE", Id = "rbxassetid://96077163288111", Group = "Santai" },
+	{ Name = "Coba Coba", Artist = "Riyo Fvnky", Id = "rbxassetid://77533933904801", Group = "Slow Bass" },
+	{ Name = "Tantae", Artist = "Riyo Fvnky", Id = "rbxassetid://116647235474599", Group = "Slow Bass" },
+	{ Name = "Cikini Gondangdia", Artist = "Riyo Fvnky", Id = "rbxassetid://122665842844850", Group = "Santai" },
+	{ Name = "DJ Phut Hon Indo Full Bass", Artist = "DJ Breakbeat", Id = "rbxassetid://85427648559465", Group = "Full Bass" },
+	{ Name = "Aku Suka Jedag Jedug Full Bass", Artist = "DJ Breakbeat", Id = "rbxassetid://100787734732008", Group = "Jedag Jedug" },
+	{ Name = "Boomshakalakaboom", Artist = "DJ Breakbeat", Id = "rbxassetid://101824470324116", Group = "Jedag Jedug" },
+	{ Name = "Joget Lalalala", Artist = "DJ Breakbeat", Id = "rbxassetid://79073283903510", Group = "Jedag Jedug" },
+	{ Name = "Pargoy Cenat Cenut", Artist = "DJ FUNKOT", Id = "rbxassetid://111530724718992", Group = "Jedag Jedug" },
+	{ Name = "DJ Bahagiamu Sayang Funkot", Artist = "DJ FUNKOT", Id = "rbxassetid://110691393637838", Group = "Funkot" },
+	{ Name = "Funkot Tung Tung Sahur", Artist = "DJ FUNKOT", Id = "rbxassetid://70860648654984", Group = "Funkot" },
+	{ Name = "Janji Koplo", Artist = "DJ Rafah", Id = "rbxassetid://107302164689882", Group = "Koplo" },
+	{ Name = "Kick It", Artist = "DJ Breakbeat", Id = "rbxassetid://117319879647586", Group = "Jedag Jedug" },
+	{ Name = "Jedag Jedug Pecah", Artist = "DugeMix", Id = "rbxassetid://85439184658669", Group = "Jedag Jedug" },
+	{ Name = "Cinderella Jedag Jedug", Artist = "Kleosh Alpha Music", Id = "rbxassetid://94299109467073", Group = "Jedag Jedug" },
+	{ Name = "Funkot Stesu Stesu", Artist = "DJ FUNKOT", Id = "rbxassetid://105935548669522", Group = "Funkot" },
+	{ Name = "Pawai Horeg Agustusan", Artist = "DJ Ponlen", Id = "rbxassetid://103289113979478", Group = "Funkot" },
+	{ Name = "Grebeg Horeg", Artist = "DJ Ponlen", Id = "rbxassetid://138571619618281", Group = "Funkot" },
+	{ Name = "Janda Muda", Artist = "DJ Dangdut Hits", Id = "rbxassetid://95373906477475", Group = "Hipdut" },
+	{ Name = "Koplo Persatuan Kampungku", Artist = "Emir Andi", Id = "rbxassetid://87585997282125", Group = "Koplo" },
+	{ Name = "Memendam Rasa", Artist = "Album Dangdut Koplo Modern", Id = "rbxassetid://115933072822345", Group = "Koplo" },
+	{ Name = "Malaikat Cinta", Artist = "Album Dangdut Koplo Modern", Id = "rbxassetid://79791127438214", Group = "Koplo" },
+	{ Name = "Bukan Boneka", Artist = "Album Dangdut Koplo Modern", Id = "rbxassetid://133439091957971", Group = "Koplo" },
+	{ Name = "Berharap Tak Berpisah", Artist = "CLE HOUSE", Id = "rbxassetid://72820481079659", Group = "Koplo" },
+	{ Name = "Joged Bareng Sayang", Artist = "gospel spiritual songs", Id = "rbxassetid://108733665602479", Group = "Koplo" },
+	{ Name = "Galau dan Sepi", Artist = "Cynthia Ivana", Id = "rbxassetid://129008330358425", Group = "Santai" },
+	{ Name = "Rindu Malam Ini", Artist = "Synthesia Music Indonesia", Id = "rbxassetid://106873300572062", Group = "Santai" },
+	{ Name = "Hujan Air Mata", Artist = "Kapil Deep", Id = "rbxassetid://116775202981479", Group = "Santai" },
+	{ Name = "Kesalahan Besar", Artist = "Kapil Deep", Id = "rbxassetid://74686230423502", Group = "Santai" },
+	{ Name = "Bukan Aku Tak Percaya", Artist = "Prada Cover Music", Id = "rbxassetid://138631365846775", Group = "Santai" },
+	{ Name = "Lelah Berharap", Artist = "Prada Cover Music", Id = "rbxassetid://90650312125003", Group = "Santai" },
+	{ Name = "Galau", Artist = "Roby Moon", Id = "rbxassetid://134372988543154", Group = "Santai" },
+	{ Name = "Lagu Jawa (Kowe Siji)", Artist = "baramafaza", Id = "rbxassetid://83463789936127", Group = "Santai" },
+	{ Name = "Udan Ning Atiku", Artist = "SUCy135", Id = "rbxassetid://135480789776959", Group = "Santai" },
+	-- === Trending English ===
+	{ Name = "Die With a Smile", Artist = "Fields of Melody", Id = "rbxassetid://84606035519435", Group = "Trending English" },
+	{ Name = "Birds Of A Feather", Artist = "Band Meeting", Id = "rbxassetid://81446718919310", Group = "Trending English" },
+	{ Name = "Espresso", Artist = "Sweet Dove", Id = "rbxassetid://122342828412740", Group = "Trending English" },
+	{ Name = "BEAUTIFUL THINGS", Artist = "Nobzi Nobuzi", Id = "rbxassetid://129186123164466", Group = "Trending English" },
+	{ Name = "Good Luck, Babe!", Artist = "IngaKarliCovers", Id = "rbxassetid://73032554960713", Group = "Trending English" },
+	{ Name = "Too Sweet", Artist = "Ally", Id = "rbxassetid://95345681102058", Group = "Trending English" },
+	{ Name = "Houdini", Artist = "SPACE CADETS", Id = "rbxassetid://103135207272987", Group = "Trending English" },
+	{ Name = "Lose Control", Artist = "Toppie Vibes", Id = "rbxassetid://103221587449142", Group = "Trending English" },
+	{ Name = "As It Was", Artist = "Tune Calm", Id = "rbxassetid://100660434009191", Group = "Trending English" },
+	{ Name = "Calm Down", Artist = "DREYCOS", Id = "rbxassetid://136081574050382", Group = "Trending English" },
+	{ Name = "Heat Waves", Artist = "Acoustic Guitar Revival", Id = "rbxassetid://137480969410502", Group = "Trending English" },
+	{ Name = "Bad Habit", Artist = "D:ARK", Id = "rbxassetid://114272196727911", Group = "Trending English" },
+	{ Name = "Uptown Funk", Artist = "808SOUL", Id = "rbxassetid://92165296831754", Group = "Trending English" },
+	{ Name = "Blinding Lights", Artist = "Racks Too Rich", Id = "rbxassetid://86053996763485", Group = "Trending English" },
+	{ Name = "Believer", Artist = "Neuro4typical", Id = "rbxassetid://118289098037773", Group = "Trending English" },
+	{ Name = "Cruel Summer", Artist = "MrCino", Id = "rbxassetid://109496014849072", Group = "Trending English" },
+	{ Name = "Golden Hour", Artist = "Cassian Wilder", Id = "rbxassetid://122926142036434", Group = "Trending English" },
+	{ Name = "Greedy", Artist = "Cassian Wilder", Id = "rbxassetid://134549678585326", Group = "Trending English" },
+	-- === Trending Indonesia ===
+	{ Name = "Menunggu Pagi", Artist = "gospel spiritual songs", Id = "rbxassetid://108801847033880", Group = "Trending Indonesia" },
+	{ Name = "Angkringan Jam Sebelas", Artist = "gospel spiritual songs", Id = "rbxassetid://131374413816952", Group = "Trending Indonesia" },
+	{ Name = "Sebuah Lagu Indonesia", Artist = "Framelens Music", Id = "rbxassetid://112287730284203", Group = "Trending Indonesia" },
+	{ Name = "Kabut Magelang", Artist = "gospel spiritual songs", Id = "rbxassetid://85702081837810", Group = "Trending Indonesia" },
+	{ Name = "Lagu Untuk Yang Sudah Pergi", Artist = "gospel spiritual songs", Id = "rbxassetid://132088861378266", Group = "Trending Indonesia" },
+	{ Name = "Tak Ingin Usai", Artist = "elfath audio", Id = "rbxassetid://129093932773532", Group = "Trending Indonesia" },
+	{ Name = "Kupu Kupu Di Ruang Tamu", Artist = "Muslih Abiyasa", Id = "rbxassetid://113801334202604", Group = "Trending Indonesia" },
+	{ Name = "kupu kupu", Artist = "Bayu pradana putra", Id = "rbxassetid://103836160307306", Group = "Trending Indonesia" },
+	{ Name = "AKU MILIKMU", Artist = "Rio Gila", Id = "rbxassetid://113147464787703", Group = "Trending Indonesia" },
+	{ Name = "Cinta Luar Biasa", Artist = "Kingstone Uye", Id = "rbxassetid://97122850156704", Group = "Trending Indonesia" },
+	{ Name = "Antara Jakarta dan Jogjakarta", Artist = "Langit Lingga", Id = "rbxassetid://87141024245022", Group = "Trending Indonesia" },
+	{ Name = "Suara Jalanan Jogja", Artist = "Cyberflow", Id = "rbxassetid://103813816301516", Group = "Trending Indonesia" },
+	{ Name = "Kangen Tapi Gengsi", Artist = "AMMAR YUSUF studio", Id = "rbxassetid://73757406050905", Group = "Trending Indonesia" },
+	{ Name = "Sajak yang Tersisa", Artist = "Fana Mj", Id = "rbxassetid://107449407298857", Group = "Trending Indonesia" },
+	{ Name = "Kangen", Artist = "PengenTahuan", Id = "rbxassetid://102565236889549", Group = "Trending Indonesia" },
+	{ Name = "Aku Kangen", Artist = "Ndhi Solasi", Id = "rbxassetid://103448479928046", Group = "Trending Indonesia" },
+	-- === Indonesian Pop ===
+	{ Name = "Patah Hati", Artist = "Kingstone Uye", Id = "rbxassetid://88961832056874", Group = "Indonesian Pop" },
+	{ Name = "Patah Hati, Semangat Tetap Hidup", Artist = "JEINN", Id = "rbxassetid://89097454988793", Group = "Indonesian Pop" },
+	{ Name = "Hati Yang Patah, Semangat Baru", Artist = "JEINN", Id = "rbxassetid://100002319173930", Group = "Indonesian Pop" },
+	{ Name = "Patah Hati Lagi", Artist = "JEINN", Id = "rbxassetid://73556218820444", Group = "Indonesian Pop" },
+	{ Name = "RINDU DALAM DIAM", Artist = "JEINN", Id = "rbxassetid://118549094417948", Group = "Indonesian Pop" },
+	{ Name = "Cinta Hanya Sekali", Artist = "EVITA MALEA", Id = "rbxassetid://121461751349618", Group = "Indonesian Pop" },
+	{ Name = "Cinta Dan Air Mata", Artist = "EVITA MALEA", Id = "rbxassetid://103599355243868", Group = "Indonesian Pop" },
+	{ Name = "Masih Ada Rindu", Artist = "Miskha", Id = "rbxassetid://104404369734462", Group = "Indonesian Pop" },
+	{ Name = "Harapan Rindu Musnah Seketika", Artist = "Wirana Adiraja", Id = "rbxassetid://130005934247410", Group = "Indonesian Pop" },
+	{ Name = "Cinta yang Kau Abaikan", Artist = "Emir Andi", Id = "rbxassetid://124556079843955", Group = "Indonesian Pop" },
+	{ Name = "Jejak Rindu yang Abadi", Artist = "Emir Andi", Id = "rbxassetid://134694748514721", Group = "Indonesian Pop" },
+	{ Name = "Aku Sangat Rindu Kamu", Artist = "Intan Mutiara", Id = "rbxassetid://92777788070157", Group = "Indonesian Pop" },
+	{ Name = "Jangan Paksa Rindu", Artist = "SYNBY PROJECTS", Id = "rbxassetid://123875267939145", Group = "Indonesian Pop" },
+	{ Name = "Rindunya Hatiku (Keroncong Mood)", Artist = "Why Entertaiment", Id = "rbxassetid://90953411416049", Group = "Indonesian Pop" },
+	{ Name = "Saat Rindu Menyapa Diam", Artist = "Emir Khan", Id = "rbxassetid://103121285161747", Group = "Indonesian Pop" },
+	{ Name = "Neraca Rindu", Artist = "Mekari FM", Id = "rbxassetid://102866682306877", Group = "Indonesian Pop" },
+	{ Name = "Cinta Tak Suci", Artist = "IndoLove Music", Id = "rbxassetid://74955465509105", Group = "Indonesian Pop" },
+	{ Name = "Senja Surabaya", Artist = "Nadantara", Id = "rbxassetid://121673332099446", Group = "Indonesian Pop" },
+	-- === Javanese ===
+	{ Name = "Pamit Ning Ati", Artist = "gospel spiritual songs", Id = "rbxassetid://120786497356440", Group = "Javanese" },
+	{ Name = "LINTANG NYEKSENI", Artist = "SUCy135", Id = "rbxassetid://70962526173357", Group = "Javanese" },
+	{ Name = "Wis Lilo Atiku Ajur", Artist = "NesTAFA Campursari", Id = "rbxassetid://116433369545024", Group = "Javanese" },
+	{ Name = "Tresno Tanpo Bondo", Artist = "NesTAFA Campursari", Id = "rbxassetid://127072831280609", Group = "Javanese" },
+	{ Name = "Tresno Kinaryo Kangen", Artist = "NesTAFA Campursari", Id = "rbxassetid://85537520513989", Group = "Javanese" },
+	{ Name = "Tresno Winates", Artist = "NesTAFA Campursari", Id = "rbxassetid://134961421543388", Group = "Javanese" },
+	{ Name = "Bubrah Omah-omah", Artist = "NesTAFA Campursari", Id = "rbxassetid://120978171808242", Group = "Javanese" },
+	{ Name = "Sasmito Tresno", Artist = "NesTAFA Campursari", Id = "rbxassetid://92850009395722", Group = "Javanese" },
+	{ Name = "Salam Kangen", Artist = "NesTAFA Campursari", Id = "rbxassetid://73829828889526", Group = "Javanese" },
+	{ Name = "Opo Koe Isih Kelingan", Artist = "NesTAFA Campursari", Id = "rbxassetid://126733132350163", Group = "Javanese" },
+	{ Name = "Kangen awakmu", Artist = "Faytje", Id = "rbxassetid://138323029138551", Group = "Javanese" },
+	{ Name = "Kangen Ning Tengah Wengi", Artist = "Drumper_Rivopetir", Id = "rbxassetid://100348400098032", Group = "Javanese" },
+	{ Name = "ITIL GAWE KANGEN", Artist = "GOMS PROJECK RELAXING", Id = "rbxassetid://127346704161019", Group = "Javanese" },
+	{ Name = "ITIL SING NGGAWE KANGEN", Artist = "GOMS PROJECK RELAXING", Id = "rbxassetid://89507476590423", Group = "Javanese" },
+	{ Name = "Mendua Hati", Artist = "Neokoplo", Id = "rbxassetid://82974352583827", Group = "Javanese" },
+	{ Name = "No Duit No Love", Artist = "Neokoplo", Id = "rbxassetid://94634546589229", Group = "Javanese" },
+	{ Name = "Bayangan Gelap", Artist = "Neokoplo", Id = "rbxassetid://113932438273424", Group = "Javanese" },
+	{ Name = "Lupa Namanya Ingat Rasanya Koplo Slow Mix", Artist = "DJ Ayu Party", Id = "rbxassetid://85979226365021", Group = "Javanese" },
+	-- === DJ Remix ===
+	{ Name = "Melody jedag jedug style candu", Artist = "Kaylla Fvnky", Id = "rbxassetid://79257634073727", Group = "DJ Remix" },
+	{ Name = "DJ Aki Aki Main Pokemon", Artist = "DJ Ayu Party", Id = "rbxassetid://104136324549596", Group = "DJ Remix" },
+	{ Name = "DJ Minang Leng Jedag Jedug", Artist = "DJ Ayu Party", Id = "rbxassetid://93267966777242", Group = "DJ Remix" },
+	{ Name = "DJ Viral", Artist = "DJ Arminto", Id = "rbxassetid://113454218971502", Group = "DJ Remix" },
+	{ Name = "Jedag-Jedug", Artist = "DJ Arminto", Id = "rbxassetid://131881743083907", Group = "DJ Remix" },
+	{ Name = "Lunar Fest Jedag Jedug", Artist = "Phantom Vibes", Id = "rbxassetid://130496460695601", Group = "DJ Remix" },
+	{ Name = "Jedag Jedug Cinta", Artist = "Maribaya", Id = "rbxassetid://98167994358373", Group = "DJ Remix" },
+	{ Name = "Funkot Velo City", Artist = "DJ FUNKOT", Id = "rbxassetid://127548536837903", Group = "DJ Remix" },
+	{ Name = "DJ Ee Ee Kenceng Banget", Artist = "DJ FUNKOT", Id = "rbxassetid://101419525809543", Group = "DJ Remix" },
+	{ Name = "DiJe Kanda Jangan Marah", Artist = "DJ FUNKOT", Id = "rbxassetid://89117244004996", Group = "DJ Remix" },
+	{ Name = "Monyet Dance Hard Funkot", Artist = "DJ FUNKOT", Id = "rbxassetid://118576616590747", Group = "DJ Remix" },
+	{ Name = "DJ DAWN PARTY VIBE", Artist = "DoYourVibe_DYV", Id = "rbxassetid://137178857747478", Group = "DJ Remix" },
+	{ Name = "Dj Party Song", Artist = "RitmoDJ", Id = "rbxassetid://95158960995959", Group = "DJ Remix" },
+	{ Name = "Neon Pulse Nonstop Party Mix 2026", Artist = "DJ Remix Playlist", Id = "rbxassetid://86974679486568", Group = "DJ Remix" },
+	{ Name = "DJ IRONVEIN_Anthem House Remix_by PRD", Artist = "Prada Cover Music", Id = "rbxassetid://137443947685209", Group = "DJ Remix" },
+	{ Name = "Electronic passage hip hop club", Artist = "Kosta DJK", Id = "rbxassetid://72996759431060", Group = "DJ Remix" },
+	{ Name = "roblox hoodtrap remix", Artist = "OhtoPlaya", Id = "rbxassetid://90256750115455", Group = "DJ Remix" },
+	{ Name = "DJ Music edm-hardstyle", Artist = "DJKathyX", Id = "rbxassetid://131532099124744", Group = "DJ Remix" },
+	-- === DJ Slow Bass ===
+	{ Name = "GRAVION (SLOWED REMIX)", Artist = "KRØMVØK", Id = "rbxassetid://106730981359757", Group = "DJ Slow Bass" },
+	{ Name = "lucky (remix - slowed)", Artist = "sleep404", Id = "rbxassetid://78544955641183", Group = "DJ Slow Bass" },
+	{ Name = "Last Goodbye (Asketa Remix) [Slowed] [Main]", Artist = "Michael Norman Money", Id = "rbxassetid://108704455991995", Group = "DJ Slow Bass" },
+	{ Name = "BASS BOOSTED DRIVE", Artist = "Oro Loco", Id = "rbxassetid://118959016267248", Group = "DJ Slow Bass" },
+	{ Name = "Drift Storm - Car Bass Boosted 2025", Artist = "Phonkon", Id = "rbxassetid://137691412494086", Group = "DJ Slow Bass" },
+	{ Name = "JBL BASS BOOSTED", Artist = "Deviate.DJ & Henkagain...", Id = "rbxassetid://128855891799308", Group = "DJ Slow Bass" },
+	{ Name = "Night Drive Knockout Bass Boosted Workout", Artist = "BassVYBE", Id = "rbxassetid://140007905251624", Group = "DJ Slow Bass" },
+	{ Name = "Midnight Engine EDM Club Remix CAR BASS MUSIC", Artist = "BassVYBE", Id = "rbxassetid://77208158074918", Group = "DJ Slow Bass" },
+	{ Name = "Overdrive Nights - Car Bass Boosted Mix", Artist = "Phonkon", Id = "rbxassetid://128966505262242", Group = "DJ Slow Bass" },
+	{ Name = "LIGHT SPEED RUSH (Bass Boosted)", Artist = "Bass Vortex", Id = "rbxassetid://73441476534221", Group = "DJ Slow Bass" },
+	{ Name = "Rave Instinct - Hard Club Bass Boosted", Artist = "Phonkon", Id = "rbxassetid://111103150160373", Group = "DJ Slow Bass" },
+	{ Name = "Montagem Go Away Slowed Phonk Trap || Dj Faandaro", Artist = "Dj Faandaro", Id = "rbxassetid://103996919463965", Group = "DJ Slow Bass" },
+	{ Name = "AURA DO BRASIL - Slowed", Artist = "Nxnja", Id = "rbxassetid://138658160401701", Group = "DJ Slow Bass" },
+	{ Name = "Dark Fantasy - Slowed + Reverb", Artist = "sleep404", Id = "rbxassetid://134479750307568", Group = "DJ Slow Bass" },
+	{ Name = "City Lights Fade Slowed", Artist = "RNBSoulRR", Id = "rbxassetid://103573705950363", Group = "DJ Slow Bass" },
+	{ Name = "MONTAGEM KOBALT (Slowed)", Artist = "PNK GST ZL", Id = "rbxassetid://139638751795258", Group = "DJ Slow Bass" },
+	{ Name = "No Batidao Funk 2 (Super Slowed)", Artist = "DeshoDesh", Id = "rbxassetid://136674057014960", Group = "DJ Slow Bass" },
+	{ Name = "BACKROOMS FUNK (ULTRA SLOWED)", Artist = "LEVIAFNK", Id = "rbxassetid://133732492604303", Group = "DJ Slow Bass" },
+	-- === DJ Breakbeat ===
+	{ Name = "DJ MISSING YOU BREAKBEAT", Artist = "Dj Kisut", Id = "rbxassetid://119116468910055", Group = "DJ Breakbeat" },
+	{ Name = "DJ ALL OF ME IS YOURS BREAKBEAT", Artist = "Dj Kisut", Id = "rbxassetid://104593616947405", Group = "DJ Breakbeat" },
+	{ Name = "Always My Light (Classic Breakbeat)", Artist = "Dj Kisut", Id = "rbxassetid://79036924458882", Group = "DJ Breakbeat" },
+	{ Name = "CELAWZE I BIARKAN KU PERGI BREAKBEAT", Artist = "CLE HOUSE", Id = "rbxassetid://81426876012759", Group = "DJ Breakbeat" },
+	{ Name = "Saya Akan Lawan (DJ Breakbeat)", Artist = "Dj RedFlag", Id = "rbxassetid://96671288951662", Group = "DJ Breakbeat" },
+	{ Name = "DJ breakbeat rage", Artist = "Nanijat city music", Id = "rbxassetid://107226556525863", Group = "DJ Breakbeat" },
+	{ Name = "VINVIN I BREAKBEAT 1 II", Artist = "4PH Studio", Id = "rbxassetid://115259177751410", Group = "DJ Breakbeat" },
+	{ Name = "Coba Dipikirkan Secara Logika x Jamilah Wegah", Artist = "DJ Breakbeat", Id = "rbxassetid://99474568031095", Group = "DJ Breakbeat" },
+	{ Name = "Yami Yami", Artist = "DJ Breakbeat", Id = "rbxassetid://84570363516667", Group = "DJ Breakbeat" },
+	{ Name = "Suka Suka Bahagia (Enak Enak)", Artist = "DJ Breakbeat", Id = "rbxassetid://91089804280618", Group = "DJ Breakbeat" },
+	{ Name = "Coba Dipikirkan Secara Logika", Artist = "DJ Breakbeat", Id = "rbxassetid://76509436625665", Group = "DJ Breakbeat" },
+	{ Name = "Kusimpan Rinduku Padamu Breakbeat Full Bass", Artist = "DJ Breakbeat", Id = "rbxassetid://85819723455208", Group = "DJ Breakbeat" },
+	{ Name = "Latin Breakbeat - Instrumental", Artist = "Richard John Salter", Id = "rbxassetid://9039703049", Group = "DJ Breakbeat" },
+	{ Name = "Breakbeat Mansion", Artist = "Mikel Ross Giffin", Id = "rbxassetid://1838727070", Group = "DJ Breakbeat" },
+	{ Name = "Town", Artist = "Dj eva calista", Id = "rbxassetid://137666111044822", Group = "DJ Breakbeat" },
+	{ Name = "Who Am I", Artist = "Dj eva calista", Id = "rbxassetid://108556908140218", Group = "DJ Breakbeat" },
+	{ Name = "The Night Club", Artist = "Dj eva calista", Id = "rbxassetid://109907972195751", Group = "DJ Breakbeat" },
+	-- === DJ TikTok ===
+	{ Name = "Tiktok Viral Dance", Artist = "Koollife Billionaire", Id = "rbxassetid://90598242260704", Group = "DJ TikTok" },
+	{ Name = "Tiktok Viral Song", Artist = "Koollife Billionaire", Id = "rbxassetid://122740919318053", Group = "DJ TikTok" },
+	{ Name = "Tiktok Dancing Song", Artist = "Koollife Billionaire", Id = "rbxassetid://106663653375059", Group = "DJ TikTok" },
+	{ Name = "The tiktok song", Artist = "Swindley's Vixen", Id = "rbxassetid://94442482035065", Group = "DJ TikTok" },
+	{ Name = "TikTok Dance", Artist = "EchoRevolve", Id = "rbxassetid://119286926759264", Group = "DJ TikTok" },
+	{ Name = "Tiktok Phonk-Step", Artist = "Lil Problem", Id = "rbxassetid://122693320072523", Group = "DJ TikTok" },
+	{ Name = "TikTok Bounce Routine", Artist = "DJ SHAOLIN", Id = "rbxassetid://118639259902265", Group = "DJ TikTok" },
+	{ Name = "The Perfect Tiktok Sound", Artist = "ANGRYHED", Id = "rbxassetid://120522047172364", Group = "DJ TikTok" },
+	{ Name = "Funny Viral TikTok Pop", Artist = "WOKEN Song", Id = "rbxassetid://121334607584931", Group = "DJ TikTok" },
+	{ Name = "Gym Demon Mode (Workout TikTok Sound)", Artist = "Human lyrics", Id = "rbxassetid://78562693863060", Group = "DJ TikTok" },
+	{ Name = "Mahboob (TikTok Remix)", Artist = "ElGangsta", Id = "rbxassetid://79152516984660", Group = "DJ TikTok" },
+	{ Name = "Hardtekk trifft TikTok (Substanzen)", Artist = "German Hardtekk-Reactor", Id = "rbxassetid://104577140261566", Group = "DJ TikTok" },
+	-- === Viral TikTok ===
+	{ Name = "Echoes in the Blue Tiktok Trending Song", Artist = "Rimjhim Music Bangla", Id = "rbxassetid://104899504929990", Group = "Viral TikTok" },
+	{ Name = "Pretty on the Screen (Viral Phonk Song)", Artist = "Sound Ritual", Id = "rbxassetid://95889958690587", Group = "Viral TikTok" },
+	{ Name = "Reggaeton Viral 2025", Artist = "Oscar Nimoy & the Key Band", Id = "rbxassetid://123907312970595", Group = "Viral TikTok" },
+	{ Name = "Mera Nakhra 2 Full Hindi Viral Dance Song", Artist = "Jai Faith", Id = "rbxassetid://72254951590333", Group = "Viral TikTok" },
+	{ Name = "Vuka Emathuneni (2026 Viral Gospel Song)", Artist = "EXHODUS K", Id = "rbxassetid://78128689506844", Group = "Viral TikTok" },
+	{ Name = "Named and Known (2026 Viral Gospel Song)", Artist = "EXHODUS K", Id = "rbxassetid://122522791733118", Group = "Viral TikTok" },
+	{ Name = "Rockin' around the TikTok viral life", Artist = "Camp Larry", Id = "rbxassetid://127467699611471", Group = "Viral TikTok" },
+	{ Name = "You Said Nothing Was Wrong", Artist = "Lyrixora", Id = "rbxassetid://89023954937341", Group = "Viral TikTok" },
+	{ Name = "You Left Me With The Rent", Artist = "Lyrixora", Id = "rbxassetid://139148630577616", Group = "Viral TikTok" },
+	{ Name = "You Slept Facing The Wall", Artist = "Lyrixora", Id = "rbxassetid://105287327302614", Group = "Viral TikTok" },
+	{ Name = "You Made Me Feel Lonely First", Artist = "Lyrixora", Id = "rbxassetid://125951472445758", Group = "Viral TikTok" },
+	{ Name = "I Stayed Even After The Lies", Artist = "Lyrixora", Id = "rbxassetid://87750223819166", Group = "Viral TikTok" },
+	{ Name = "You Looked Happier Without Me", Artist = "Lyrixora", Id = "rbxassetid://90855871631634", Group = "Viral TikTok" },
+	{ Name = "You Stopped Calling Me Baby", Artist = "Lyrixora", Id = "rbxassetid://85356083225885", Group = "Viral TikTok" },
+	{ Name = "I Waited For You To Change", Artist = "Lyrixora", Id = "rbxassetid://116410550557642", Group = "Viral TikTok" },
+	{ Name = "I Read Our Old Messages Again", Artist = "Lyrixora", Id = "rbxassetid://107887747629561", Group = "Viral TikTok" },
+	{ Name = "Nobody Knows My Silence", Artist = "ANY LYRICS", Id = "rbxassetid://120913736957813", Group = "Viral TikTok" },
+	{ Name = "Empty Passenger Seat", Artist = "ANY LYRICS", Id = "rbxassetid://119893147277510", Group = "Viral TikTok" },
+	-- === Phonk ===
+	{ Name = "TOMA FUNK PHONK", Artist = "Symphonk", Id = "rbxassetid://129098116998483", Group = "Phonk" },
+	{ Name = "DRIFT NIGHT PHONK (Car Motion Edit)", Artist = "AT Musica", Id = "rbxassetid://85735197482652", Group = "Phonk" },
+	{ Name = "FUNK FESTA", Artist = "Killing Spree Beatz", Id = "rbxassetid://139959590610806", Group = "Phonk" },
+	{ Name = "Rat Dance Phonk", Artist = "RickyPedia", Id = "rbxassetid://119598380829349", Group = "Phonk" },
+	{ Name = "Lost Phonk", Artist = "Swintro", Id = "rbxassetid://139266399633943", Group = "Phonk" },
+	{ Name = "SHADOW PHONK BRAZIL (Dark Atmosphere Edit)", Artist = "AT Musica", Id = "rbxassetid://77701977147898", Group = "Phonk" },
+	{ Name = "67 KID PHONK", Artist = "DRIFTGØD", Id = "rbxassetid://125476440612900", Group = "Phonk" },
+	{ Name = "TIKI TIKI FUNK (Sped Up)", Artist = "PHONK G1RL", Id = "rbxassetid://128510578554487", Group = "Phonk" },
+	{ Name = "Miguel Phonk", Artist = "Majestic Violin", Id = "rbxassetid://92299938059573", Group = "Phonk" },
+	{ Name = "Electronic, Drift Phonk, mix", Artist = "Neon Driverx", Id = "rbxassetid://76283967091256", Group = "Phonk" },
+	{ Name = "Tung Tung Tung Sahur Phonk", Artist = "COWBELL REAPER", Id = "rbxassetid://128438366056581", Group = "Phonk" },
+	{ Name = "Football Edit - Phonk Trap", Artist = "Love Sleep Repeat", Id = "rbxassetid://140504265985079", Group = "Phonk" },
+	{ Name = "MONTAGEM AURA", Artist = "Menina de Brazil", Id = "rbxassetid://126132092368935", Group = "Phonk" },
+	{ Name = "+100k AURA PHONK", Artist = "SHAKA LE TIGRE", Id = "rbxassetid://99979837873059", Group = "Phonk" },
+	{ Name = "Electronic, Drift Phonk, Agressive", Artist = "Neon Driverx", Id = "rbxassetid://102520218856474", Group = "Phonk" },
+	-- === EDM ===
+	{ Name = "Edm Party Time", Artist = "Sonoton Vanguard", Id = "rbxassetid://1847692770", Group = "EDM" },
+	{ Name = "SATISFY (House, EDM, Electronic and Festival)", Artist = "Bucaonthebeats", Id = "rbxassetid://105921642556219", Group = "EDM" },
+	{ Name = "Chicken Stars (Dubstep)", Artist = "Neon Dub Oracle", Id = "rbxassetid://137370718943178", Group = "EDM" },
+	{ Name = "EDM Club Night", Artist = "lil piff", Id = "rbxassetid://136689162723802", Group = "EDM" },
+	{ Name = "Midnight Mirrorball", Artist = "Sereon-Vale", Id = "rbxassetid://120757399216784", Group = "EDM" },
+	{ Name = "Midnight Skyline Ride", Artist = "Sereon-Vale", Id = "rbxassetid://122909351945702", Group = "EDM" },
+	{ Name = "Neon Carousel", Artist = "Sereon-Vale", Id = "rbxassetid://72609638916146", Group = "EDM" },
+	{ Name = "Midnight Toggle", Artist = "Sereon-Vale", Id = "rbxassetid://114567203046131", Group = "EDM" },
+	{ Name = "Deep Pulse (Bass Edit) - Electronic Dance Music", Artist = "Phonkon", Id = "rbxassetid://114011685968893", Group = "EDM" },
+	{ Name = "Uplifting Electronic Dance Music", Artist = "Jerome Chauvel", Id = "rbxassetid://116184292370676", Group = "EDM" },
+	{ Name = "Electronic Club Dancer", Artist = "TG Venom", Id = "rbxassetid://102333854353463", Group = "EDM" },
+	{ Name = "The Heat of the Night", Artist = "Paul Bourne", Id = "rbxassetid://120137728239529", Group = "EDM" },
+	{ Name = "Neon Merry-Go-Round", Artist = "Sereon-Vale", Id = "rbxassetid://105296166273125", Group = "EDM" },
+	{ Name = "Five Minutes to Midnight", Artist = "Paul Bourne", Id = "rbxassetid://93755027288376", Group = "EDM" },
+	{ Name = "Let go and dance", Artist = "Jarek Egger", Id = "rbxassetid://85271701598729", Group = "EDM" },
+	{ Name = "Tender Tropical House", Artist = "AXS", Id = "rbxassetid://1836105293", Group = "EDM" },
+	{ Name = "Chill Deep House Ibiza (Dancing On The Sand)", Artist = "Love Sleep Repeat", Id = "rbxassetid://140140406558084", Group = "EDM" },
+	{ Name = "Beach Rave", Artist = "AXS", Id = "rbxassetid://1836042433", Group = "EDM" },
+	-- === Hip-Hop & Rap ===
+	{ Name = "LoFi Jazz Beats: LoFi Hip Hop / Chillhop Track.BN", Artist = "Max Divyn", Id = "rbxassetid://140277562613590", Group = "Hip-Hop & Rap" },
+	{ Name = "Free (Rap Beat, Hip Hop,Trap Beat style)", Artist = "Pearo Prak", Id = "rbxassetid://128563409090413", Group = "Hip-Hop & Rap" },
+	{ Name = "Rap-hip-hop- type beat- Gomood", Artist = "GOMOOD", Id = "rbxassetid://92774322259700", Group = "Hip-Hop & Rap" },
+	{ Name = "Street Kings Rap Beat style, Hip Hop", Artist = "Pearo Prak", Id = "rbxassetid://104710949810835", Group = "Hip-Hop & Rap" },
+	{ Name = "Monster Verse Hip Hop Beat", Artist = "DJ A-JUICE", Id = "rbxassetid://91156323239170", Group = "Hip-Hop & Rap" },
+	{ Name = "Lofi Jazz Hip Hop Abstract Chill Beat", Artist = "Jerome Kyng", Id = "rbxassetid://100001805913571", Group = "Hip-Hop & Rap" },
+	{ Name = "Hip-hop Recess Beat", Artist = "Dice $hades", Id = "rbxassetid://88609863617153", Group = "Hip-Hop & Rap" },
+	{ Name = "HIP-HOP RAP BEATS MY NAME", Artist = "Excellent homme muzzik", Id = "rbxassetid://135459392096914", Group = "Hip-Hop & Rap" },
+	{ Name = "Grind (GTA-Type Rap Beat)", Artist = "Free Content Lab", Id = "rbxassetid://114566674164773", Group = "Hip-Hop & Rap" },
+	{ Name = "Brainrot Rap Song Chimpanzini Bananini", Artist = "Spaghetti Bars", Id = "rbxassetid://123254496530998", Group = "Hip-Hop & Rap" },
+	{ Name = "Undertale Rap beat", Artist = "JT Music", Id = "rbxassetid://130393504044015", Group = "Hip-Hop & Rap" },
+	{ Name = "hiphop rap beats risky", Artist = "BIG PAHA", Id = "rbxassetid://137005769881876", Group = "Hip-Hop & Rap" },
+	{ Name = "hiphop rap beats nba", Artist = "BIG PAHA", Id = "rbxassetid://87102113415795", Group = "Hip-Hop & Rap" },
+	{ Name = "Rotten Core (Orignal Trap Hip Hop Instrumental)", Artist = "Demolish Beatz", Id = "rbxassetid://130573920128257", Group = "Hip-Hop & Rap" },
+	{ Name = "808 Hard trap beat", Artist = "DJ DEKO", Id = "rbxassetid://83025688214147", Group = "Hip-Hop & Rap" },
+	{ Name = "Toxic Shadows (Dark Ambient Trap)", Artist = "Pulse & Pixel", Id = "rbxassetid://96714545983691", Group = "Hip-Hop & Rap" },
+	{ Name = "Hard 808 Trap Beat | Presley | Rap Trap Beat", Artist = "YBeats", Id = "rbxassetid://82483422267869", Group = "Hip-Hop & Rap" },
+	{ Name = "Gothic Reckoning hip hop rap", Artist = "MEHRGWYN", Id = "rbxassetid://70840392349289", Group = "Hip-Hop & Rap" },
+	-- === R&B ===
+	{ Name = "Chill Hoodtrap Beat x Rnb Drill (\"On Fire\")", Artist = "Ago Buns", Id = "rbxassetid://90792269904333", Group = "R&B" },
+	{ Name = "Just Say the Word (Rhythm & Blues)", Artist = "S Scott", Id = "rbxassetid://112146086136137", Group = "R&B" },
+	{ Name = "Intimate R&B", Artist = "Cat arch music", Id = "rbxassetid://138429437027189", Group = "R&B" },
+	{ Name = "Crimson Sky", Artist = "Best Instrumental Background Music", Id = "rbxassetid://77662846790987", Group = "R&B" },
+	{ Name = "Lost in the Calm of Your Eyes", Artist = "Best Instrumental Background Music", Id = "rbxassetid://110852365474991", Group = "R&B" },
+	{ Name = "Candlelight Confessions", Artist = "Velvet Vibes Music", Id = "rbxassetid://72206308207183", Group = "R&B" },
+	{ Name = "Rain on Your Skin", Artist = "Velvet Vibes Music", Id = "rbxassetid://116836355231184", Group = "R&B" },
+	{ Name = "Until the Morning Comes", Artist = "Velvet Vibes Music", Id = "rbxassetid://85381228180935", Group = "R&B" },
+	{ Name = "Under the Starlight", Artist = "Twinsight Music", Id = "rbxassetid://101328005557095", Group = "R&B" },
+	{ Name = "Under the Midnight Sky", Artist = "RNBSoulRR", Id = "rbxassetid://126625845311471", Group = "R&B" },
+	{ Name = "Lost Between the Stars", Artist = "RNBSoulRR", Id = "rbxassetid://110101961049374", Group = "R&B" },
+	{ Name = "Where the Night Takes Us", Artist = "RNBSoulRR", Id = "rbxassetid://95380001024767", Group = "R&B" },
+	{ Name = "Falling Through the Night", Artist = "RNBSoulRR", Id = "rbxassetid://132755234113127", Group = "R&B" },
+	{ Name = "Midnight Feels Like Forever", Artist = "RNBSoulRR", Id = "rbxassetid://135005145620693", Group = "R&B" },
+	{ Name = "After Midnight, We Belong", Artist = "RNBSoulRR", Id = "rbxassetid://126857134565907", Group = "R&B" },
+	{ Name = "When the Lights Go Down", Artist = "RNBSoulRR", Id = "rbxassetid://106242315034904", Group = "R&B" },
+	{ Name = "Always There", Artist = "Kosinus", Id = "rbxassetid://1839119635", Group = "R&B" },
+	{ Name = "Memphis Roots", Artist = "Stephen Donnelly", Id = "rbxassetid://1838169188", Group = "R&B" },
+	-- === Lo-fi ===
+	{ Name = "Rainy Day Lofi Ambience", Artist = "Lofi Bunny", Id = "rbxassetid://129338574094673", Group = "Lo-fi" },
+	{ Name = "Calm Lofi Hip Hop Background Music", Artist = "Love Sleep Repeat", Id = "rbxassetid://75094043560596", Group = "Lo-fi" },
+	{ Name = "Neon Sidewalks with Chillhop and Midnight Lofi", Artist = "Spa Fox", Id = "rbxassetid://119721983234750", Group = "Lo-fi" },
+	{ Name = "Lofi Bakery R&B", Artist = "Cat arch music", Id = "rbxassetid://121736147160985", Group = "Lo-fi" },
+	{ Name = "Rooftop Rent Day with Muted Relaxing Jazz Lofi", Artist = "Spa Fox", Id = "rbxassetid://80392798485193", Group = "Lo-fi" },
+	{ Name = "Late Night Commute with Bass and Urban Lofi", Artist = "Spa Fox", Id = "rbxassetid://107825000149766", Group = "Lo-fi" },
+	{ Name = "Grand Rising: Lofi Chillhop Music", Artist = "Jerome Kyng", Id = "rbxassetid://140544086011379", Group = "Lo-fi" },
+	{ Name = "Lo-fi Chillhop Beat & Saxophone", Artist = "Taoufik3", Id = "rbxassetid://123329423547981", Group = "Lo-fi" },
+	{ Name = "Corner Café Crush with Smooth Chillhop & Lofi", Artist = "Spa Fox", Id = "rbxassetid://82388278389517", Group = "Lo-fi" },
+	{ Name = "Solstice Chillhop Groove", Artist = "Lofi Silhouette", Id = "rbxassetid://110514083801744", Group = "Lo-fi" },
+	{ Name = "Sunny Window (Chillhop Background Loop)", Artist = "Nada Sunyi", Id = "rbxassetid://97275350802941", Group = "Lo-fi" },
+	{ Name = "LoFi Jazz Beats: LoFi Hip Hop / Chillhop Track.BG", Artist = "Max Divyn", Id = "rbxassetid://131678289896656", Group = "Lo-fi" },
+	{ Name = "Chill Trap Chillhop Music Lo Fi Lofi Hip Hop Beats", Artist = "Sam Keath", Id = "rbxassetid://78431598204799", Group = "Lo-fi" },
+	{ Name = "aesthetic lofi sad girl boy pov", Artist = "GØDA", Id = "rbxassetid://119543588185580", Group = "Lo-fi" },
+	{ Name = "Lo-fi Chill C", Artist = "Hip Hop Shop", Id = "rbxassetid://9043887320", Group = "Lo-fi" },
+	-- === Sad ===
+	{ Name = "Sad Songs Same Story", Artist = "Pulsefy", Id = "rbxassetid://140031636344247", Group = "Sad" },
+	{ Name = "sad song (soua)", Artist = "torhyo", Id = "rbxassetid://138915385850637", Group = "Sad" },
+	{ Name = "I Miss You", Artist = "LofiHub", Id = "rbxassetid://140627598377770", Group = "Sad" },
+	{ Name = "The Still, Sad Music Of Humanity", Artist = "Bibliotheque", Id = "rbxassetid://9046435309", Group = "Sad" },
+	{ Name = "Dramatic Violin Piano Composition: Sadalmelik", Artist = "Ece Melodias", Id = "rbxassetid://140353296663891", Group = "Sad" },
+	{ Name = "Happy Birthday (Sad Piano Version)", Artist = "Myuu", Id = "rbxassetid://131086949826075", Group = "Sad" },
+	{ Name = "Calm Serious Sad 1", Artist = "3STAR SOUND official", Id = "rbxassetid://139563412933493", Group = "Sad" },
+	{ Name = "Sad End (Solo Piano)", Artist = "Romain Paillot", Id = "rbxassetid://1838635121", Group = "Sad" },
+	{ Name = "Broken Piano Theme", Artist = "Modern Cinematic Instrumental Music", Id = "rbxassetid://72323560393228", Group = "Sad" },
+	{ Name = "Sad Story (Piano & Harp)", Artist = "Xavier Berthelot", Id = "rbxassetid://1838577168", Group = "Sad" },
+	{ Name = "Sad Ending 1", Artist = "Sonoton Vinyl", Id = "rbxassetid://9043130316", Group = "Sad" },
+	{ Name = "Cinematic Sad Piano Music", Artist = "Wisdom Scroll", Id = "rbxassetid://109724621242492", Group = "Sad" },
+	{ Name = "Live Piano Stories 13 (Romantic & Sad)", Artist = "Carolin Petit", Id = "rbxassetid://127827689324185", Group = "Sad" },
+	{ Name = "Sad Emotional Piano Instrumental", Artist = "Emmybeat Official", Id = "rbxassetid://122979340200406", Group = "Sad" },
+	{ Name = "Sad Gothic Piano Night", Artist = "The Withered Rose", Id = "rbxassetid://80268271353409", Group = "Sad" },
+	{ Name = "Calm Season sad piano jazz to sleep to", Artist = "Beat Kitchen", Id = "rbxassetid://112595204957411", Group = "Sad" },
+	{ Name = "Lost Love Piano", Artist = "Sampo", Id = "rbxassetid://128066313950131", Group = "Sad" },
+	{ Name = "Sad Love Story", Artist = "Sampo", Id = "rbxassetid://115958015596998", Group = "Sad" },
+	-- === Chill ===
+	{ Name = "Chill Jazz", Artist = "John Graham Donaldson", Id = "rbxassetid://1845341094", Group = "Chill" },
+	{ Name = "Ambient Lobby", Artist = "Chillout Horizon", Id = "rbxassetid://128057321669015", Group = "Chill" },
+	{ Name = "Chill Zone Here", Artist = "Robincrews", Id = "rbxassetid://140683966043041", Group = "Chill" },
+	{ Name = "summer chill darkness", Artist = "Ryan Kubo", Id = "rbxassetid://124321587092109", Group = "Chill" },
+	{ Name = "Starlit Chill Ambient Background Music", Artist = "Copyright Free Sound Ultimate", Id = "rbxassetid://83034769011468", Group = "Chill" },
+	{ Name = "Ambient Clarity", Artist = "Blue Jazz Lounge", Id = "rbxassetid://116784539951494", Group = "Chill" },
+	{ Name = "Tender Chillstep", Artist = "AXS", Id = "rbxassetid://1836098504", Group = "Chill" },
+	{ Name = "Chillout Indie Guitar - Peaceful Background Music", Artist = "Love Sleep Repeat", Id = "rbxassetid://140439107589392", Group = "Chill" },
+	{ Name = "Sunset Chill Jazz - Warm Background Atmosphere", Artist = "Love Sleep Repeat", Id = "rbxassetid://88120440731435", Group = "Chill" },
+	{ Name = "Ambient Loading Screen", Artist = "Deep Rest Music Project", Id = "rbxassetid://101483797008554", Group = "Chill" },
+	{ Name = "AFK Ambient Drift", Artist = "Deep Rest Music Project", Id = "rbxassetid://105207989327304", Group = "Chill" },
+	{ Name = "Hologram Dreams - Chill 80s Retrowave Vibes", Artist = "Arcade Pulse", Id = "rbxassetid://133998356068434", Group = "Chill" },
+	{ Name = "The Midnight Daydreams", Artist = "vacoside", Id = "rbxassetid://71281967438969", Group = "Chill" },
+	{ Name = "Slow Evening Chill Moments", Artist = "Chill Vibes Music For Reading", Id = "rbxassetid://132489602913551", Group = "Chill" },
+	{ Name = "Evening Lounge Beats for Calm", Artist = "Chill Vibes Music For Reading", Id = "rbxassetid://125871106395463", Group = "Chill" },
+	{ Name = "Coffee Stains & Memories", Artist = "vacoside", Id = "rbxassetid://123802664526888", Group = "Chill" },
+	{ Name = "Relaxing Elevator Jazz Background Smooth Sounds", Artist = "Love Sleep Repeat", Id = "rbxassetid://115115619185822", Group = "Chill" },
+	{ Name = "Aroma calm ritual", Artist = "Ambient Flow Sounds", Id = "rbxassetid://140662085604483", Group = "Chill" },
+	-- === Nostalgic ===
+	{ Name = "Nostalgic Arcade Soundtrack 8-Bit Energy", Artist = "Love Sleep Repeat", Id = "rbxassetid://140177751731624", Group = "Nostalgic" },
+	{ Name = "TOTALLY 90S NOSTALGIC RETRO SLOP JERSEY CLUB SONG", Artist = "Foxy-317", Id = "rbxassetid://138731364028726", Group = "Nostalgic" },
+	{ Name = "Nostalgic Old Games Music", Artist = "Love Sleep Repeat", Id = "rbxassetid://124924086293582", Group = "Nostalgic" },
+	{ Name = "Retro Tide", Artist = "Just Listen Darling", Id = "rbxassetid://140645748549890", Group = "Nostalgic" },
+	{ Name = "Faded Memories in Lofi Jazz", Artist = "Love Sleep Repeat", Id = "rbxassetid://101234274308730", Group = "Nostalgic" },
+	{ Name = "Echoed Arcade Haze: Vaporwave 80's Deep Nostalgia", Artist = "Love Sleep Repeat", Id = "rbxassetid://114675595390923", Group = "Nostalgic" },
+	{ Name = "Nostalgic City Pop", Artist = "Lunqori", Id = "rbxassetid://105487690878893", Group = "Nostalgic" },
+	{ Name = "Nostalgic Menu", Artist = "Hypno", Id = "rbxassetid://122857556867047", Group = "Nostalgic" },
+	{ Name = "NOSTALGIC 80S ELECTRONIC MUSIC", Artist = "Harry goes to puppets", Id = "rbxassetid://135320158922811", Group = "Nostalgic" },
+	{ Name = "Retro Pixel World Chiptune Escape", Artist = "Love Sleep Repeat", Id = "rbxassetid://136649315745141", Group = "Nostalgic" },
+	{ Name = "Back To The 80's Vibe Electronic Synth Nostalgia", Artist = "Love Sleep Repeat", Id = "rbxassetid://76887188225592", Group = "Nostalgic" },
+	{ Name = "8-Bit Nostalgia Arcade Dreams", Artist = "Love Sleep Repeat", Id = "rbxassetid://110771740389598", Group = "Nostalgic" },
+	{ Name = "Dreamcore Nostalgia", Artist = "juanjo_sound", Id = "rbxassetid://75551958064455", Group = "Nostalgic" },
+	{ Name = "8-Bit Nostalgia", Artist = "CTRL + Chill", Id = "rbxassetid://132919937072510", Group = "Nostalgic" },
+	{ Name = "Nostalgia", Artist = "Tobu", Id = "rbxassetid://134787921741993", Group = "Nostalgic" },
+	{ Name = "Miami Overdrive", Artist = "Just Listen Darling", Id = "rbxassetid://140194102765399", Group = "Nostalgic" },
+	{ Name = "Pixel Paradise", Artist = "DiAbLoxx83", Id = "rbxassetid://139839617222594", Group = "Nostalgic" },
+	{ Name = "Live Piano Stories 11 (Tender & Nostalgic)", Artist = "Carolin Petit", Id = "rbxassetid://137428265678876", Group = "Nostalgic" },
+	-- === Throwback ===
+	{ Name = "THROWBACK", Artist = "KILLUAELVIS", Id = "rbxassetid://100108117969854", Group = "Throwback" },
+	{ Name = "SATURDAY GROOVE.DISCO VIBES '80S CLUB HITS", Artist = "Harry goes to puppets", Id = "rbxassetid://90475176343880", Group = "Throwback" },
+	{ Name = "Flashback Italo Disco - Ultimate 80s Italo Energy", Artist = "Love Sleep Repeat", Id = "rbxassetid://85302563310044", Group = "Throwback" },
+	{ Name = "Cosmic Italo Disco Nights - Pulsing Synth Melodies", Artist = "Love Sleep Repeat", Id = "rbxassetid://90771576499972", Group = "Throwback" },
+	{ Name = "Saxophone Fever - 90s Eurodance Mega Hit", Artist = "MUZDJ85", Id = "rbxassetid://98221739015517", Group = "Throwback" },
+	{ Name = "Tonight We Dance - 90s Eurodance Mega Hit", Artist = "MUZDJ85", Id = "rbxassetid://119389357149753", Group = "Throwback" },
+	{ Name = "Old School Hip-Hop", Artist = "PS Muzik", Id = "rbxassetid://78604115740414", Group = "Throwback" },
+	{ Name = "Old School Future Tech - Lite", Artist = "Mpath", Id = "rbxassetid://9045971220", Group = "Throwback" },
+	{ Name = "Gravel Pit Street Old School Hip-hop Enstrümantal", Artist = "Sevjazz Bulut", Id = "rbxassetid://94767323175165", Group = "Throwback" },
+	{ Name = "OLD SCHOOL V2 (BEAT REGGAETON PERREO)", Artist = "CapiBeats", Id = "rbxassetid://114890259352560", Group = "Throwback" },
+	{ Name = "Retro Rhythm", Artist = "Kosinus", Id = "rbxassetid://1839384615", Group = "Throwback" },
+	{ Name = "Retro Theme", Artist = "Kosinus", Id = "rbxassetid://1839357525", Group = "Throwback" },
+	{ Name = "Retro Shirt", Artist = "Kosinus", Id = "rbxassetid://1839384850", Group = "Throwback" },
+	{ Name = "Retro Skirt", Artist = "Kosinus", Id = "rbxassetid://1839385141", Group = "Throwback" },
+	{ Name = "Retro Show", Artist = "Kosinus", Id = "rbxassetid://1839384980", Group = "Throwback" },
+	{ Name = "Retro Synth J-Pop", Artist = "Love Sleep Repeat", Id = "rbxassetid://118502713566997", Group = "Throwback" },
+	{ Name = "One More Summer", Artist = "October's Creed", Id = "rbxassetid://80895407477592", Group = "Throwback" },
+	{ Name = "A Boombox For Her Birthday", Artist = "DeeZipher", Id = "rbxassetid://112984519893430", Group = "Throwback" },
 }
 -- ID yang BELUM lolos cek (tidak publik / tidak ditemukan di katalog Roblox, Des 2026).
 -- Tidak dimasukkan ke daftar aktif dan tidak diputar. Bisa dicoba lewat kolom tambah ID.
@@ -4774,14 +5202,20 @@ local HanxMusic = { Sound = nil, Conn = nil, Paused = false, CurrentId = nil }
 local function hanxMusicList()
 	local out = {}
 	for _, t in ipairs(HanxMusicTracks) do
-		out[#out + 1] = { Name = t.Name, Id = t.Id, Group = t.Group or "DJ" }
+		out[#out + 1] = { Name = t.Name, Artist = t.Artist or "Unknown", Id = t.Id, Group = t.Group or "DJ" }
 	end
 	for i, t in ipairs(FeatureState.MusicCustom or {}) do
 		if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
-			out[#out + 1] = { Name = safeToString(t.Name, "Lagu " .. tostring(i)), Id = t.Id, Group = "Custom", CustomIndex = i }
+			out[#out + 1] = { Name = safeToString(t.Name, "Lagu " .. tostring(i)), Artist = "Custom", Id = t.Id, Group = "Custom", CustomIndex = i }
 		end
 	end
 	return out
+end
+local function hanxMusicThumb(id, size)
+	local digits = string.match(tostring(id or ""), "(%d+)")
+	if not digits then return "" end
+	local px = math.floor(tonumber(size) or 150)
+	return "rbxthumb://type=Asset&id=" .. digits .. "&w=" .. tostring(px) .. "&h=" .. tostring(px)
 end
 local function hanxMusicCount()
 	return #hanxMusicList()
@@ -4831,7 +5265,13 @@ local function hanxMusicEnsure()
 			pcall(function() s.TimePosition = 0; s:Play() end)
 		elseif FeatureState.MusicAutoNext == true then
 			local n = hanxMusicCount()
-			invokeCallback("Misc / MusicTrack", (hanxMusicIndex() % n) + 1)
+			local cur = hanxMusicIndex()
+			local nextIdx = (cur % n) + 1
+			if FeatureState.MusicShuffle == true and n > 1 then
+				nextIdx = cur
+				while nextIdx == cur do nextIdx = math.random(1, n) end
+			end
+			invokeCallback("Misc / MusicTrack", nextIdx)
 		else
 			-- Habis tanpa ulang: berhenti di posisi terakhir (bisa dilanjut atau diulang dari awal)
 			HanxMusic.Paused = true
@@ -4949,6 +5389,10 @@ Callbacks["Misc / MusicAutoNext"] = function(v)
 	FeatureState.MusicAutoNext = (v == true)
 	hanxMusicNotify()
 end
+Callbacks["Misc / MusicShuffle"] = function(v)
+	FeatureState.MusicShuffle = (v == true)
+	hanxMusicNotify()
+end
 Callbacks["Misc / MusicTrack"] = function(v)
 	local n = math.max(1, #hanxMusicList())
 	local idx = safeClamp(math.floor((tonumber(v) or 1) + 0.5), 1, n)
@@ -4990,7 +5434,12 @@ Callbacks["Misc / MusicCustom"] = function(v)
 end
 local function hanxMusicStep(dir)
 	local n = hanxMusicCount()
-	local nextIdx = ((hanxMusicIndex() - 1 + dir) % n) + 1
+	local cur = hanxMusicIndex()
+	local nextIdx = ((cur - 1 + dir) % n) + 1
+	if dir > 0 and FeatureState.MusicShuffle == true and n > 1 then
+		nextIdx = cur
+		while nextIdx == cur do nextIdx = math.random(1, n) end
+	end
 	invokeCallback("Misc / MusicTrack", nextIdx)
 end
 Callbacks["Misc / MusicNext"] = function(v)
@@ -5584,7 +6033,7 @@ task.spawn(function()
 							if (os.clock() - lastAt) > 1.5 then
 								skipBtnAt[d] = os.clock()
 								pcall(function()
-									local conns = getconnections(d.MouseButton1Click)
+									local conns = hxGetConnections(d.MouseButton1Click)
 									for _, c in ipairs(conns) do pcall(function() c:Fire() end) end
 								end)
 							end
@@ -5652,7 +6101,7 @@ end)()
 			local animMod = sv:WaitForChild("SurvivorAnimationsController", 5)
 			if animMod then patch(require(animMod), "_validateFastVault") end
 		end)
-		if getgc then -- cadangan
+		if type(getgc) == "function" then -- cadangan
 			pcall(function()
 				for _, t in ipairs(getgc(true)) do
 					if type(t) == "table" and rawget(t, "evaluate") and rawget(t, "REPEAT_WINDOW_TIME") then
@@ -5945,13 +6394,13 @@ end)()
 		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
 		local okHook = pcall(function()
 			local original
-			original = hookmetamethod(game, "__namecall", (newcclosure or function(f) return f end)(function(self, ...)
+			original = hxHookMetamethod(game, "__namecall", hxWrapClosure(function(self, ...)
 				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
 				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
 					return original(self, ...)
 				end
-				local mOk, method = pcall(getnamecallmethod)
-				if not mOk then return original(self, ...) end
+				local method = hxGetNamecallMethod()
+				if not method then return original(self, ...) end
 				local vipOn = Cfg.Enabled and isVipUnlocked()
 				if (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, cls, nm = pcall(function() return self.ClassName, self.Name end)
@@ -5959,12 +6408,12 @@ end)()
 						local args = table.pack(...)
 						local ok, changed = pcall(redirect, args, vipOn)
 						if ok and changed then
-							if setnamecallmethod then setnamecallmethod(method) end
+							hxSetNamecallMethod(method)
 							return original(self, table.unpack(args, 1, args.n))
 						end
 					end
 				end
-				if (alive and not unloaded and (vipOn or Cfg.FreeEnabled)) and setnamecallmethod then setnamecallmethod(method) end
+				if (alive and not unloaded and (vipOn or Cfg.FreeEnabled)) then hxSetNamecallMethod(method) end
 				return original(self, ...)
 			end))
 		end)
@@ -6033,7 +6482,7 @@ end)()
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local UIS = game:GetService("UserInputService")
 	local LP = Players.LocalPlayer
-	local wrap = (type(newcclosure) == "function") and newcclosure or function(f) return f end
+	local wrap = hxWrapClosure
 	local tr = function(s)
 		local f = SharedEnv.HanxLangTranslate
 		if type(f) == "function" then return f(s) end
@@ -6711,31 +7160,31 @@ end)()
 		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
 		local okHook = pcall(function()
 			local original
-			original = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+			original = hxHookMetamethod(game, "__namecall", wrap(function(self, ...)
 				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
 				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
 					return original(self, ...)
 				end
-				local mOk, method = pcall(getnamecallmethod)
-				if not mOk then return original(self, ...) end
+				local method = hxGetNamecallMethod()
+				if not method then return original(self, ...) end
 				local vipOn = Cfg.Enabled and isVipUnlocked()
 				if (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, nm = pcall(function() return self.Name end)
 					if okC and type(nm) == "string" and string.lower(nm) == "spearthrow" then
 						local notCaller = true
-						pcall(function() notCaller = not (checkcaller and checkcaller()) end)
+						pcall(function() notCaller = not hxCheckCaller() end)
 						if notCaller then
 							local args = table.pack(...)
 							local tO, tD, tS
 							pcall(function() tO, tD, tS = handleSpear(args, vipOn) end)
-							if setnamecallmethod then pcall(setnamecallmethod, method) end
+							hxSetNamecallMethod(method)
 							local ret = original(self, table.unpack(args, 1, args.n))
 							if tO then task.defer(showTrail, tO, tD, tS) end
 							return ret
 						end
 					end
 				end
-				if setnamecallmethod then pcall(setnamecallmethod, method) end
+				hxSetNamecallMethod(method)
 				return original(self, ...)
 			end))
 		end)
@@ -6744,7 +7193,7 @@ end)()
 
 	-- ===== VISUAL: marker, garis target, lingkaran FOV =====
 	local guiParent
-	pcall(function() guiParent = (gethui and gethui()) or game:GetService("CoreGui") end)
+	pcall(function() guiParent = hxGetGuiParent(nil) or game:GetService("CoreGui") end)
 	guiParent = guiParent or LP:WaitForChild("PlayerGui")
 
 	local sg = Instance.new("ScreenGui")
@@ -7595,7 +8044,7 @@ do
 					local p, sz = btn.AbsolutePosition, btn.AbsoluteSize
 					pcall(function()
 						btn:Activate()
-						if typeof(firesignal) == "function" then firesignal(btn.MouseButton1Click) end
+						hxFireSignal(btn.MouseButton1Click)
 					end)
 					if VIM then
 						pcall(function()
@@ -8089,9 +8538,9 @@ do
     if type(hookmetamethod) == "function" and type(newcclosure) == "function" then
         pcall(function()
             local oldNamecall
-            oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-                local method = getnamecallmethod()
-                if not checkcaller() and typeof(self) == "Instance" then
+            oldNamecall = hxHookMetamethod(game, "__namecall", hxWrapClosure(function(self, ...)
+                local method = hxGetNamecallMethod()
+                if not hxCheckCaller() and typeof(self) == "Instance" then
                     if method == "Play" then
                         local cls = self.ClassName
                         if (cls == "Sound" or cls == "AudioPlayer") and soundOn then
@@ -8119,8 +8568,8 @@ do
 
         pcall(function()
             local oldNewIndex
-            oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
-                if not checkcaller() and soundOn and typeof(self) == "Instance" then
+            oldNewIndex = hxHookMetamethod(game, "__newindex", hxWrapClosure(function(self, key, value)
+                if not hxCheckCaller() and soundOn and typeof(self) == "Instance" then
                     local cls = self.ClassName
                     if cls == "Sound" then
                         if key == "SoundId" then
@@ -8305,10 +8754,10 @@ local function SC_TriggerAction(line, snapRot)
     if snapRot and line and line.Parent then line.Rotation = snapRot end
     local action = SC_GetAction()
     if action and action.Parent then
-        if typeof(firesignal) == "function" then
-            pcall(function() firesignal(action.MouseButton1Down) end)
-        elseif action:IsA("GuiButton") then
-            pcall(function() action:Activate() end)
+        if not hxFireSignal(action.MouseButton1Down) then
+            if action:IsA("GuiButton") then
+                pcall(function() action:Activate() end)
+            end
         end
     end
     task.spawn(function()
@@ -8329,9 +8778,9 @@ local function installHook()
     SharedEnv.HanxGenSkillHooked = true
     local okHook = pcall(function()
         local oldNamecall
-        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-            local method = getnamecallmethod()
-            if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller()) then
+        oldNamecall = hxHookMetamethod(game, "__namecall", function(self, ...)
+            local method = hxGetNamecallMethod()
+            if method == "FireServer" and not hxCheckCaller() then
                 local sc = SharedEnv.HanxGenSkillSC
                 local st = sc and sc.State
                 if st and st.Enabled and st.Mode == "Instant" then
@@ -8340,21 +8789,21 @@ local function installHook()
                         if rName == "SkillCheckFailEvent" then
                             local valid = self.Parent and (self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent"))
                             if valid then
-                                if setnamecallmethod then pcall(setnamecallmethod, method) end
+                                hxSetNamecallMethod(method)
                                 return oldNamecall(valid, true)
                             end
                             return
                         elseif rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated" then
                             local args = { ... }
                             args[1] = true
-                            if setnamecallmethod then pcall(setnamecallmethod, method) end
+                            hxSetNamecallMethod(method)
                             return oldNamecall(self, table.unpack(args))
                         elseif rName == "KingScourgeHit" then
                             local args = { ... }
                             for i, v in ipairs(args) do
                                 if type(v) == "boolean" then args[i] = true end
                             end
-                            if setnamecallmethod then pcall(setnamecallmethod, method) end
+                            hxSetNamecallMethod(method)
                             return oldNamecall(self, table.unpack(args))
                         end
                     end
@@ -8496,8 +8945,8 @@ local function setMode(mode)
     resetSC()
 end
 
-getgenv().HanxGenSkill_SetEnabled = setEnabled
-getgenv().HanxGenSkill_SetMode = setMode
+SharedEnv.HanxGenSkill_SetEnabled = setEnabled
+SharedEnv.HanxGenSkill_SetMode = setMode
 
 	-- ===== Bridge hub (toggle, mode, speed, save/load) =====
 	local function setGenMode(mode)
@@ -9582,6 +10031,7 @@ local HanxFullVisuals = {
 
 	PlayerHighlights = {},
 	PlayerTags       = {},
+	PlayerMarkers    = {},
 	GenHighlights    = setmetatable({}, { __mode = "k" }),
 	GenLabels        = setmetatable({}, { __mode = "k" }),
 	CachedGenerators = {},
@@ -9594,6 +10044,7 @@ local HanxFullVisuals = {
 
 	CacheReady   = false,
 	Elapsed      = 0,
+	PlayerTick   = 0,
 	LastScan     = 0,
 	GenLastScan  = 0,
 	TrapLastScan = 0,
@@ -10121,6 +10572,10 @@ local function clearPlayerESP()
 		destroySafe(tag)
 		HanxFullVisuals.PlayerTags[plr] = nil
 	end
+	for plr, marker in pairs(HanxFullVisuals.PlayerMarkers) do
+		destroySafe(marker)
+		HanxFullVisuals.PlayerMarkers[plr] = nil
+	end
 end
 
 local function isBotCharacter(char)
@@ -10215,7 +10670,22 @@ local function updatePlayerESP(camPos)
 		if not char or not char.Parent then return end
 		local root = getCharacterRoot(char)
 		local hum = char:FindFirstChildOfClass("Humanoid")
-		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
+		if not root or not root:IsA("BasePart") then return end
+
+		-- Saat survivor digendong, game bisa mengubah state/Health sesaat.
+		-- ESP tetap tampil selama atribut carried/carrying aktif.
+		local carriedFlag = false
+		pcall(function()
+			carriedFlag = char:GetAttribute("IsCarried") == true
+				or char:GetAttribute("IsCarrying") == true
+				or char:GetAttribute("Carrying") == true
+				or char:GetAttribute("Carried") == true
+				or char:GetAttribute("Grabbed") == true
+				or (plrRef and (plrRef:GetAttribute("IsCarrying") == true
+					or plrRef:GetAttribute("Carrying") == true
+					or plrRef:GetAttribute("IsCarried") == true))
+		end)
+		if (not hum or hum.Health <= 0) and not carriedFlag then return end
 
 		local allowed = (killer and HanxFullVisuals.KillerEsp)
 			or ((not killer) and HanxFullVisuals.SurvivorEsp)
@@ -10241,6 +10711,55 @@ local function updatePlayerESP(camPos)
 		h.FillTransparency = HanxFullVisuals.OutlineOnly and 1 or (HanxFullVisuals.Transparency or 0.5)
 		h.OutlineTransparency = 0
 		h.Enabled = true
+
+		-- Penanda jarak jauh: kotak warna tim yang tetap jelas walau karakter
+		-- hanya beberapa piksel. Tetap tampil walau Highlight bentrok dengan
+		-- Highlight bawaan game atau bagian karakter dibuat transparan.
+		local marker = HanxFullVisuals.PlayerMarkers[key]
+		if not marker or not marker.Parent then
+			marker = Instance.new("BillboardGui")
+			marker.Name = "Hanx_Player_Marker"
+			marker.AlwaysOnTop = true
+			marker.LightInfluence = 0
+			marker.Active = false
+			marker.Size = UDim2.fromOffset(18, 24)
+			marker.Parent = char
+
+			local outer = Instance.new("Frame")
+			outer.Name = "MarkerBox"
+			outer.AnchorPoint = Vector2.new(0.5, 0.5)
+			outer.Position = UDim2.fromScale(0.5, 0.5)
+			outer.Size = UDim2.fromScale(1, 1)
+			outer.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+			outer.BackgroundTransparency = 0.35
+			outer.BorderSizePixel = 0
+			outer.ZIndex = 5
+			outer.Parent = marker
+			corner(outer, 6)
+
+			local core = Instance.new("Frame")
+			core.Name = "Core"
+			core.AnchorPoint = Vector2.new(0.5, 0.5)
+			core.Position = UDim2.fromScale(0.5, 0.5)
+			core.Size = UDim2.new(1, -4, 1, -4)
+			core.BackgroundColor3 = col
+			core.BackgroundTransparency = 0.05
+			core.BorderSizePixel = 0
+			core.ZIndex = 6
+			core.Parent = outer
+			corner(core, 4)
+
+			HanxFullVisuals.PlayerMarkers[key] = marker
+		end
+		marker.Adornee = root
+		marker.StudsOffset = Vector3.new(0, 0, 0)
+		local mScale = 1 + safeClamp((dist - 60) / 260, 0, 1) * 0.85
+		marker.Size = UDim2.fromOffset(math.floor(18 * mScale + 0.5), math.floor(24 * mScale + 0.5))
+		local markerOuter = marker:FindFirstChild("MarkerBox")
+		local markerCore = markerOuter and markerOuter:FindFirstChild("Core")
+		if markerCore and markerCore:IsA("Frame") then
+			markerCore.BackgroundColor3 = col
+		end
 
 		local tag = HanxFullVisuals.PlayerTags[key]
 		if not tag or not tag.Parent then
@@ -10346,6 +10865,8 @@ local function updatePlayerESP(camPos)
 			HanxFullVisuals.PlayerHighlights[key] = nil
 			destroySafe(HanxFullVisuals.PlayerTags[key])
 			HanxFullVisuals.PlayerTags[key] = nil
+			destroySafe(HanxFullVisuals.PlayerMarkers[key])
+			HanxFullVisuals.PlayerMarkers[key] = nil
 		end
 	end
 end
@@ -10454,16 +10975,21 @@ local function ensureVisualRuntime()
 	trackVisualConn(RunService.Heartbeat:Connect(function(dt)
 		if isVisualStale() then return end
 		HanxFullVisuals.Elapsed += dt
-		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.3 or 0.75) then return end
-		HanxFullVisuals.Elapsed = 0
-
-		local now = os.clock()
+		HanxFullVisuals.PlayerTick += dt
 		local cam = Workspace.CurrentCamera
 		local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local camPos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
 
-		updatePlayerESP(camPos)
+		-- ESP pemain/bot diperbarui lebih sering supaya aura killer tetap
+		-- mengikuti saat menggendong survivor; objek tetap pakai interval lama.
+		if HanxFullVisuals.PlayerTick >= (FeatureState.SlowMode and 0.5 or 0.25) then
+			HanxFullVisuals.PlayerTick = 0
+			updatePlayerESP(camPos)
+		end
+		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.3 or 0.75) then return end
+		HanxFullVisuals.Elapsed = 0
 
+		local now = os.clock()
 		if not root then return end
 
 		local anyObj = HanxFullVisuals.Pallet or HanxFullVisuals.Vault or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap or HanxFullVisuals.GeneratorEsp
@@ -10489,6 +11015,7 @@ end
 local function forceVisualRefresh()
 	ensureVisualRuntime()
 	HanxFullVisuals.Elapsed = 0
+	HanxFullVisuals.PlayerTick = 0
 	HanxFullVisuals.LastScan = 0
 	HanxFullVisuals.GenLastScan = 0
 	HanxFullVisuals.TrapLastScan = 0
@@ -11006,7 +11533,7 @@ Callbacks["Visuals / BearTrapESP"] = function(v)
 		clearAllBearTrapESP()
 	end
 end
-Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 1000) end
+Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 2000) end
 Callbacks["Visuals / ObjectDistance"] = function(v) HanxFullVisuals.Distance = safeClamp(tonumber(v) or 500, 50, 1000) end
 Callbacks["Visuals / FillTransparency"] = function(v) HanxFullVisuals.Transparency = safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
 Callbacks["Visuals / C_Survivor"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.SurvivorColor = c end end
@@ -11119,7 +11646,7 @@ local function buildVisuals()
 	addVisualSliderControl(vPlayer, {
 		Title = "Player Max Distance",
 		Min = 50,
-		Max = 1000,
+		Max = 2000,
 		Step = 25,
 		Default = HanxFullVisuals.PlayerMaxDist,
 		Suffix = "m",
@@ -11965,6 +12492,16 @@ local function buildMisc()
 	corner(artRing, 999)
 	stroke(artRing, Color3.fromRGB(220, 210, 255), 1, 0.72)
 	local coverIcon = addIcon(artSpin, "music", 15, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local artImage = make("ImageLabel", {
+		Name = "MusicArtworkImage",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromScale(0, 0),
+		Image = "",
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = 1,
+	}, artSpin)
 	local artDot = make("Frame", {
 		BackgroundColor3 = musicPal.Bright,
 		BackgroundTransparency = 0.15,
@@ -12371,27 +12908,20 @@ local function buildMisc()
 			BorderSizePixel = 0,
 			Text = "",
 		}, togRow)
-		if order == 1 then
-			chip.Position = UDim2.new(0, 0, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -3, 1, 0)
-		elseif order == 2 then
-			chip.Position = UDim2.new(1 / 3, 1, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
-		else
-			chip.Position = UDim2.new(2 / 3, 2, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
-		end
+		local seg = 1 / 4
+		chip.Position = UDim2.new((order - 1) * seg, (order == 1) and 0 or 1, 0, 0)
+		chip.Size = UDim2.new(seg, (order == 1 or order == 4) and -1 or -2, 1, 0)
 		corner(chip, 8)
 		local cStroke = stroke(chip, musicPal.Muted, 1, 0.35)
-		local ic = addIcon(chip, iconName, 10, musicPal.TextDim, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
+		local ic = addIcon(chip, iconName, 9, musicPal.TextDim, UDim2.new(0, 5, 0.5, 0), Vector2.new(0, 0.5))
 		local lbl = make("TextLabel", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 18, 0.5, 0),
-			Size = UDim2.new(1, -20, 0, 13),
+			Position = UDim2.new(0, 16, 0.5, 0),
+			Size = UDim2.new(1, -18, 0, 13),
 			Text = labelText,
 			TextColor3 = musicPal.TextDim,
-			TextSize = fsz(8.2),
+			TextSize = fsz(7.6),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -12404,7 +12934,7 @@ local function buildMisc()
 			end)
 			cStroke.Color = st and musicPal.Lavender or musicPal.Muted
 			cStroke.Transparency = st and 0.4 or 0.35
-			if ic then pcall(function() setIconGlyph(ic, iconName, 10, st and musicPal.Bright or musicPal.TextDim) end) end
+			if ic then pcall(function() setIconGlyph(ic, iconName, 9, st and musicPal.Bright or musicPal.TextDim) end) end
 			lbl.TextColor3 = st and musicPal.TextSoft or musicPal.TextDim
 		end
 		draw()
@@ -12433,8 +12963,9 @@ local function buildMisc()
 		end)
 	end
 	mkIconChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
-	mkIconChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
+	mkIconChip(2, "Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
 	mkIconChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
+	mkIconChip(4, "Shuffle", "shuffle", "Misc / MusicShuffle", function() return FeatureState.MusicShuffle == true end)
 
 	-- Palet gelap violet yang konsisten (satu gaya)
 	local function applyMusicStyle()
@@ -12460,6 +12991,35 @@ local function buildMisc()
 			coverGlow.BackgroundColor3 = musicPal.Lavender
 			playStroke.Color = musicPal.Bright
 		end)
+	end
+
+	-- Filter kategori musik
+	local musicFilter = "All"
+	local MUSIC_FILTERS = {
+		{ Label = "All", Groups = nil },
+		{ Label = "Trending", Groups = { "Trending English", "Trending Indonesia", "Viral TikTok" } },
+		{ Label = "English", Groups = { "Trending English" } },
+		{ Label = "Indonesia", Groups = { "Trending Indonesia", "Indonesian Pop" } },
+		{ Label = "Jawa", Groups = { "Javanese" } },
+		{ Label = "DJ", Groups = { "DJ Remix", "DJ Slow Bass", "DJ Breakbeat", "DJ TikTok", "Jedag Jedug", "Slow Bass", "Full Bass", "Breakbeat", "Funkot", "Koplo", "Hipdut" } },
+		{ Label = "TikTok", Groups = { "DJ TikTok", "Viral TikTok" } },
+		{ Label = "Phonk", Groups = { "Phonk" } },
+		{ Label = "EDM", Groups = { "EDM" } },
+		{ Label = "Rap", Groups = { "Hip-Hop & Rap" } },
+		{ Label = "R&B", Groups = { "R&B" } },
+		{ Label = "Lo-fi", Groups = { "Lo-fi" } },
+		{ Label = "Sad", Groups = { "Sad" } },
+		{ Label = "Chill", Groups = { "Chill", "Santai" } },
+		{ Label = "Throwback", Groups = { "Nostalgic", "Throwback" } },
+	}
+	local function musicFilterAllows(t)
+		if musicFilter == "All" then return true end
+		local def
+		for _, f in ipairs(MUSIC_FILTERS) do if f.Label == musicFilter then def = f; break end end
+		if not def or not def.Groups then return true end
+		local g = tostring(t.Group or "")
+		for _, name in ipairs(def.Groups) do if g == name then return true end end
+		return false
 	end
 
 	-- Baris pencarian + tombol tambah lagu (sheet tambah ID muncul di bawah, overlay)
@@ -12508,6 +13068,69 @@ local function buildMisc()
 	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
 	end))
+
+	-- Baris filter kategori (geser kiri/kanan)
+	local filterRow = make("ScrollingFrame", {
+		Name = "MusicFilters",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 18),
+		LayoutOrder = nextOrder(musicBody),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 0,
+		ClipsDescendants = true,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+	}, musicBody)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 4),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+	}, filterRow)
+	local filterBtns = {}
+	local function drawFilters()
+		for _, fb in ipairs(filterBtns) do
+			local sel = (fb.label == musicFilter)
+			pcall(function()
+				tween(fb.btn, { BackgroundColor3 = sel and musicPal.Muted or musicPal.Dark }, 0.12)
+			end)
+			fb.stroke.Color = sel and musicPal.Lavender or musicPal.Muted
+			fb.stroke.Transparency = sel and 0.25 or 0.45
+			fb.labelObj.TextColor3 = sel and musicPal.Bright or musicPal.TextDim
+		end
+	end
+	for i, f in ipairs(MUSIC_FILTERS) do
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = musicPal.Dark,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			Text = "",
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(12 + #f.Label * 6, 18),
+		}, filterRow)
+		corner(b, 9)
+		local st = stroke(b, musicPal.Muted, 1, 0.45)
+		local lb = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Text = f.Label,
+			TextColor3 = musicPal.TextDim,
+			TextSize = fsz(8.2),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextYAlignment = Enum.TextYAlignment.Center,
+		}, b)
+		filterBtns[#filterBtns + 1] = { btn = b, stroke = st, labelObj = lb, label = f.Label }
+		trackConn(b.MouseButton1Click:Connect(function()
+			musicFilter = f.Label
+			drawFilters()
+			if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+		end))
+	end
+	drawFilters()
 
 	-- Playlist: panel sendiri dengan header dan area scroll terpisah dari kontrol pemutar.
 	-- HANYA area daftar ini yang bisa di-scroll. Kontrol di atas tetap diam.
@@ -12760,24 +13383,22 @@ local function buildMisc()
 				Visible = false,
 			}, b)
 			corner(activeBar, 99)
-			local badge = make("TextLabel", {
+			local thumb = make("ImageLabel", {
+				Name = "TrackArtwork",
 				BackgroundColor3 = musicPal.Muted,
-				BackgroundTransparency = 0.1,
+				BackgroundTransparency = 0,
 				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(10, 11),
-				Size = UDim2.fromOffset(30, 18),
-				Text = isCustom and "ME" or "DJ",
-				TextColor3 = isCustom and musicPal.Lavender or musicPal.TextSoft,
-				TextSize = fsz(8),
-				Font = Enum.Font.GothamBold,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextYAlignment = Enum.TextYAlignment.Center,
+				Position = UDim2.fromOffset(9, 7),
+				Size = UDim2.fromOffset(26, 26),
+				Image = hanxMusicThumb(tr.Id, 64),
+				ScaleType = Enum.ScaleType.Crop,
 			}, b)
-			corner(badge, 6)
+			corner(thumb, 7)
+			stroke(thumb, musicPal.Lavender, 1, 0.55)
 			local rowTitle = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(46, 4),
-				Size = UDim2.new(1, -46 - rightPad - 62, 0, 15),
+				Position = UDim2.fromOffset(42, 4),
+				Size = UDim2.new(1, -42 - rightPad - 62, 0, 15),
 				Text = tostring(tr.Name),
 				TextColor3 = musicPal.TextSoft,
 				TextSize = fsz(10.2),
@@ -12785,11 +13406,13 @@ local function buildMisc()
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
+			local subTxt = grp
+			if tostring(tr.Artist or "") ~= "" then subTxt = tostring(tr.Artist) .. " \u{2022} " .. grp end
 			make("TextLabel", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(46, 21),
-				Size = UDim2.new(1, -46 - rightPad - 62, 0, 12),
-				Text = grp,
+				Position = UDim2.fromOffset(42, 21),
+				Size = UDim2.new(1, -42 - rightPad - 62, 0, 12),
+				Text = subTxt,
 				TextColor3 = musicPal.TextDim,
 				TextSize = fsz(8.2),
 				Font = Enum.Font.Gotham,
@@ -12808,7 +13431,7 @@ local function buildMisc()
 				TextXAlignment = Enum.TextXAlignment.Right,
 			}, b)
 			local rowScale = make("UIScale", { Scale = 1 }, b)
-			local row = { btn = b, tag = tag, title = rowTitle, strokeObj = bStroke, badge = badge, ref = refIdx, activeBar = activeBar, isActive = false, scale = rowScale }
+			local row = { btn = b, tag = tag, title = rowTitle, strokeObj = bStroke, thumb = thumb, ref = refIdx, activeBar = activeBar, isActive = false, scale = rowScale, isCustom = isCustom }
 			trackBtns[i] = row
 			trackRowConn(b.MouseButton1Click:Connect(function()
 				invokeCallback("Misc / MusicTrack", refIdx)
@@ -12864,13 +13487,16 @@ local function buildMisc()
 		q = string.match(q, "^%s*(.-)%s*$") or ""
 		local disp = {}
 		for i, t in ipairs(list) do
-			if q == "" or string.find(string.lower(tostring(t.Name)), q, 1, true) or string.find(string.lower(tostring(t.Group or "")), q, 1, true) then
-				disp[#disp + 1] = { Name = t.Name, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
+			if musicFilterAllows(t) then
+				local hay = string.lower(tostring(t.Name) .. " " .. tostring(t.Artist or "") .. " " .. tostring(t.Group or ""))
+				if q == "" or string.find(hay, q, 1, true) then
+					disp[#disp + 1] = { Name = t.Name, Artist = t.Artist, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
+				end
 			end
 		end
 		-- Bangun ulang daftar lagu hanya kalau isinya berubah (hemat, tidak flicker).
-		local parts = { q }
-		for i, t in ipairs(disp) do parts[i + 1] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Group) end
+		local parts = { musicFilter, q }
+		for i, t in ipairs(disp) do parts[i + 1] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Artist or "") .. "|" .. tostring(t.Group) end
 		local sig = table.concat(parts, ";")
 		if sig ~= trackSig then
 			trackSig = sig
@@ -12892,7 +13518,24 @@ local function buildMisc()
 		end)
 		if searchBox.PlaceholderText ~= phText then searchBox.PlaceholderText = phText end
 		titleLbl.Text = tr and tostring(tr.Name) or "Music"
-		kickerLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
+		if tr then
+			local artUrl = hanxMusicThumb(tr.Id, 150)
+			if artImage.Image ~= artUrl then artImage.Image = artUrl end
+			local artistTxt = tostring(tr.Artist or "")
+			local groupTxt = tostring(tr.Group or "")
+			if artistTxt ~= "" and groupTxt ~= "" then
+				kickerLbl.Text = string.upper(artistTxt .. "  \u{2022}  " .. groupTxt)
+			elseif artistTxt ~= "" then
+				kickerLbl.Text = string.upper(artistTxt)
+			elseif groupTxt ~= "" then
+				kickerLbl.Text = string.upper(groupTxt)
+			else
+				kickerLbl.Text = "HANX MUSIC"
+			end
+		else
+			if artImage.Image ~= "" then artImage.Image = "" end
+			kickerLbl.Text = "HANX MUSIC"
+		end
 		setMusicLabel(statusLbl, loading and "Loading..." or (paused and "Paused" or (on and "Now playing" or "Off")))
 		statusLbl.TextColor3 = loading and musicPal.Bright or ((playing or running) and playingColor or (paused and pausedColor or offColor))
 		setIconGlyph(playIcon, playing and "pause" or "play", 16, musicPal.Deep)
@@ -12918,9 +13561,8 @@ local function buildMisc()
 				row.strokeObj.Transparency = cur and 0.25 or 0.4
 			end
 			if row.title then row.title.TextColor3 = cur and Color3.fromRGB(246, 242, 255) or musicPal.TextSoft end
-			if row.badge then
-				row.badge.BackgroundColor3 = cur and musicPal.Lavender or musicPal.Muted
-				row.badge.TextColor3 = cur and musicPal.Deep or ((row.isCustom == true) and musicPal.Lavender or musicPal.TextSoft)
+			if row.thumb then
+				pcall(function() row.thumb.ImageTransparency = cur and 0 or 0.12 end)
 			end
 			if row.activeBar then row.activeBar.Visible = cur end
 			if cur and on and not loading and not playing then
@@ -13934,19 +14576,9 @@ HanxAutoParry = (function()
 			local ctl = mob and mob:FindFirstChild("Controls")
 			local btn = ctl and (ctl:FindFirstChild("Gui-mob") or ctl:FindFirstChild("action"))
 			if btn then
-				if type(firesignal) == "function" then
-					pcall(function() firesignal(btn.MouseButton1Down) end)
-					task.defer(function() pcall(function() firesignal(btn.MouseButton1Up) end) end)
+				if hxFireSignal(btn.MouseButton1Down) then
+					task.defer(function() hxFireSignal(btn.MouseButton1Up) end)
 					fired = true
-				elseif type(getconnections) == "function" then
-					for _, ev in ipairs({ "MouseButton1Down", "MouseButton1Up" }) do
-						local okC, cs = pcall(getconnections, btn[ev])
-						if okC and type(cs) == "table" then
-							for _, cn in ipairs(cs) do
-								pcall(function() cn:Fire(); fired = true end)
-							end
-						end
-					end
 				end
 			end
 		end)
@@ -14842,16 +15474,11 @@ HanxKillerTools = (function()
 			local flashlight = items and items:FindFirstChild("Flashlight")
 			local gotBlinded = flashlight and flashlight:FindFirstChild("GotBlinded")
 			if not (gotBlinded and gotBlinded:IsA("RemoteEvent")) then return end
-			local wrap = (type(newcclosure) == "function") and newcclosure or function(f) return f end
+			local wrap = hxWrapClosure
 			local original
-			original = hookmetamethod(game, "__namecall", wrap(function(self, ...)
-				if antiBlind.On and antiBlind.RoleKiller and rawequal(self, gotBlinded) and getnamecallmethod() == "FireServer" then
-					local isOurs = false
-					if type(checkcaller) == "function" then
-						local okC, res = pcall(checkcaller)
-						isOurs = okC and res == true
-					end
-					if not isOurs then return end
+			original = hxHookMetamethod(game, "__namecall", wrap(function(self, ...)
+				if antiBlind.On and antiBlind.RoleKiller and rawequal(self, gotBlinded) and hxGetNamecallMethod() == "FireServer" then
+					if not hxCheckCaller() then return end
 				end
 				return original(self, ...)
 			end))
@@ -16928,16 +17555,7 @@ HanxAutoRun = (function()
 			pressMode = "signal"
 		end
 		-- Cadangan terakhir: satu sinyal klik saja (tanpa Down/Up yang bisa nyangkut).
-		pcall(function()
-			if type(firesignal) == "function" then
-				firesignal(btn.MouseButton1Click)
-			elseif type(getconnections) == "function" then
-				local cs = getconnections(btn.MouseButton1Click)
-				for _, c in ipairs(cs) do
-					if c.Fire then pcall(c.Fire, c) end
-				end
-			end
-		end)
+		pcall(function() hxFireSignal(btn.MouseButton1Click) end)
 		return true
 	end
 
@@ -17170,8 +17788,8 @@ HanxAutoDodge = (function()
 			local mob = pg and pg:FindFirstChild("Survivor-mob")
 			local ctrl = mob and mob:FindFirstChild("Controls")
 			local btn = ctrl and ctrl:FindFirstChild("crouch")
-			if btn and typeof(firesignal) == "function" then
-				firesignal(btn.MouseButton1Click)
+			if btn then
+				hxFireSignal(btn.MouseButton1Click)
 			end
 		end)
 	end
@@ -18114,7 +18732,7 @@ local function buildSurvivor()
 				lbl.TextStrokeColor3 = Color3.fromRGB(20, 8, 35)
 				lbl.Parent = bb
 
-				local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+				local parent = hxGetGuiParent(CoreGui) or LP:FindFirstChildOfClass("PlayerGui")
 				if not parent then bb:Destroy(); return end
 				bb.Parent = parent
 				entry = { gui = bb, label = lbl, seq = 0 }
@@ -18165,7 +18783,7 @@ local function buildSurvivor()
 	local boxGui, boxFrame, boxCorners
 	local function ensureBoxGui()
 		if boxGui and boxGui.Parent then return true end
-		local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+		local parent = hxGetGuiParent(CoreGui) or LP:FindFirstChildOfClass("PlayerGui")
 		if not parent then return false end
 
 		local sg = Instance.new("ScreenGui")
@@ -18283,7 +18901,7 @@ local function buildSurvivor()
 	local fovGui, fovCircle
 	local function ensureFovGui()
 		if fovGui and fovGui.Parent then return true end
-		local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+		local parent = hxGetGuiParent(CoreGui) or LP:FindFirstChildOfClass("PlayerGui")
 		if not parent then return false end
 
 		local sg = Instance.new("ScreenGui")
@@ -18944,9 +19562,10 @@ local function buildSurvivor()
 		local function ncHook(self, ...)
 				-- Jalur cepat: saat hook tidak aktif / VIP mati, langsung teruskan tanpa pcall.
 				if not hookActive or busy or unloaded or not isVipActive() then
-					return callOld(self, getnamecallmethod(), ...)
+					return callOld(self, hxGetNamecallMethod(), ...)
 				end
-				local mOk, method = pcall(getnamecallmethod) -- [FIX] ditangkap paling awal
+				local method = hxGetNamecallMethod() -- [FIX] ditangkap paling awal
+				local mOk = method ~= nil
 				if not isTokenValid() then
 					return callOld(self, method, ...)
 				end
@@ -19012,7 +19631,7 @@ local function buildSurvivor()
 								end
 							end
 							end)
-							if getgenv().HANX_TOF_DEBUG then
+							if SharedEnv.HANX_TOF_DEBUG then
 								pcall(function()
 									print("[HANX TOF] remote:", self:GetFullName())
 									print("[HANX TOF] muzzle:", dbgFmt(aimOrigin), "aimPos:", dbgFmt(aimPos), "dir:", dbgFmt(dir))
@@ -19058,7 +19677,7 @@ local function buildSurvivor()
 			-- Jalur utama: hookmetamethod (aman di Arceus / Delta). Metatable mentah +
 			-- setreadonly sering memicu error "attempt to index nil" di layer protect mobile.
 			if type(hookmetamethod) == "function" then
-				local fnOld = hookmetamethod(game, "__namecall", ncHook)
+				local fnOld = hxHookMetamethod(game, "__namecall", ncHook)
 				if type(fnOld) == "function" then
 					callOld = makeCallOld(fnOld)
 					origNamecall, namecallViaHookMethod = fnOld, true
@@ -19069,7 +19688,7 @@ local function buildSurvivor()
 			end
 
 			if type(getrawmetatable) ~= "function" then return end
-			local mt = getrawmetatable(game)
+			local mt = hxGetRawMetatable(game)
 			if not mt or type(mt.__namecall) ~= "function" then return end
 			origNamecall, namecallViaHookMethod, namecallMt = mt.__namecall, false, mt
 			callOld = makeCallOld(origNamecall)
@@ -19091,7 +19710,7 @@ local function buildSurvivor()
 		local restored = false
 		if origNamecall then
 			if namecallViaHookMethod and type(hookmetamethod) == "function" then
-				restored = pcall(function() hookmetamethod(game, "__namecall", origNamecall) end)
+				restored = pcall(function() hxHookMetamethod(game, "__namecall", origNamecall) end)
 			end
 			if not restored and namecallMt then
 				local okR = pcall(function()
