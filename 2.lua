@@ -122,6 +122,22 @@ do
 	if not GUIParent then GUIParent = PlayerGui end
 end
 
+do
+local OLD_HANX_OBJECT_NAMES = {
+	["HANX_HUB_V4_MAIN"] = true,
+	["HANX_HUB_GUI"] = true,
+	["HanxRedeemToast"] = true,
+	["HanxHubV4_TOFSilentFOV"] = true,
+	["HanxHubV4_TOFTargetOverlay"] = true,
+	["HanxHub_FreeFovCircle"] = true,
+	["HanxHub_TofTargetBox"] = true,
+	["HanxHub_TofHitTag"] = true,
+}
+
+local function isOldHanxObject(name)
+	return OLD_HANX_OBJECT_NAMES[name] == true
+end
+
 local function purgeOldGui()
 	local targets = { PlayerGui, CoreGui }
 	if GUIParent and not table.find(targets, GUIParent) then
@@ -130,14 +146,7 @@ local function purgeOldGui()
 	for _, container in ipairs(targets) do
 		pcall(function()
 			for _, obj in ipairs(container:GetChildren()) do
-				if obj.Name == "HANX_HUB_V4_MAIN"
-					or obj.Name == "HANX_HUB_GUI"
-					or obj.Name == "HanxRedeemToast"
-					or obj.Name == "HanxHubV4_TOFSilentFOV"
-					or obj.Name == "HanxHubV4_TOFTargetOverlay"
-					or obj.Name == "HanxHub_FreeFovCircle"
-					or obj.Name == "HanxHub_TofTargetBox"
-					or obj.Name == "HanxHub_TofHitTag" then
+				if isOldHanxObject(obj.Name) then
 					pcall(function() obj:Destroy() end)
 				end
 			end
@@ -145,81 +154,318 @@ local function purgeOldGui()
 	end
 end
 purgeOldGui()
+end
 
--- [SPLASH] Notifikasi loading modern (bukan layar penuh), hilang sendiri saat menu siap.
+-- [SPLASH] Loading screen modern sebelum GUI hub muncul.
 local HanxSplashGui
+local HanxSplashCloseApi = nil
 pcall(function()
 	if not GUIParent then return end
+	local TweenService = game:GetService("TweenService")
+	local BG = Color3.fromRGB(4, 4, 9)
+	local TOP = Color3.fromRGB(34, 30, 60)
+	local BOT = Color3.fromRGB(12, 11, 22)
+	local CONTROL = Color3.fromRGB(52, 47, 88)
+	local TRACK = Color3.fromRGB(64, 58, 104)
+	local STROKE = Color3.fromRGB(150, 138, 230)
+	local ACCENT = Color3.fromRGB(128, 116, 220)
+	local ACCENT_HI = Color3.fromRGB(176, 158, 255)
+	local ACCENT_DEEP = Color3.fromRGB(88, 76, 170)
+	local MUTED = Color3.fromRGB(200, 196, 235)
+	local DIM = Color3.fromRGB(150, 146, 196)
+	local WHITE_C = Color3.fromRGB(255, 255, 255)
+	local CW, CH = 320, 232
+
+	local function tw(obj, info, props)
+		return TweenService:Create(obj, info, props)
+	end
+
 	local sg = Instance.new("ScreenGui")
 	sg.Name = "HanxHubSplash"
 	sg.IgnoreGuiInset = true
 	sg.ResetOnSpawn = false
-	sg.DisplayOrder = 999
+	sg.DisplayOrder = 1000
+
+	local root = Instance.new("CanvasGroup")
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = BG
+	root.BackgroundTransparency = 0.12
+	root.BorderSizePixel = 0
+	root.GroupTransparency = 1
+	root.Parent = sg
+
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(CW, CH)
+	holder.BackgroundTransparency = 1
+	holder.Parent = root
+	local fitScale = Instance.new("UIScale")
+	fitScale.Parent = holder
+	local function fitToScreen()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+		local s = math.min(vp.X * 0.7 / CW, vp.Y * 0.5 / CH, 1)
+		fitScale.Scale = math.clamp(s, 0.6, 1)
+	end
+	fitToScreen()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
+	end
+
 	local card = Instance.new("Frame")
-	card.Name = "Card"
-	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.Position = UDim2.new(0.5, 0, 0, 22)
-	card.Size = UDim2.fromOffset(300, 62)
-	card.BackgroundColor3 = Color3.fromRGB(11, 7, 22)
-	card.BackgroundTransparency = 0.08
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	card.BorderSizePixel = 0
-	card.Parent = sg
-	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 16); cc.Parent = card
-	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(112, 102, 176); st.Thickness = 1; st.Transparency = 0.55; st.Parent = card
-	local bar = Instance.new("Frame")
-	bar.Name = "Accent"
-	bar.Position = UDim2.new(0, 14, 0, 14)
-	bar.Size = UDim2.fromOffset(4, 34)
-	bar.BackgroundColor3 = Color3.fromRGB(132, 120, 196)
-	bar.BorderSizePixel = 0
-	bar.Parent = card
-	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = bar
-	local grad = Instance.new("UIGradient"); grad.Rotation = 90; grad.Color = ColorSequence.new(Color3.fromRGB(150, 138, 206), Color3.fromRGB(196, 178, 132)); grad.Parent = bar
-	local lb = Instance.new("TextLabel")
-	lb.Position = UDim2.new(0, 30, 0, 11)
-	lb.Size = UDim2.new(1, -44, 0, 20)
-	lb.BackgroundTransparency = 1
-	lb.Font = Enum.Font.GothamBold
-	lb.TextSize = 15
-	lb.TextXAlignment = Enum.TextXAlignment.Left
-	lb.TextColor3 = Color3.fromRGB(245, 240, 255)
-	lb.Text = "HANX HUB"
-	lb.Parent = card
+	card.ClipsDescendants = true
+	card.Parent = holder
+	local cardScale = Instance.new("UIScale")
+	cardScale.Scale = 0.94
+	cardScale.Parent = card
+	local cardCorner = Instance.new("UICorner"); cardCorner.CornerRadius = UDim.new(0, 22); cardCorner.Parent = card
+	local cardGrad = Instance.new("UIGradient")
+	cardGrad.Rotation = 90
+	cardGrad.Color = ColorSequence.new(TOP, BOT)
+	cardGrad.Parent = card
+	local cardStroke = Instance.new("UIStroke")
+	cardStroke.Color = STROKE
+	cardStroke.Transparency = 0.1
+	cardStroke.Thickness = 1.2
+	cardStroke.Parent = card
+	local strokeGrad = Instance.new("UIGradient")
+	strokeGrad.Rotation = 45
+	strokeGrad.Color = ColorSequence.new(ACCENT_HI, Color3.fromRGB(60, 54, 110), ACCENT_HI)
+	strokeGrad.Parent = cardStroke
+
+	-- glow ungu di pojok atas
+	local glow = Instance.new("Frame")
+	glow.AnchorPoint = Vector2.new(0.5, 0)
+	glow.Position = UDim2.new(0.5, 0, 0, 0)
+	glow.Size = UDim2.new(1, 0, 0, 130)
+	glow.BackgroundColor3 = ACCENT
+	glow.BackgroundTransparency = 0.7
+	glow.BorderSizePixel = 0
+	glow.Parent = card
+	local glowFade = Instance.new("UIGradient")
+	glowFade.Rotation = 90
+	glowFade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	glowFade.Parent = glow
+
+	-- badge versi di pojok kanan atas
+	local badge = Instance.new("TextLabel")
+	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Position = UDim2.new(1, -14, 0, 14)
+	badge.Size = UDim2.fromOffset(34, 18)
+	badge.BackgroundColor3 = CONTROL
+	badge.BackgroundTransparency = 0.2
+	badge.BorderSizePixel = 0
+	badge.Font = Enum.Font.GothamBold
+	badge.TextSize = 8
+	badge.TextColor3 = MUTED
+	badge.Text = "V4"
+	badge.Parent = card
+	local badgeCorner = Instance.new("UICorner"); badgeCorner.CornerRadius = UDim.new(1, 0); badgeCorner.Parent = badge
+
+	-- logo dengan kotak
+	local logoBox = Instance.new("Frame")
+	logoBox.AnchorPoint = Vector2.new(0.5, 0)
+	logoBox.Position = UDim2.new(0.5, 0, 0, 14)
+	logoBox.Size = UDim2.fromOffset(84, 84)
+	logoBox.BackgroundColor3 = Color3.fromRGB(26, 22, 48)
+	logoBox.BorderSizePixel = 0
+	logoBox.ClipsDescendants = true
+	logoBox.Parent = card
+	local logoCorner = Instance.new("UICorner"); logoCorner.CornerRadius = UDim.new(0, 22); logoCorner.Parent = logoBox
+	local logoStroke = Instance.new("UIStroke")
+	logoStroke.Color = ACCENT_HI
+	logoStroke.Transparency = 0.35
+	logoStroke.Parent = logoBox
+
+	local logo = Instance.new("ImageLabel")
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.fromScale(0.5, 0.5)
+	logo.Size = UDim2.fromScale(1, 1)
+	logo.BackgroundTransparency = 1
+	logo.Image = HANX_ASSETS.logo_id
+	logo.ScaleType = Enum.ScaleType.Crop
+	logo.Parent = logoBox
+	local logoImgCorner = Instance.new("UICorner"); logoImgCorner.CornerRadius = UDim.new(0, 22); logoImgCorner.Parent = logo
+
+	local title = Instance.new("TextLabel")
+	title.Position = UDim2.new(0, 0, 0, 108)
+	title.Size = UDim2.new(1, 0, 0, 22)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 17
+	title.TextColor3 = WHITE_C
+	title.TextTransparency = 1
+	title.Text = "HANX HUB"
+	title.Parent = card
+
 	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 30, 0, 31)
-	sub.Size = UDim2.new(1, -44, 0, 16)
+	sub.Position = UDim2.new(0, 0, 0, 130)
+	sub.Size = UDim2.new(1, 0, 0, 14)
 	sub.BackgroundTransparency = 1
-	sub.Font = Enum.Font.Gotham
-	sub.TextSize = 12
-	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.TextColor3 = Color3.fromRGB(168, 152, 208)
-	sub.Text = "Loading..."
+	sub.Font = Enum.Font.GothamMedium
+	sub.TextSize = 10
+	sub.TextColor3 = MUTED
+	sub.TextTransparency = 1
+	sub.Text = "Loading your toolkit"
 	sub.Parent = card
+
+	-- tiga chip tahap
+	local chipNames = { "CORE", "MODULES", "UI" }
+	local chips = {}
+	local chipW, chipGap = 82, 8
+	local chipStart = (CW - (#chipNames * chipW + (#chipNames - 1) * chipGap)) / 2
+	for i, name in ipairs(chipNames) do
+		local chip = Instance.new("Frame")
+		chip.Position = UDim2.fromOffset(chipStart + (i - 1) * (chipW + chipGap), 156)
+		chip.Size = UDim2.fromOffset(chipW, 20)
+		chip.BackgroundColor3 = ACCENT_HI
+		chip.BackgroundTransparency = 1
+		chip.BorderSizePixel = 0
+		chip.Parent = card
+		local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(1, 0); cc.Parent = chip
+		local cstroke = Instance.new("UIStroke")
+		cstroke.Color = STROKE
+		cstroke.Transparency = 0.35
+		cstroke.Parent = chip
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 8
+		lbl.TextColor3 = DIM
+		lbl.TextTransparency = 1
+		lbl.Text = name
+		lbl.Parent = chip
+		chips[i] = { frame = chip, label = lbl, stroke = cstroke }
+	end
+	local function setChip(idx)
+		for i, c in ipairs(chips) do
+			local on = i <= idx
+			tw(c.frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { BackgroundTransparency = on and 0 or 1 }):Play()
+			tw(c.stroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Transparency = on and 1 or 0.35 }):Play()
+			tw(c.label, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { TextColor3 = on and Color3.fromRGB(14, 12, 28) or DIM }):Play()
+		end
+	end
+
+	-- bar progres
 	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 30, 1, -8)
-	track.Size = UDim2.new(1, -44, 0, 2)
-	track.BackgroundColor3 = Color3.fromRGB(40, 28, 70)
+	track.Position = UDim2.new(0, 24, 0, 192)
+	track.Size = UDim2.new(1, -48, 0, 5)
+	track.BackgroundColor3 = TRACK
+	track.BackgroundTransparency = 1
 	track.BorderSizePixel = 0
+	track.ClipsDescendants = true
 	track.Parent = card
 	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(132, 120, 186)
+	fill.Size = UDim2.fromScale(0.02, 1)
+	fill.BackgroundColor3 = ACCENT
 	fill.BorderSizePixel = 0
 	fill.Parent = track
 	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
-	local fg = Instance.new("UIGradient"); fg.Color = ColorSequence.new(Color3.fromRGB(132, 120, 196), Color3.fromRGB(196, 178, 132)); fg.Parent = fill
+	local fg = Instance.new("UIGradient")
+	fg.Color = ColorSequence.new(ACCENT_DEEP, ACCENT_HI)
+	fg.Parent = fill
+	local tip = Instance.new("Frame")
+	tip.AnchorPoint = Vector2.new(0.5, 0.5)
+	tip.Position = UDim2.new(1, 0, 0.5, 0)
+	tip.Size = UDim2.fromOffset(7, 7)
+	tip.BackgroundColor3 = WHITE_C
+	tip.BorderSizePixel = 0
+	tip.Parent = fill
+	local tipCorner = Instance.new("UICorner"); tipCorner.CornerRadius = UDim.new(1, 0); tipCorner.Parent = tip
+
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.Position = UDim2.new(0, 24, 0, 206)
+	statusLbl.Size = UDim2.new(1, -90, 0, 12)
+	statusLbl.BackgroundTransparency = 1
+	statusLbl.Font = Enum.Font.GothamMedium
+	statusLbl.TextSize = 9
+	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statusLbl.TextColor3 = MUTED
+	statusLbl.TextTransparency = 1
+	statusLbl.Text = "Preparing interface"
+	statusLbl.Parent = card
+
+	local pct = Instance.new("TextLabel")
+	pct.Position = UDim2.new(1, -64, 0, 206)
+	pct.Size = UDim2.fromOffset(40, 12)
+	pct.BackgroundTransparency = 1
+	pct.Font = Enum.Font.GothamBold
+	pct.TextSize = 9
+	pct.TextXAlignment = Enum.TextXAlignment.Right
+	pct.TextColor3 = WHITE_C
+	pct.TextTransparency = 1
+	pct.Text = "0%"
+	pct.Parent = card
+
 	sg.Parent = GUIParent
 	HanxSplashGui = sg
+
+	-- masuk: kartu naik, lalu elemen muncul bertahap
+	pcall(function()
+		tw(root, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
+		tw(cardScale, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		tw(badge, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.1), { BackgroundTransparency = 0.2 }):Play()
+		tw(title, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.12), { TextTransparency = 0 }):Play()
+		tw(sub, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.2), { TextTransparency = 0 }):Play()
+		tw(track, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { BackgroundTransparency = 0 }):Play()
+		tw(statusLbl, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0 }):Play()
+		tw(pct, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0 }):Play()
+		for i, c in ipairs(chips) do
+			tw(c.stroke, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.06), { Transparency = 0.35 }):Play()
+			tw(c.label, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.06), { TextTransparency = 0 }):Play()
+		end
+	end)
+
+	local closed = false
+	local function closeSplash()
+		if closed then return end
+		closed = true
+		if not sg or not sg.Parent then return end
+		pcall(function()
+			tw(cardScale, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.95 }):Play()
+			tw(root, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
+		end)
+		task.delay(0.32, function()
+			if HanxSplashGui == sg then HanxSplashGui = nil end
+			pcall(function() sg:Destroy() end)
+		end)
+	end
+	HanxSplashCloseApi = closeSplash
+
+	-- satu sumber waktu untuk bar, persen, status, dan chip: selalu sinkron
+	local DUR = 1.8
 	task.spawn(function()
-		local dots = 0
-		while sg.Parent do
-			dots = (dots % 3) + 1
-			sub.Text = "Loading" .. string.rep(".", dots)
-			TweenService:Create(fill, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
-			task.wait(1.2)
-			if not sg.Parent then break end
-			fill.Size = UDim2.fromScale(0, 1)
+		local startT = os.clock()
+		local lastPct, lastStage = -1, 0
+		while not closed and sg.Parent do
+			local t = math.clamp((os.clock() - startT) / DUR, 0, 1)
+			local eased = 1 - (1 - t) ^ 4
+			fill.Size = UDim2.fromScale(math.max(0.02, eased), 1)
+			local pv = math.floor(eased * 100)
+			if pv ~= lastPct then
+				lastPct = pv
+				pct.Text = pv .. "%"
+			end
+			local stage = t < 0.4 and 1 or (t < 0.75 and 2 or 3)
+			if stage ~= lastStage then
+				lastStage = stage
+				setChip(stage)
+				statusLbl.Text = (stage == 1 and "Preparing interface") or (stage == 2 and "Building menu") or "Almost ready"
+			end
+			if t >= 1 then break end
+			task.wait(0.05)
+		end
+		if not closed and sg.Parent then
+			fill.Size = UDim2.fromScale(1, 1)
+			pct.Text = "100%"
+			statusLbl.Text = "Ready!"
+			setChip(3)
 		end
 	end)
 end)
@@ -340,6 +586,8 @@ local FeatureState = {
 	CamDBDLean         = 0.35,
 	CamDBDDelay        = 20,
 	CamDBDFreeCursor   = false,
+	CamZoomOut         = false,
+	CamZoomOutDistance = 80,
 	CamDBDV2           = false,
 	CamDBDV2Distance   = 13,
 	CamDBDV2Height     = 4.2,
@@ -354,8 +602,9 @@ local FeatureState = {
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	GenSkill           = false,
-	GenSkillMode       = "Legit",
+	GenSkillMode       = "Normal",
 	GenSkillSpeed      = 1,
+	GenSoundMode       = "DBD",
 	AutoPallet         = false,
 	AutoPalletDistance = 9,
 	VaultEnabled       = false,
@@ -402,14 +651,12 @@ local FeatureState = {
 	TofVipPingComp      = 60,
 	TofVipDropComp      = 100,
 	SkipLoading        = false,
-	AutoParryFreeEnable = false,
-	AutoParryFreeRange  = 5,
-	AutoParryFreeTiming = 150,
-	AutoParryVipEnable  = false,
-	AutoParryVipRange   = 5,
-	AutoParryVipTiming  = 150,
-	AutoParryVipHitbox  = false,
-	AutoParryVipPing    = 0,
+	InvisVipEnable      = false,
+	InvisGhost          = true,
+	InvisAlpha          = 55,
+	InvisSpeed          = 110,
+	InvisLock           = false,
+	InvisFloat          = true,
 	NoFallDamage            = false,
 	AntiSlowVault           = false,
 	FakePerksEnable         = false,
@@ -536,7 +783,9 @@ local ICON_GLYPHS = {
 	["rotate-ccw"] = "↺", copy = "⎘", crosshair = "⊕", home = "⌂", settings = "⚙",
 	user = "👤", heart = "♥", star = "★", info = "ℹ", check = "✓", chevron = "›",
 	["chevron-down"] = "▾", ["chevron-up"] = "▴", ["chevron-left"] = "◂", ["chevron-right"] = "▸",
-	["mouse-pointer"] = "➤",
+	["mouse-pointer"] = "➤", music = "♪", play = "▶", pause = "⏸",
+	["skip-back"] = "⏮", ["skip-forward"] = "⏭", shuffle = "⇄", ["repeat"] = "↻",
+	["repeat-1"] = "↻¹", trash = "🗑", ["refresh-cw"] = "↻", ["volume-2"] = "🔊",
 }
 local function glyphFor(name)
 	local n = tostring(name or ""):lower()
@@ -987,22 +1236,23 @@ do
 			CamDBDV2PitchMin = safeClamp(tonumber(FeatureState.CamDBDV2PitchMin) or -0.55, -1.2, 0),
 			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
 			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
+			CamZoomOut = FeatureState.CamZoomOut == true,
+			CamZoomOutDistance = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 10, 500),
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			GenSkill = FeatureState.GenSkill == true,
-			GenSkillMode = (FeatureState.GenSkillMode == "Instant") and "Instant" or "Legit",
+			GenSkillMode = (function(m) if m == "Instant" then return "Instant" elseif m == "Normal" then return "Normal" else return "Perfect" end end)(FeatureState.GenSkillMode),
 			GenSkillSpeed = safeClamp(math.floor((tonumber(FeatureState.GenSkillSpeed) or 1) + 0.5), 1, 3),
+			GenSoundMode = (FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
 			AutoPallet = FeatureState.AutoPallet == true,
 			AutoPalletDistance = safeClamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60),
-			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
-			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
-			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
-			AutoParryVipEnable = FeatureState.AutoParryVipEnable == true,
-			AutoParryVipRange = safeClamp(tonumber(FeatureState.AutoParryVipRange) or 5, 1, 30),
-			AutoParryVipTiming = safeClamp(tonumber(FeatureState.AutoParryVipTiming) or 150, 0, 400),
-			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
-			AutoParryVipPing = safeClamp(tonumber(FeatureState.AutoParryVipPing) or 0, 0, 150),
+			InvisVipEnable = FeatureState.InvisVipEnable == true,
+			InvisGhost = FeatureState.InvisGhost ~= false,
+			InvisAlpha = safeClamp(math.floor((tonumber(FeatureState.InvisAlpha) or 55) + 0.5), 0, 90),
+			InvisSpeed = safeClamp(math.floor((tonumber(FeatureState.InvisSpeed) or 110) + 0.5), 100, 200),
+			InvisLock = FeatureState.InvisLock == true,
+			InvisFloat = FeatureState.InvisFloat ~= false,
 			NoFallDamage = FeatureState.NoFallDamage == true,
 			AntiSlowVault = FeatureState.AntiSlowVault == true,
 			FakePerksEnable = FeatureState.FakePerksEnable == true,
@@ -1017,6 +1267,19 @@ do
 			AutoDodgeCrouchHold = safeClamp(tonumber(FeatureState.AutoDodgeCrouchHold) or 1.2, 0.2, 4),
 			AutoDodgeSpearStep = safeClamp(tonumber(FeatureState.AutoDodgeSpearStep) or 8, 3, 20),
 			AutoDodgeSpearHold = safeClamp(tonumber(FeatureState.AutoDodgeSpearHold) or 1, 0.3, 3),
+			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
+			AutoParryFreeRing = FeatureState.AutoParryFreeRing ~= false,
+			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 9, 1, 30),
+			AutoParryFreeRangeAuto = FeatureState.AutoParryFreeRangeAuto ~= false,
+			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 0, 0, 400),
+			AutoParryFreeTimingAuto = FeatureState.AutoParryFreeTimingAuto ~= false,
+			AutoParryVipEnable = FeatureState.AutoParryVipEnable == true,
+			AutoParryVipRange = safeClamp(tonumber(FeatureState.AutoParryVipRange) or 9, 1, 30),
+			AutoParryVipRangeAuto = FeatureState.AutoParryVipRangeAuto ~= false,
+			AutoParryVipTiming = safeClamp(tonumber(FeatureState.AutoParryVipTiming) or 0, 0, 400),
+			AutoParryVipTimingAuto = FeatureState.AutoParryVipTimingAuto ~= false,
+			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
+			AutoParryVipMode = (FeatureState.AutoParryVipMode == "Aman" or FeatureState.AutoParryVipMode == "Agresif") and FeatureState.AutoParryVipMode or "Seimbang",
 			Visuals = (function()
 				local hv = SharedEnv.HanxFullVisuals
 				if type(hv) ~= "table" then return nil end
@@ -1037,6 +1300,8 @@ do
 					Vault = hv.Vault == true,
 					SCP = hv.SCP == true,
 					BearTrap = hv.BearTrap == true,
+					GiftEsp = hv.GiftEsp == true,
+					GiftColor = col(hv.GiftColor),
 					Distance = tonumber(hv.Distance) or 500,
 					Transparency = tonumber(hv.Transparency) or 0.7,
 					SurvivorColor = col(hv.SurvivorColor),
@@ -1238,24 +1503,26 @@ do
 		FeatureState.CamDBDV2PitchMin = safeClamp(tonumber(data.CamDBDV2PitchMin) or -0.55, -1.2, 0)
 		FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(data.CamDBDV2PitchMax) or 0.45, 0, 1.2)
 		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
+		FeatureState.CamZoomOut = (data.CamZoomOut == true)
+		FeatureState.CamZoomOutDistance = safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
+		if FeatureState.CamZoomOut then FeatureState.CamDBD = false; FeatureState.CamDBDV2 = false end
 		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
 		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang : Legit | Instant
-		FeatureState.GenSkillMode = (string.upper(tostring(data.GenSkillMode or "Legit")) == "INSTANT") and "Instant" or "Legit"
+		FeatureState.GenSkillMode = (function(m) m = string.upper(tostring(m or "PERFECT")) if m == "INSTANT" then return "Instant" elseif m == "NORMAL" then return "Normal" else return "Perfect" end end)(data.GenSkillMode)
 		FeatureState.GenSkill = (data.GenSkill == true)
 		FeatureState.GenSkillSpeed = safeClamp(math.floor((tonumber(data.GenSkillSpeed) or 1) + 0.5), 1, 3)
+		FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
 		FeatureState.AutoPallet = (data.AutoPallet == true)
 		FeatureState.AutoPalletDistance = safeClamp(tonumber(data.AutoPalletDistance) or 9, 5, 60)
-		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
-		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
-		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
-		FeatureState.AutoParryVipEnable = vip and (data.AutoParryVipEnable == true) or false
-		FeatureState.AutoParryVipRange = safeClamp(tonumber(data.AutoParryVipRange) or 5, 1, 30)
-		FeatureState.AutoParryVipTiming = safeClamp(tonumber(data.AutoParryVipTiming) or 150, 0, 400)
-		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
-		FeatureState.AutoParryVipPing = safeClamp(tonumber(data.AutoParryVipPing) or 0, 0, 150)
+		FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
+		FeatureState.InvisGhost = (data.InvisGhost ~= false)
+		FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(data.InvisAlpha) or 55) + 0.5), 0, 90)
+		FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(data.InvisSpeed) or 110) + 0.5), 100, 200)
+		FeatureState.InvisLock = (data.InvisLock == true)
+		FeatureState.InvisFloat = (data.InvisFloat ~= false)
 		FeatureState.NoFallDamage = (data.NoFallDamage == true)
 		FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
 		FeatureState.FakePerksEnable = (data.FakePerksEnable == true)
@@ -1270,6 +1537,34 @@ do
 		FeatureState.AutoDodgeCrouchHold = safeClamp(tonumber(data.AutoDodgeCrouchHold) or 1.2, 0.2, 4)
 		FeatureState.AutoDodgeSpearStep = safeClamp(tonumber(data.AutoDodgeSpearStep) or 8, 3, 20)
 		FeatureState.AutoDodgeSpearHold = safeClamp(tonumber(data.AutoDodgeSpearHold) or 1, 0.3, 3)
+
+		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
+		FeatureState.AutoParryFreeRing = (data.AutoParryFreeRing ~= false)
+		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 9, 1, 30)
+		FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
+		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
+		FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
+		FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		FeatureState.AutoParryVipRange = safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
+		FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
+		FeatureState.AutoParryVipTiming = safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
+		FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
+		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
+		FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
+
+		invokeCallback("Survivor / AutoParryFreeRing", FeatureState.AutoParryFreeRing)
+		invokeCallback("Survivor / AutoParryFreeRange", FeatureState.AutoParryFreeRange)
+		invokeCallback("Survivor / AutoParryFreeRangeAuto", FeatureState.AutoParryFreeRangeAuto)
+		invokeCallback("Survivor / AutoParryFreeTiming", FeatureState.AutoParryFreeTiming)
+		invokeCallback("Survivor / AutoParryFreeTimingAuto", FeatureState.AutoParryFreeTimingAuto)
+		invokeCallback("Survivor / AutoParryVipRange", FeatureState.AutoParryVipRange)
+		invokeCallback("Survivor / AutoParryVipRangeAuto", FeatureState.AutoParryVipRangeAuto)
+		invokeCallback("Survivor / AutoParryVipTiming", FeatureState.AutoParryVipTiming)
+		invokeCallback("Survivor / AutoParryVipTimingAuto", FeatureState.AutoParryVipTimingAuto)
+		invokeCallback("Survivor / AutoParryVipHitbox", FeatureState.AutoParryVipHitbox)
+		invokeCallback("Survivor / AutoParryVipMode", FeatureState.AutoParryVipMode)
+		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable)
+		invokeCallback("Survivor / AutoParryVip", FeatureState.AutoParryVipEnable)
 
 		invokeCallback("Visuals / ESP", FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", FeatureState.KillerOutline)
@@ -1327,13 +1622,18 @@ do
 		invokeCallback("Misc / CamDBDV2PitchMax", FeatureState.CamDBDV2PitchMax)
 		invokeCallback("Misc / CamDBDV2FOV", FeatureState.CamDBDV2FOV)
 		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
+		invokeCallback("Misc / CamZoomOutDistance", FeatureState.CamZoomOutDistance)
+		invokeCallback("Misc / CamZoomOut", FeatureState.CamZoomOut)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		if FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
+		elseif FeatureState.GenSkillMode == "Normal" then
+			invokeCallback("Survivor / GenNormal", true)
 		else
-			invokeCallback("Survivor / GenLegit", true)
+			invokeCallback("Survivor / GenPerfect", true)
 		end
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
+		invokeCallback("Survivor / GenSoundMode", FeatureState.GenSoundMode)
 		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
 		invokeCallback("Survivor / AutoPalletDistance", FeatureState.AutoPalletDistance)
 		invokeCallback("Survivor / AutoPallet", FeatureState.AutoPallet)
@@ -1349,14 +1649,12 @@ do
 		invokeCallback("Survivor / MW1_Spam", tonumber(data.MW_V1_Spam) or 35)
 		invokeCallback("Survivor / MW1_Intensity", tonumber(data.MW_V1_Intensity) or 30)
 		invokeCallback("Survivor / MoonwalkV1", data.MW_V1 == true)
-		invokeCallback("Survivor / AutoParryFreeRange", FeatureState.AutoParryFreeRange)
-		invokeCallback("Survivor / AutoParryFreeTiming", FeatureState.AutoParryFreeTiming)
-		invokeCallback("Survivor / AutoParryVipRange", FeatureState.AutoParryVipRange)
-		invokeCallback("Survivor / AutoParryVipTiming", FeatureState.AutoParryVipTiming)
-		invokeCallback("Survivor / AutoParryVipHitbox", FeatureState.AutoParryVipHitbox)
-		invokeCallback("Survivor / AutoParryVipPing", FeatureState.AutoParryVipPing)
-		invokeCallback("Survivor / AutoParryVip", vip and FeatureState.AutoParryVipEnable == true)
-		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
+		invokeCallback("Survivor / InvisGhost", FeatureState.InvisGhost)
+		invokeCallback("Survivor / InvisAlpha", FeatureState.InvisAlpha)
+		invokeCallback("Survivor / InvisSpeed", FeatureState.InvisSpeed)
+		invokeCallback("Survivor / InvisLock", FeatureState.InvisLock)
+		invokeCallback("Survivor / InvisFloat", FeatureState.InvisFloat)
+		invokeCallback("Survivor / InvisVip", FeatureState.InvisVipEnable)
 		invokeCallback("Survivor / NoFallDamage", FeatureState.NoFallDamage == true)
 		invokeCallback("Survivor / AntiSlowVault", FeatureState.AntiSlowVault == true)
 		invokeCallback("Survivor / FP_Cooldown", FeatureState.FakePerkCooldown)
@@ -1419,7 +1717,7 @@ do
 				end
 				return nil
 			end
-			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 1000))
+			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 2000))
 			invokeCallback("Visuals / ObjectDistance", safeClamp(tonumber(viz.Distance) or 500, 50, 1000))
 			invokeCallback("Visuals / FillTransparency", safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95))
 			local c1 = toCol(viz.SurvivorColor); if c1 then invokeCallback("Visuals / C_Survivor", c1) end
@@ -1433,11 +1731,13 @@ do
 			invokeCallback("Visuals / StatusHooks", viz.ShowStatusHooks == true)
 			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly ~= false)
 			invokeCallback("Visuals / ShowGenProgress", viz.ShowGenProgress ~= false)
-			invokeCallback("Visuals / GeneratorESP", viz.GeneratorEsp == true)
+			invokeCallback("Visuals / GeneratorESP", true)
 			invokeCallback("Visuals / PalletESP", viz.Pallet == true)
 			invokeCallback("Visuals / VaultESP", viz.Vault == true)
 			invokeCallback("Visuals / SCPESP", viz.SCP == true)
 			invokeCallback("Visuals / BearTrapESP", viz.BearTrap == true)
+			local c8 = toCol(viz.GiftColor); if c8 then invokeCallback("Visuals / C_Gift", c8) end
+			invokeCallback("Visuals / GiftESP", viz.GiftEsp == true)
 			invokeCallback("Visuals / SurvivorESP", viz.SurvivorEsp == true)
 			invokeCallback("Visuals / KillerESP", viz.KillerEsp == true)
 		else
@@ -2435,7 +2735,6 @@ local LangState = { Code = "EN" }
 local ID_DICT = {
 	["Home"] = "Beranda", ["Visuals"] = "Visual", ["Misc"] = "Lainnya", ["Config"] = "Konfigurasi",
 	["Script information, links & redeem key"] = "Info script, link & redeem key",
-	["Player, killer & object ESP"] = "ESP player, killer & objek",
 	["Combat & killer tracking tools"] = "Alat tempur & pelacak killer",
 	["Save presets, multi load & auto load"] = "Simpan preset, multi load & auto load",
 	["OBJECTS"] = "OBJEK", ["KILLER COMBAT"] = "TEMPUR KILLER", ["KILLER TRACKING"] = "PELACAK KILLER",
@@ -2447,9 +2746,7 @@ local ID_DICT = {
 	["Highlight generator"] = "Tandai generator", ["Highlight pallet"] = "Tandai pallet",
 	["Highlight vault"] = "Tandai vault", ["Highlight SCP objects"] = "Tandai objek SCP",
 	["Highlight bear trap"] = "Tandai bear trap",
-	["Anti kick idle • FREE"] = "Anti idle • FREE",
 	["Skip camera animation when joining map • VIP"] = "Lewati animasi kamera waktu masuk map • VIP",
-	["Copy UserId • FREE"] = "Salin UserId • FREE",
 	["Cincin ganda • anti fake • anti miss"] = "Ring ganda • anti fake • anti miss",
 	["Save Config"] = "Simpan Config", ["Load Config"] = "Muat Config",
 	["Reset Position"] = "Reset Posisi", ["Copy Link"] = "Salin Link", ["Copy User ID"] = "Salin User ID",
@@ -2459,7 +2756,6 @@ local ID_DICT = {
 	["Search features..."] = "Cari fitur...", ["Center GUI on screen"] = "Center GUI on screen",
 	["Status & Hooks"] = "Status & Hook", ["Anti AFK"] = "Anti AFK", 
 	["Extreme graphics low, FPS up • FREE"] = "Grafis turun ekstrem, FPS naik • FREE",
-	["Stabilize ping, less lag spike • FREE"] = "Stabilkan ping, kurangi spike • FREE",
 	["Loading..."] = "Memuat...", ["Loading"] = "Memuat",
 	["THANK YOU FOR USING HANX HUB"] = "TERIMA KASIH SUDAH PAKAI HANX HUB",
 	["Time: 00:00 | VIP: --:--"] = "Waktu: 00:00 | VIP: --:--",
@@ -2479,24 +2775,15 @@ local ID_DICT = {
 	["Silent Aim Butcher (Free)"] = "Silent Aim Butcher (Gratis)",
 	["Chain Throw auto aim • aim dasar"] = "Chain Throw auto aim • bidik dasar",
 	["Silent Veil (Free)"] = "Silent Veil (Gratis)",
-	["Auto aim spear throw • only inside FOV circle • anti zigzag"] = "Auto aim spear throw • only inside FOV circle • anti zigzag",
-	["Floating target lock • long range any direction • anti zigzag"] = "Floating target lock • long range any direction • anti zigzag",
 	["Terkunci"] = "Terkunci", ["Mode: terdekat"] = "Mode: terdekat", ["Mode: otomatis"] = "Mode: otomatis",
 	["Belum ada survivor"] = "Belum ada survivor", ["Lepas Kunci"] = "Lepas Kunci",
 	["SURVIVOR DI SERVER"] = "SURVIVOR DI SERVER", ["Daftar target gagal dimuat"] = "Daftar target gagal dimuat",
 	["Drop"] = "Drop", ["Target Marker"] = "Penanda Target", ["Target Line"] = "Garis Target",
 	["Target Box"] = "Kotak Target", ["Zigzag Brutal"] = "Zigzag Brutal", ["FOV Circle"] = "Lingkaran FOV",
 	["SHORTCUTS"] = "PINTASAN", ["PREMIUM SUITE"] = "PREMIUM SUITE",
-	["Auto Parry (Free)"] = "Auto Parry (Gratis)", ["Auto Parry (VIP)"] = "Auto Parry (VIP)",
-	["Auto parry when killer attacks • animation scanner"] = "Auto parry when killer attacks • animation scanner",
-	["Longer range • hitbox detect • extra ping offset"] = "Range lebih jauh • deteksi hitbox • offset ping",
-	["Parry Range"] = "Jarak Parry", ["Parry Timing"] = "Waktu Parry", ["Hitbox Detect"] = "Deteksi Hitbox",
-	["Extra Ping Offset"] = "Offset Ping Tambahan",
-	["Auto Parry (Free)"] = "Auto Parry (Gratis)",
 	["Show Indicator"] = "Tampilkan Indikator", ["Auto Face"] = "Auto Hadap",
 	["Only When Attacking"] = "Hanya Saat Menyerang", ["Range"] = "Distance",
 	["Survivor Tracker"] = "Pelacak Survivor",
-	["Full: prediction • range • speed • aim height"] = "Full: prediksi • jarak • kecepatan • tinggi bidik",
 	["Prediction"] = "Prediksi", ["Pred Multiplier"] = "Pengali Prediksi", ["Speed"] = "Kecepatan",
 	["Aim Height Offset"] = "Offset Tinggi Bidik",
 	["Deteksi maximal + pulse glow + ring jarak + smooth face"] = "Deteksi maksimal + pulse glow + ring jarak + hadap halus",
@@ -2505,14 +2792,10 @@ local ID_DICT = {
 	["Free Cursor"] = "Kursor Bebas", ["Camera DBD"] = "Kamera DBD",
 	["Camera DBD V2"] = "Kamera DBD V2",
 	["Auto Dodge Crouch"] = "Auto Dodge Crouch", ["Auto Dodge Spear"] = "Auto Dodge Spear",
-	["Auto crouch when killer plays attack animation • FREE"] = "Auto crouch when killer plays attack animation • FREE",
-	["Auto side step when Veil spear aims at you • FREE"] = "Auto side step when Veil spear aims at you • FREE",
 	["Crouch Range"] = "Jarak Crouch", ["Crouch Hold"] = "Tahan Crouch",
 	["Spear Step"] = "Geser Tombak", ["Spear Hold"] = "Tahan Geser",
 	["Config Name"] = "Nama Slot Config",
-	["Saved Slots (tap one to Load):"] = "Multi Load Slot (ketuk untuk muat):",
 	["Active slot: "] = "Slot aktif: ", ["Load active slot on start"] = "Slot auto load",
-	["Moonwalk glitch V2 + floating button • FREE"] = "Moonwalk glitch V2 + tombol melayang • FREE",
 	["Show Floating Button V2"] = "Tampilkan Tombol Melayang V2",
 	["Show Floating Button V1"] = "Tampilkan Tombol Melayang V1",
 	["V1 Spam Speed"] = "Kecepatan Spam V1", ["V1 Intensity"] = "Intensitas V1",
@@ -2530,7 +2813,6 @@ local ID_DICT = {
 	["Reach Extend"] = "Tambah Jangkauan", ["Ping Compensation"] = "Kompensasi Ping",
 	["Show VIP Dual Ring"] = "Tampilkan Dual Ring VIP",
 	["Killer Warning Icon"] = "Ikon Peringatan Killer",
-	["Anti Miss Dagger"] = "Anti Miss Dagger",
 	["High Ping Mode (100ms+)"] = "Mode Ping Tinggi (100ms+)",
 	["Detect New Anim"] = "Deteksi Anim Baru", ["Aggressive Mode"] = "Mode Agresif",
 	["Player, killer & object ESP"] = "ESP player, killer & objek",
@@ -2545,45 +2827,26 @@ local ID_DICT = {
 	["Enter your name..."] = "Masukkan nama...",
 	["Feature Status"] = "Status Fitur", ["Release Lock"] = "Lepas Kunci",
 	["SURVIVORS IN SERVER"] = "SURVIVOR DI SERVER", ["Killer + real-time distance"] = "Killer + jarak real-time",
-	["Auto aim spear throw • only inside FOV circle • anti zigzag"] = "Lempar tombak auto aim • hanya dalam lingkaran FOV • anti zigzag",
 	["Track survivors on the map"] = "Lacak survivor di map", ["Aim to Head"] = "Aim ke Kepala",
-	["Floating target lock • long range any direction • anti zigzag"] = "Lock target melayang • jarak jauh bebas arah • anti zigzag",
 	["CLICK"] = "KLIK",
-	["Remove textures, leaves & colors • objects stay • FREE"] = "Hapus tekstur, daun & warna • objek tetap • FREE",
-	["Full bright, no fog & shadows • FREE"] = "Terang penuh, tanpa kabut & bayangan • FREE",
-	["Free mouse cursor • Right Shift key • FREE"] = "Kursor mouse bebas • tombol Right Shift • FREE",
 	["Distance"] = "Jarak", ["Right Side"] = "Sisi Kanan",
-	["Free 360° camera • dist, height, pitch, FOV • FREE"] = "Kamera bebas 360° • jarak, tinggi, pitch, FOV • FREE",
 	["Skip Animation"] = "Skip Animasi", ["Skip camera animation when joining map • VIP"] = "Lewati animasi kamera saat masuk map • VIP",
 	["Config Name"] = "Nama Config", ["Type a name, then Save or Load it."] = "Tulis nama, lalu Simpan atau Muat.",
-	["Saves all features, sliders, colors & modes"] = "Menyimpan semua fitur, slider, warna & mode",
 	["Saved Slots (tap one to Load):"] = "Slot Tersimpan (ketuk untuk Muat):",
 	["No saved slots yet. Tap Save Config first."] = "Belum ada slot. Tekan Simpan Config dulu.",
 	["Load active slot on start"] = "Muat slot aktif saat script mulai",
-	["Classic moonwalk (B key) • FREE"] = "Moonwalk klasik (tombol B) • FREE",
-	["Target killer in FOV • FREE"] = "Target killer di FOV • FREE",
-	["Auto parry when killer attacks • animation scanner"] = "Parry otomatis saat killer menyerang • scanner animasi",
 	["PC: hold Shift • Mobile: auto sprint button • FREE"] = "PC: tahan Shift • HP: tombol sprint otomatis • FREE",
-	["Auto crouch when killer plays attack animation • FREE"] = "Crouch otomatis saat killer pakai animasi serangan • FREE",
-	["Auto side step when Veil spear aims at you • FREE"] = "Geser samping otomatis saat tombak Veil mengarah ke kamu • FREE",
-	["Block fall damage (health stays full) • FREE"] = "Tahan damage jatuh (health tidak berkurang) • FREE",
-	["Longer range • hitbox detect • extra ping offset"] = "Range lebih jauh • deteksi hitbox • offset ping",
 	["Strict anti fake hit • close range • no miss dagger"] = "Anti fake hit ketat • jarak dekat • no miss dagger",
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
 	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
-	["Legit • Instant (Skillcheck) • FREE"] = "Legit • Instant (Skillcheck) • FREE",
 	["Mode Legit"] = "Mode Legit", ["Check Speed"] = "Kecepatan Check",
 	["AUTO PALLET"] = "AUTO PALLET", ["Auto Pallet"] = "Auto Pallet", ["Killer Distance"] = "Jarak Killer",
-	["Drop instan saat killer masuk area pallet • FREE"] = "Drop instan saat killer masuk area pallet • FREE",
-	["Auto escape bear trap skillchecks • FREE"] = "Otomatis lewati skillcheck bear trap • FREE",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["DBD style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
 	["Side"] = "Samping", ["Height"] = "Tinggi", ["Lean"] = "Miring", ["Camera Delay"] = "Delay Kamera",
 	["Move Smooth"] = "Halus Jalan", ["Look Smooth"] = "Halus Lihat", ["Sensitivity"] = "Sensitivitas",
 	["Min Pitch"] = "Pitch Bawah", ["Max Pitch"] = "Pitch Atas",
 	["Max graphics, textures & shadows • VIP"] = "Grafis, tekstur & bayangan maksimal • VIP",
-	["Remove slow vault effect, vault is always fast • FREE"] = "Hapus efek vault lambat, vault selalu cepat • FREE",
-	["Omni 360° + killer precision"] = "Omni 360° + presisi killer",
 	["Camera Lock (Optional)"] = "Kamera Lock (Opsional)",
 	["HD Mode"] = "Mode HD", ["Auto Load Config"] = "Auto Load Config",
 	["Music"] = "Musik", ["Music Player"] = "Pemutar Musik", ["Volume"] = "Volume",
@@ -2596,7 +2859,6 @@ local ID_DICT = {
 	["Parry Delay"] = "Delay Parry", ["Range Circle"] = "Lingkaran Jarak", ["Behind Survivor"] = "Di Belakang Survivor",
 	["Killer FOV Trace Line"] = "Garis Trace FOV Killer", ["Killer Threat Scope"] = "Lingkup Ancaman Killer",
 	["Trace Length"] = "Panjang Trace", ["Fast Vault"] = "Vault Cepat",
-	["Fast • Always • Unlimited"] = "Cepat • Selalu • Tanpa Batas",
 	["Mode Always Vault"] = "Mode Selalu Vault", ["Unlimited Vault"] = "Vault Tanpa Batas",
 	["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instan",
 	["ESP Generator"] = "ESP Generator", ["ESP Pallet"] = "ESP Pallet", ["ESP Vault"] = "ESP Vault",
@@ -2604,29 +2866,110 @@ local ID_DICT = {
 	["FPS Booster"] = "FPS Booster", ["Ping Booster"] = "Ping Booster", ["Moonwalk V1"] = "Moonwalk V1",
 	["Fake Perks"] = "Fake Perks", ["Perk Cooldown"] = "Cooldown Perk",
 	["KILLER TOOLS"] = "ALAT KILLER", ["Anti Blind"] = "Anti Blind", ["Anti Looping"] = "Anti Looping",
-	["Anti Stun"] = "Anti Stun",
-	["Detect stun animation & keep moving • FREE"] = "Deteksi animasi stun & tetap bisa gerak • FREE",
-	["Auto Parry (Dagger)"] = "Auto Parry (Dagger)",
 	["Wall Hit (nabrak)"] = "Tabrak Dinding (Wall Hit)",
 	["Stunned by auto parry dagger"] = "Stun karena auto parry dagger",
-	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta dari senter Survivor • FREE",
-	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window di map agar looping terblokir • FREE",
-	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
-	["Lock camera to chosen target • tap target panel • FREE"] = "Kunci kamera ke target pilihan • pilih lewat panel target • FREE",
 	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
 	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
-	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
-	["Auto lock survivor terdekat saat prepare M2 Hidden • FREE"] = "Auto lock survivor terdekat saat prepare M2 Hidden • FREE",
 	["Smoothness"] = "Kehalusan", ["Killer Perks Info"] = "Info Perk Killer",
-	["Show killer perks panel • FREE"] = "Tampilkan panel perk killer • FREE",
 	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush",
-	["Simulasi efek perk (cooldown + buff speed) • FREE"] = "Simulasi efek perk (cooldown + buff speed) • FREE",
 	["Moonwalk V2"] = "Moonwalk V2", ["TOF FOV Aim"] = "TOF FOV Aim", ["Twist of Fate • Skill Check"] = "Twist of Fate • Skill Check",
 	["TOF VIP Omni-Aim"] = "TOF VIP Omni-Aim", ["Auto Dagger"] = "Auto Dagger",
 	["Silent Aim Butcher (VIP)"] = "Silent Aim Butcher (VIP)", ["Silent Veil (VIP)"] = "Silent Veil (VIP)",
 	["SILENT VEIL"] = "SILENT VEIL", ["REDEEM KEY"] = "REDEEM KEY", ["VIP"] = "VIP",
 	["HIT!"] = "HIT!", ["FOV"] = "FOV", ["HANX HUB"] = "HANX HUB",
 	["Tap to open"] = "Ketuk untuk buka",
+	["PLAYLIST"] = "DAFTAR LAGU", ["NOW PLAYING"] = "SEDANG DIPUTAR",
+	["PLAYING"] = "DIPUTAR", ["PAUSED"] = "DIJEDA", ["LOADING"] = "MEMUAT", ["SELECTED"] = "DIPILIH",
+	["ASSET ID"] = "ASSET ID", ["Music"] = "Musik",
+	["Search song or genre..."] = "Cari lagu atau genre...",
+	["Song ID (numbers)"] = "ID lagu (angka)", ["Name (optional)"] = "Nama (opsional)",
+	["Wrong ID. Enter song ID numbers only."] = "ID salah. Masukkan angka ID lagu saja.",
+	["Song added. Paste another ID if you want."] = "Lagu ditambah. Tempel ID lain kalau mau.",
+	["No songs yet. Tap + to add an ID."] = "Belum ada lagu. Tekan + untuk tambah ID.",
+	["No songs match your search."] = "Tidak ada lagu yang cocok.",
+	["Loading your toolkit"] = "Memuat toolkit kamu",
+	["Preparing interface"] = "Menyiapkan antarmuka",
+	["Ready!"] = "Siap!",
+	["No songs yet"] = "Belum ada lagu",
+	["Pick a song from trending or search"] = "Pilih lagu dari trending atau cari lagu",
+	["Search title / artist..."] = "Cari judul / artis...",
+	["Search songs via Deezer (official 30s preview). Tracks without a preview are hidden."] = "Cari lagu lewat Deezer (preview resmi 30 detik). Track tanpa preview resmi tidak ditampilkan.",
+	["0 songs"] = "0 lagu",
+	["CLEAR"] = "HAPUS",
+	["TRENDING PLAYER"] = "PEMUTAR TRENDING",
+	["TRENDING SOURCES"] = "SUMBER TRENDING",
+	["SEARCH SONGS"] = "CARI LAGU",
+	["PLAYER & TAG"] = "PEMAIN & TAG",
+	["TRAP & RANGE"] = "JEBAKAN & JARAK",
+	["Auto aim spear throw • only inside FOV circle • anti zigzag"] = "Bidik otomatis lempar tombak • hanya di lingkaran FOV • anti zigzag",
+	["KILLER AIM & TRACKING"] = "BIDIK & TRACKING KILLER",
+	["Full: prediction • range • speed • aim height"] = "Lengkap: prediksi • jarak • kecepatan • tinggi bidik",
+	["Floating target lock • long range any direction • anti zigzag"] = "Target lock melayang • jarak jauh segala arah • anti zigzag",
+	["KILLER PROTECT"] = "PROTEKSI KILLER",
+	["Block flashlight blind (Blinded) • FREE"] = "Blok efek buta senter (Blinded) • FREE",
+	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window map agar looping diblokir • FREE",
+	["Detect stun animation & keep moving • FREE"] = "Deteksi animasi stun & tetap bisa gerak • FREE",
+	["Lock camera to chosen target • tap target panel • FREE"] = "Kunci kamera ke target pilihan • pilih lewat panel target • FREE",
+	["Auto lock nearest survivor when preparing M2 Hidden • FREE"] = "Auto lock survivor terdekat saat prepare M2 Hidden • FREE",
+	["Show killer perks panel • FREE"] = "Tampilkan panel perk killer • FREE",
+	["SERVER SETTING"] = "PENGATURAN SERVER",
+	["PERFORMANCE & COMFORT"] = "PERFORMA & KENYAMANAN",
+	["DISPLAY & CURSOR"] = "TAMPILAN & KURSOR",
+	["CAMERA DBD"] = "KAMERA DBD",
+	["Remove textures, leaves & colors • objects stay • FREE"] = "Hapus tekstur, daun & warna • objek tetap • FREE",
+	["Stabilize ping, less lag spike • FREE"] = "Stabilkan ping, lebih sedikit lag spike • FREE",
+	["Anti kick idle • FREE"] = "Anti kick saat diam • FREE",
+	["Full bright, no fog & shadows • FREE"] = "Full bright, tanpa kabut & bayangan • FREE",
+	["Free mouse cursor • Right Shift key • FREE"] = "Kursor mouse bebas • tombol Right Shift • FREE",
+	["DBD style shoulder camera • FREE"] = "Kamera bahu gaya DBD • FREE",
+	["Free 360° camera • dist, height, pitch, FOV • FREE"] = "Kamera 360° bebas • jarak, tinggi, pitch, FOV • FREE",
+	["Camera Distance"] = "Jarak Kamera",
+	["Only push camera away from player • FREE"] = "Hanya jauhi kamera dari player • FREE",
+	["CONFIG NAME"] = "NAMA CONFIG",
+	["SAVED SLOTS"] = "SLOT TERSIMPAN",
+	["No saved slots yet. Tap Save first."] = "Belum ada slot. Tekan Save dulu.",
+	["Copy UserId • FREE"] = "Salin UserId • FREE",
+	["AIM TARGET"] = "TARGET BIDIK",
+	["Lock: -"] = "Kunci: -",
+	["No survivors."] = "Tidak ada survivor.",
+	["ON"] = "NYALA",
+	["OFF"] = "MATI",
+	["INVISIBLE GHOST (VIP)"] = "GHOST INVISIBLE (VIP)",
+	["Invisible Ghost (VIP)"] = "Ghost Invisible (VIP)",
+	["Hide underground + clean ghost clone • VIP"] = "Sembunyi bawah tanah + ghost clone rapi • VIP",
+	["MOVEMENT"] = "GERAKAN",
+	["Moonwalk glitch V2 + floating button • FREE"] = "Glitch moonwalk V2 + tombol melayang • FREE",
+	["Classic moonwalk (B key) • FREE"] = "Moonwalk klasik (tombol B) • FREE",
+	["Learned timing • hitbox detect • VIP only"] = "Timing belajar • deteksi hitbox • khusus VIP",
+	["Parry Range"] = "Jarak Parry",
+	["Parry Timing"] = "Timing Parry",
+	["Auto Range (Ping)"] = "Jarak Otomatis (Ping)",
+	["Auto Timing (Ping)"] = "Timing Otomatis (Ping)",
+	["Ring Visual"] = "Visual Cincin",
+	["Hitbox Detect"] = "Deteksi Hitbox",
+	["Safe"] = "Aman",
+	["Balanced"] = "Seimbang",
+	["Aggressive"] = "Agresif",
+	["Auto parry when killer attacks • animation scanner"] = "Auto parry saat killer menyerang • pemindai animasi",
+	["Target killer in FOV • FREE"] = "Bidik killer di FOV • FREE",
+	["Auto Run (PC Only)"] = "Lari Otomatis (Khusus PC)",
+	["PC only: hold LeftShift. Not for mobile — do not turn on on phone. • FREE"] = "Khusus PC: tahan LeftShift. Bukan untuk HP — jangan nyalakan di HP. • FREE",
+	["AUTO DODGE CROUCH"] = "AUTO HINDAR JONGKOK",
+	["Auto crouch when killer plays attack animation • FREE"] = "Jongkok otomatis saat killer memainkan animasi serang • FREE",
+	["AUTO DODGE SPEAR"] = "AUTO HINDAR TOMBAK",
+	["Auto side step when Veil spear aims at you • FREE"] = "Geser samping otomatis saat tombak Veil mengarah ke kamu • FREE",
+	["ANTI SLOW VAULT"] = "ANTI VAULT LAMBAT",
+	["Remove slow vault effect, vault is always fast • FREE"] = "Hapus efek vault lambat, vault selalu cepat • FREE",
+	["NO FALL DAMAGE"] = "TANPA DAMAGE JATUH",
+	["Block fall damage (health stays full) • FREE"] = "Blok damage jatuh (darah tetap penuh) • FREE",
+	["Simulate perk effects (cooldown + speed buff) • FREE"] = "Simulasi efek perk (cooldown + buff speed) • FREE",
+	["FAST VAULT"] = "VAULT CEPAT",
+	["Fast • Always • Unlimited"] = "Cepat • Selalu • Tanpa Batas",
+	["Auto escape bear trap skillchecks • FREE"] = "Auto lolos skillcheck bear trap • FREE",
+	["Omni 360° + killer precision"] = "Omni 360° + presisi killer",
+	["Asset ID music player & playlist"] = "Asset ID pemutar musik & daftar lagu",
+	["Saves all features, sliders, colors & modes"] = "Menyimpan semua fitur, slider, warna & mode",
+	["Drop instantly when killer enters pallet area • FREE"] = "Drop instan saat killer masuk area pallet • FREE",
 }
 
 local function langTranslate(text)
@@ -2649,6 +2992,8 @@ local function langTranslate(text)
 	s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
 	s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
 	s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
+	s = string.gsub(s, "^(%d+) songs$", "%1 lagu")
+	s = string.gsub(s, "^(%d+) / (%d+) songs$", "%1 / %2 lagu")
 	s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
 	return s
 end
@@ -2735,13 +3080,13 @@ GUIRefs.RightColumn = make("Frame", { Name = "Column2", BackgroundTransparency =
 -- Layout dibuat ulang untuk tiap halaman. Tiap kolom punya area scroll sendiri.
 local ActiveLayout = nil
 
-local function newColumnScroll(name, position)
+local function newColumnScroll(name, position, fullWidth)
 	local scroll = make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Position = position,
-		Size = UDim2.new(0.5, -7, 1, 0),
+		Size = fullWidth and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -7, 1, 0),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 5,
@@ -2753,8 +3098,8 @@ local function newColumnScroll(name, position)
 		ClipsDescendants = true,
 		ZIndex = 3,
 	}, GUIRefs.Columns)
-	pad(scroll, 2, 10, 2, 14)
-	listLayout(scroll, Enum.FillDirection.Vertical, 12)
+	pad(scroll, fullWidth and 4 or 2, fullWidth and 12 or 10, 2, fullWidth and 18 or 14)
+	listLayout(scroll, Enum.FillDirection.Vertical, fullWidth and 15 or 12)
 	return scroll
 end
 
@@ -2777,14 +3122,19 @@ local function setupPageLayout(pageName)
 		listLayout(layout.left, Enum.FillDirection.Vertical, 12)
 		listLayout(layout.right, Enum.FillDirection.Vertical, 12)
 	elseif pageName == "Misc" then
-		-- Misc: kolom kiri scroll sendiri; kolom kanan hanya Music Player (tanpa scroll halaman).
-		layout.mode = "misc"
+		-- Misc: selalu dua kolom, baik di HP maupun PC.
+		layout.mode = "grid"
 		layout.leftScroll = newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
-		layout.right = make("Frame", {
-			Name = "MiscRightColumn",
+		layout.rightScroll = newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
+	elseif pageName == "Music" then
+		-- Music: satu panggung penuh, tanpa scroll halaman.
+		layout.mode = "stage"
+		layout.stage = make("Frame", {
+			Name = "MusicStage",
 			BackgroundTransparency = 1,
-			Position = UDim2.new(0.5, 7, 0, 0),
-			Size = UDim2.new(0.5, -7, 1, 0),
+			BorderSizePixel = 0,
+			Position = UDim2.new(0, 0, 0, 0),
+			Size = UDim2.new(1, 0, 1, 0),
 		}, GUIRefs.Columns)
 	else
 		-- Halaman lain: dua kolom scroll terpisah, baris tetap berpasangan.
@@ -2797,6 +3147,9 @@ local function setupPageLayout(pageName)
 end
 
 local function syncLayoutRows(layout)
+	-- [RAPIKAN] Tiap kolom mengalir sendiri (AutomaticSize.Y), jadi tidak ada ruang kosong
+	-- yang tersisa akibat menyamakan tinggi baris kiri/kanan.
+	if true then return end
 	layout = layout or ActiveLayout
 	if not layout or layout.mode ~= "grid" then return end
 	local sc = 1
@@ -2834,7 +3187,42 @@ end
 -- Tinggi slot disamakan supaya kartu FREE/VIP tetap sejajar di awal, tapi scroll tetap terpisah.
 local function addModuleRow(leftList, rightList)
 	local layout = ActiveLayout
-	if not layout or layout.mode ~= "grid" then return nil end
+	if not layout or (layout.mode ~= "grid" and layout.mode ~= "single") then return nil end
+	if layout.mode == "single" then
+		local stream = layout.scroll
+		local function pushList(list)
+			layout.rowCount = layout.rowCount + 1
+			local order = layout.rowCount
+			local slot = make("Frame", {
+				Name = "MRow_" .. tostring(order) .. "_S",
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				ClipsDescendants = false,
+				LayoutOrder = order,
+			}, stream)
+			local cell = make("Frame", {
+				Name = "MCell_S",
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+			}, slot)
+			listLayout(cell, Enum.FillDirection.Vertical, 12)
+			if type(list) == "table" then
+				local n = 0
+				for _, obj in ipairs(list) do
+					if obj and obj.Parent then
+						n = n + 1
+						obj.Parent = cell
+						obj.LayoutOrder = n
+					end
+				end
+			end
+		end
+		pushList(leftList)
+		if type(rightList) == "table" and #rightList > 0 then pushList(rightList) end
+		return nil
+	end
 	layout.rowCount = layout.rowCount + 1
 	local order = layout.rowCount
 	local function buildSlot(scroll, side, list)
@@ -3286,7 +3674,8 @@ local function addFeatureRow(parentSection, opts)
 	local defaultOn = (opts.Default == true)
 	local subControls = opts.Controls or {}
 
-	local enabled = false
+	local alwaysOn = (opts.AlwaysOn == true)
+	local enabled = alwaysOn
 
 	local card = make("Frame", {
 		Name = "Row_" .. string.gsub(titleText, "%W", ""),
@@ -3300,6 +3689,7 @@ local function addFeatureRow(parentSection, opts)
 	corner(card, 16)
 	luxFill(card, Color3.fromRGB(30, 30, 52), Color3.fromRGB(20, 20, 36))
 	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
+	local cardGlow = stroke(card, Theme.Accent, 1.4, 1)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
 	local topRow = make("Frame", {
@@ -3307,6 +3697,12 @@ local function addFeatureRow(parentSection, opts)
 		Size = UDim2.new(1, 0, 0, 62),
 		LayoutOrder = 1,
 	}, card)
+	trackConn(topRow.MouseEnter:Connect(function()
+		pcall(function() tween(cardGlow, { Transparency = 0.45 }, 0.16) end)
+	end))
+	trackConn(topRow.MouseLeave:Connect(function()
+		pcall(function() tween(cardGlow, { Transparency = 1 }, 0.22) end)
+	end))
 
 	local iconChip = make("Frame", {
 		Name = "IconChip",
@@ -3370,6 +3766,17 @@ local function addFeatureRow(parentSection, opts)
 		Text = "",
 	}, topRow)
 	corner(pillBtn, 99)
+	local pillScale = make("UIScale", { Scale = 1 }, pillBtn)
+	trackConn(pillBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(pillScale, { Scale = 0.94 }, 0.06) end)
+		end
+	end))
+	trackConn(pillBtn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(pillScale, { Scale = 1 }, 0.16) end)
+		end
+	end))
 	local pillStroke = stroke(pillBtn, Theme.Stroke, 1, 0.35)
 	local pillGlow = stroke(pillBtn, Theme.Accent, 2, 1)
 
@@ -3432,8 +3839,20 @@ local function addFeatureRow(parentSection, opts)
 		Font = Enum.Font.GothamBold,
 	}, powerRow)
 	corner(powerBtn, 99)
+	local powerScale = make("UIScale", { Scale = 1 }, powerBtn)
+	trackConn(powerBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(powerScale, { Scale = 0.93 }, 0.06) end)
+		end
+	end))
+	trackConn(powerBtn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(powerScale, { Scale = 1 }, 0.16) end)
+		end
+	end))
 	local powerStroke = stroke(powerBtn, Theme.Stroke, 1, 0.4)
 	local powerGlow = stroke(powerBtn, Theme.Accent, 2, 1)
+	if alwaysOn then powerRow.Visible = false end
 	local powerKnob = make("Frame", {
 		BackgroundColor3 = WHITE,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -3503,6 +3922,7 @@ local function addFeatureRow(parentSection, opts)
 	refreshStateVisual()
 
 	local function setEnabled(v, silent)
+		if alwaysOn then v = true end
 		if not canUse() then
 			if not silent then pulseLockedCard(card, pillIcon) end
 			enabled = false
@@ -3795,6 +4215,155 @@ local function addFeatureRow(parentSection, opts)
 					pcall(function() tween(knob, { Size = UDim2.fromOffset(16, 16) }, 0.12) end)
 				end
 			end))
+		elseif ctrl.Type == "choice" then
+			local options = ctrl.Options or {}
+			local curVal = (ctrl.GetState and ctrl.GetState()) or ctrl.Default
+			local cRow = make("Frame", {
+				BackgroundColor3 = Theme.Section,
+				BackgroundTransparency = 0.12,
+				Size = UDim2.new(1, 0, 0, 32),
+				LayoutOrder = idx,
+			}, drawer)
+			corner(cRow, 10)
+			pad(cRow, 10, 10, 0, 0)
+			stroke(cRow, Theme.Stroke, 1, 0.45)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -124, 1, 0),
+				Text = safeToString(ctrl.Label, "Option"),
+				TextColor3 = WHITE,
+				TextSize = fsz(10.5),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, cRow)
+			local holder = make("Frame", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(math.max(#options, 1) * 58, 22),
+			}, cRow)
+			local choiceBtns = {}
+			local function drawChoice()
+				for i, b in ipairs(choiceBtns) do
+					local sel = options[i].Value == curVal
+					b.BackgroundColor3 = sel and Theme.Accent or Theme.Off
+					b.TextColor3 = sel and WHITE or Color3.fromRGB(190, 195, 210)
+				end
+			end
+			for i, opt in ipairs(options) do
+				local b = make("TextButton", {
+					AutoButtonColor = false,
+					BackgroundColor3 = Theme.Off,
+					Position = UDim2.fromOffset((i - 1) * 58, 0),
+					Size = UDim2.fromOffset(54, 22),
+					Text = safeToString(opt.Label, tostring(opt.Value)),
+					TextColor3 = Color3.fromRGB(190, 195, 210),
+					TextSize = fsz(9.5),
+					Font = Enum.Font.GothamSemibold,
+				}, holder)
+				corner(b, 99)
+				choiceBtns[i] = b
+				trackConn(b.MouseButton1Click:Connect(function()
+					if not canUse() then
+						pulseLockedCard(card, pillIcon)
+						return
+					end
+					curVal = opt.Value
+					drawChoice()
+					invokeCallback(ctrl.Key, opt.Value)
+					for _, refresh in ipairs(toggleRefreshers) do
+						pcall(refresh)
+					end
+				end))
+			end
+			drawChoice()
+			table.insert(toggleRefreshers, function()
+				local now = ctrl.GetState and ctrl.GetState()
+				if now ~= nil and now ~= curVal then
+					curVal = now
+					drawChoice()
+				end
+			end)
+		elseif ctrl.Type == "color" then
+			local presets = ctrl.Presets or {
+				Color3.fromRGB(36, 160, 255),
+				Color3.fromRGB(130, 228, 255),
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 80, 80),
+				Color3.fromRGB(255, 210, 80),
+				Color3.fromRGB(90, 255, 170),
+				Color3.fromRGB(180, 120, 255),
+				Color3.fromRGB(255, 120, 210),
+			}
+			local curCol = (ctrl.GetState and ctrl.GetState()) or ctrl.Default or presets[1]
+			if typeof(curCol) ~= "Color3" then curCol = ctrl.Default or presets[1] end
+			local cRow = make("Frame", {
+				BackgroundColor3 = Theme.Section,
+				BackgroundTransparency = 0.12,
+				Size = UDim2.new(1, 0, 0, 58),
+				LayoutOrder = idx,
+			}, drawer)
+			corner(cRow, 10)
+			pad(cRow, 10, 10, 6, 6)
+			stroke(cRow, Theme.Stroke, 1, 0.45)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(0.6, 0, 0, 15),
+				Text = safeToString(ctrl.Label, "Color"),
+				TextColor3 = WHITE,
+				TextSize = fsz(10.5),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}, cRow)
+			local cPrev = make("Frame", {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 0, 0, 1),
+				Size = UDim2.fromOffset(16, 16),
+				BackgroundColor3 = curCol,
+			}, cRow)
+			corner(cPrev, 99)
+			stroke(cPrev, WHITE, 1, 0.4)
+			local swatchRow = make("Frame", {
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 0, 0, 22),
+				Size = UDim2.new(1, 0, 0, 22),
+			}, cRow)
+			listLayout(swatchRow, Enum.FillDirection.Horizontal, 6)
+			local swatches = {}
+			local function drawColor()
+				cPrev.BackgroundColor3 = curCol
+				for _, sw in ipairs(swatches) do
+					local active = sw.col == curCol
+					sw.stroke.Color = active and WHITE or Theme.Stroke
+					sw.stroke.Transparency = active and 0.05 or 0.5
+				end
+			end
+			for _, pc in ipairs(presets) do
+				local sw = make("TextButton", {
+					AutoButtonColor = false,
+					Text = "",
+					BackgroundColor3 = pc,
+					Size = UDim2.fromOffset(22, 22),
+				}, swatchRow)
+				corner(sw, 7)
+				local swStroke = stroke(sw, Theme.Stroke, 1, 0.5)
+				table.insert(swatches, { col = pc, stroke = swStroke })
+				trackConn(sw.MouseButton1Click:Connect(function()
+					if not canUse() then pulseLockedCard(card, pillIcon) return end
+					curCol = pc
+					drawColor()
+					invokeCallback(ctrl.Key, pc)
+				end))
+			end
+			drawColor()
+			table.insert(toggleRefreshers, function()
+				local nowCol = ctrl.GetState and ctrl.GetState()
+				if typeof(nowCol) == "Color3" and nowCol ~= curCol then
+					curCol = nowCol
+					drawColor()
+				end
+			end)
 		end
 	end
 
@@ -4611,6 +5180,17 @@ fullbrightOff = function()
 	fullbrightSaved = nil
 end
 
+local FULLBRIGHT_HIDE_CLASSES = {
+	Atmosphere = true,
+	Clouds = true,
+	Sky = true,
+	BloomEffect = true,
+	BlurEffect = true,
+	DepthOfFieldEffect = true,
+	SunRaysEffect = true,
+	ColorCorrectionEffect = true,
+}
+
 Callbacks["Misc / Fullbright"] = function(v)
 	FeatureState.Fullbright = (v == true)
 	if FeatureState.Fullbright then
@@ -4620,10 +5200,7 @@ Callbacks["Misc / Fullbright"] = function(v)
 		if lighting then
 			table.insert(fullbrightConns, lighting.DescendantAdded:Connect(function(child)
 				if not fullbrightOn then return end
-				local cn = child.ClassName
-				if cn == "Atmosphere" or cn == "Clouds" or cn == "Sky" or cn == "BloomEffect"
-					or cn == "BlurEffect" or cn == "DepthOfFieldEffect" or cn == "SunRaysEffect"
-					or cn == "ColorCorrectionEffect" then
+				if FULLBRIGHT_HIDE_CLASSES[child.ClassName] then
 					fullbrightHide(child)
 				end
 			end))
@@ -4719,7 +5296,7 @@ local HanxMusicUnverified = {
 	{ Name = "Dalan Liyane - Happy Asmara", Id = "rbxassetid://6940647577", Group = "Koplo", Reason = "Tidak ditemukan" },
 	{ Name = "DJ Horeg Indonesia Viral", Id = "rbxassetid://8742093021", Group = "Funkot", Reason = "Tidak ditemukan" },
 }
-local HanxMusic = { Sound = nil, Conn = nil, Paused = false, CurrentId = nil }
+local HanxMusic = { Sound = nil, Conn = nil, Paused = false, CurrentId = nil, PausedPos = 0, Token = 0 }
 
 -- Daftar gabungan: lagu bawaan (DJ) + lagu yang ditambah sendiri (Custom).
 local function hanxMusicList()
@@ -4746,6 +5323,7 @@ local function hanxMusicIndex()
 	local n = math.max(1, #list)
 	return safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, n)
 end
+do
 local function hanxMusicNotify()
 	local fn = SharedEnv.HanxMusicRefresh
 	if type(fn) == "function" then pcall(fn) end
@@ -4754,6 +5332,8 @@ local function hanxMusicDestroy()
 	if HanxMusic.Conn then pcall(function() HanxMusic.Conn:Disconnect() end) end
 	HanxMusic.Conn = nil
 	HanxMusic.Paused = false
+	HanxMusic.PausedPos = 0
+	HanxMusic.Token = (HanxMusic.Token or 0) + 1
 	HanxMusic.CurrentId = nil
 	if HanxMusic.Sound then
 		local s = HanxMusic.Sound
@@ -4784,71 +5364,98 @@ local function hanxMusicEnsure()
 			local n = hanxMusicCount()
 			invokeCallback("Misc / MusicTrack", (hanxMusicIndex() % n) + 1)
 		else
-			-- Habis tanpa ulang: berhenti di posisi terakhir (bisa dilanjut atau diulang dari awal)
+			-- Habis tanpa ulang: berhenti dan mulai dari awal kalau diputar lagi
 			HanxMusic.Paused = true
+			HanxMusic.PausedPos = 0
+			HanxMusic.Token = (HanxMusic.Token or 0) + 1
 			hanxMusicNotify()
 		end
 	end)
 	return s
 end
--- Lanjutkan Sound yang sama dari posisi terakhir. Tidak butuh ganti lagu.
-local function hanxMusicResume(s)
-	if not (s and s.Parent) then return false end
+-- Buat ulang Sound untuk lagu yang sama, lalu mulai tepat di detik terakhir.
+-- Dipakai untuk Play (lagu baru) dan untuk lanjut setelah Pause.
+local function hanxMusicRebuildAt(pos)
+	local tr = hanxMusicAt(hanxMusicIndex())
+	if not tr then return end
+	HanxMusic.Token = (HanxMusic.Token or 0) + 1
+	local token = HanxMusic.Token
+	if HanxMusic.Conn then pcall(function() HanxMusic.Conn:Disconnect() end) end
+	HanxMusic.Conn = nil
+	local old = HanxMusic.Sound
+	HanxMusic.Sound = nil
+	HanxMusic.CurrentId = nil
+	if old then
+		pcall(function() old:Stop() end)
+		pcall(function() old:Destroy() end)
+	end
+	local ns = hanxMusicEnsure()
+	if not ns then return end
 	hanxMusicSync()
-	if s.IsPlaying == true then
-		HanxMusic.Paused = false
-		return true
-	end
-	local pos = tonumber(s.TimePosition) or 0
-	local len = tonumber(s.Length) or 0
-	if len > 0 and pos >= len - 0.3 then
-		pos = 0
-		pcall(function() s.TimePosition = 0 end)
-	end
-	local started = false
-	if s.IsPaused == true or HanxMusic.Paused == true then
-		local ok = pcall(function() s:Resume() end)
-		if ok then
-			-- Beri waktu properti audio terbarui sebelum dianggap berhasil.
-			for _ = 1, 3 do
-				if s.IsPlaying == true then break end
-				task.wait(0.02)
+	HanxMusic.Paused = false
+	HanxMusic.CurrentId = tr.Id
+	ns.SoundId = tr.Id
+	pos = math.max(0, tonumber(pos) or 0)
+	task.spawn(function()
+		local waited = 0
+		while ns.Parent and HanxMusic.Sound == ns and HanxMusic.Token == token and HanxMusic.Paused ~= true and waited < 5 do
+			if ns.IsLoaded == true then
+				if pos > 0 then pcall(function() ns.TimePosition = pos end) end
+				pcall(function() ns.Paused = false end)
+				pcall(function() ns:Play() end)
+				break
 			end
-			started = (s.IsPlaying == true)
+			task.wait(0.02)
+			waited = waited + 0.02
 		end
-	end
-	if not started then
-		-- Fallback: pasang lagi posisi terakhir lalu Play (bukan dari 0).
-		pcall(function() s.TimePosition = pos end)
-		pcall(function() s:Play() end)
-		started = (s.IsPlaying == true)
-		if started and pos > 0.5 then
-			local nowPos = tonumber(s.TimePosition) or 0
-			if nowPos < 0.2 then pcall(function() s.TimePosition = pos end) end
-		end
-	end
-	HanxMusic.Paused = (started ~= true)
-	return started == true
+		hanxMusicNotify()
+	end)
 end
 
--- Play: kalau lagu yang sama masih ada di Sound, lanjut dari posisi terakhir (resume).
--- Kalau belum ada Sound atau lagu beda, buat/putar lagu baru.
+-- Pause: simpan detik terakhir, lalu hentikan suara total (bukan cuma Pause).
+-- Dengan begitu tidak ada state suara yang bisa nyangkut.
+local function hanxMusicPause()
+	local s = HanxMusic.Sound
+	local pos = tonumber(HanxMusic.PausedPos) or 0
+	if s and s.Parent then
+		local tp = tonumber(s.TimePosition) or 0
+		if tp > 0 then pos = tp end
+	end
+	HanxMusic.PausedPos = math.max(0, pos)
+	HanxMusic.Paused = true
+	HanxMusic.Token = (HanxMusic.Token or 0) + 1
+	if s and s.Parent then
+		pcall(function() s:Stop() end)
+	end
+	return HanxMusic.PausedPos
+end
+
+-- Lanjutkan dari detik terakhir: selalu buat ulang Sound di posisi itu.
+local function hanxMusicResume(s)
+	local pos = tonumber(HanxMusic.PausedPos) or 0
+	if pos <= 0 and s and s.Parent then
+		local tp = tonumber(s.TimePosition) or 0
+		if tp > 0 then pos = tp end
+	end
+	HanxMusic.Paused = false
+	hanxMusicRebuildAt(pos)
+	return true
+end
+
+-- Play: lanjut kalau sedang dijeda, atau mulai dari awal.
 local function hanxMusicPlay(reset)
 	if not FeatureState.MusicEnabled then return end
 	local tr = hanxMusicAt(hanxMusicIndex())
 	if not tr then return end
-	local s = HanxMusic.Sound
-	if s and s.Parent and (s.SoundId == tr.Id or HanxMusic.CurrentId == tr.Id) then
-		hanxMusicResume(s)
+	if HanxMusic.Paused == true then
+		hanxMusicResume(HanxMusic.Sound)
 		return
 	end
-	s = hanxMusicEnsure()
-	hanxMusicSync()
-	HanxMusic.Paused = false
-	HanxMusic.CurrentId = tr.Id
-	s.SoundId = tr.Id
-	pcall(function() s.TimePosition = 0 end)
-	pcall(function() s:Play() end)
+	local s = HanxMusic.Sound
+	if s and s.Parent and (s.SoundId == tr.Id or HanxMusic.CurrentId == tr.Id) and s.IsPlaying == true and s.IsPaused ~= true then
+		return
+	end
+	hanxMusicRebuildAt(0)
 end
 
 Callbacks["Misc / Music"] = function(v)
@@ -4864,21 +5471,24 @@ Callbacks["Misc / MusicToggle"] = function(v)
 	if v ~= true then return end
 	if FeatureState.MusicEnabled ~= true then
 		FeatureState.MusicEnabled = true
+		HanxMusic.Paused = false
+		HanxMusic.PausedPos = 0
 		hanxMusicPlay(false)
 		hanxMusicNotify()
 		return
 	end
-	local s = HanxMusic.Sound
-	if s and s.Parent then
-		if s.IsPlaying == true then
-			pcall(function() s:Pause() end)
-			HanxMusic.Paused = true
-		else
-			-- Langsung resume Sound yang sama (tanpa cek SoundId / pilih lagu ulang).
-			hanxMusicResume(s)
-		end
+	if HanxMusic.Paused == true then
+		-- tombol Play: lanjut dari detik terakhir
+		hanxMusicResume(HanxMusic.Sound)
 	else
-		hanxMusicPlay(false)
+		-- tombol Pause (atau Play saat suara belum ada)
+		local s = HanxMusic.Sound
+		if s and s.Parent then
+			hanxMusicPause()
+		else
+			HanxMusic.PausedPos = 0
+			hanxMusicRebuildAt(0)
+		end
 	end
 	hanxMusicNotify()
 end
@@ -4905,16 +5515,9 @@ Callbacks["Misc / MusicTrack"] = function(v)
 	local idx = safeClamp(math.floor((tonumber(v) or 1) + 0.5), 1, n)
 	FeatureState.MusicTrack = idx
 	if FeatureState.MusicEnabled then
-		local s = hanxMusicEnsure()
-		hanxMusicSync()
-		local tr = hanxMusicAt(idx)
-		if s and tr then
-			s.SoundId = tr.Id
-			HanxMusic.CurrentId = tr.Id
-			HanxMusic.Paused = false
-			pcall(function() s.TimePosition = 0 end)
-			pcall(function() s:Play() end)
-		end
+		HanxMusic.Paused = false
+		HanxMusic.PausedPos = 0
+		hanxMusicRebuildAt(0)
 	end
 	hanxMusicNotify()
 end
@@ -4954,6 +5557,1801 @@ table.insert(TOFCleanupHooks, function()
 	FeatureState.MusicEnabled = false
 	pcall(hanxMusicDestroy)
 end)
+end
+-- ===== TRENDING MUSIC (isolated module) =====
+-- Modul terpisah: tidak mengubah Music Player lama dan tidak menyentuh fitur inti.
+-- Metadata trending & preview resmi dari Deezer public API (tanpa auth, tanpa scraping).
+-- YouTube trending hanya lewat official YouTube Data API v3 bila API key disediakan.
+-- TikTok tidak punya API trending publik resmi: tidak ada data palsu / scraping.
+local HanxTrendingMusic = (function()
+	local M = {}
+
+	local ACCENT = Color3.fromRGB(186, 156, 130)
+	local MUSIC_FOLDER = VIP_FOLDER_NAME
+	local CHART_TTL = 600
+	local SEARCH_TTL = 300
+	local MAX_PLAYLIST = 100
+
+	local state = {
+		source = "Trend",
+		lists = { Trend = {}, YouTube = {}, TikTok = {} },
+		sourceStatus = {
+			Trend = "Chart trending Deezer (global) • audio = preview resmi 30 detik.",
+			YouTube = "Pilih tab YouTube lalu Refresh. Butuh API key resmi YouTube Data API v3.",
+			TikTok = "TikTok tidak menyediakan API trending publik resmi. Tidak ada data yang diambil.",
+		},
+		playlist = {},
+		queue = nil,
+		queueIndex = 0,
+		current = nil,
+		playing = false,
+		loading = false,
+		fetching = false,
+		ytFetching = false,
+		searching = false,
+		volume = 60,
+		shuffle = false,
+		repeatMode = "off",
+		searchQuery = "",
+		searchResults = {},
+		status = "Siap.",
+		errorMsg = "",
+	}
+	local ui = {}
+	local sound = nil
+	local heartbeat = nil
+	local playToken = 0
+	local savePending = false
+	local destroyed = false
+	local searchCache = {}
+
+	local renderAll, renderPlayer, renderSources, renderSearch, renderPlaylist, onSoundEnded
+
+	-- ===== UTIL =====
+	local function fileIO()
+		local ok = false
+		pcall(function() ok = hasVipFileIO() and ensureVipFolder() end)
+		return ok
+	end
+
+	local function hasCustomAsset()
+		local ok, res = pcall(function() return type(getcustomasset) == "function" end)
+		return ok and res == true
+	end
+
+	local function canPlay()
+		return fileIO() and hasCustomAsset()
+	end
+
+	local function capabilityText()
+		if destroyed then return "Modul dimatikan." end
+		if canPlay() then
+			return "Playback: executor mendukung getcustomasset + file IO. Audio preview diputar dari cache lokal; dukungan tetap tergantung executor."
+		elseif fileIO() then
+			return "Playback nonaktif: getcustomasset tidak tersedia di executor ini. Metadata, pencarian & playlist tetap jalan."
+		end
+		return "Playback & cache nonaktif: file IO executor tidak tersedia. Metadata tetap bisa dilihat."
+	end
+
+	local function httpsUrl(url, allowHosts)
+		if type(url) ~= "string" then return nil end
+		local host = string.match(url, "^https://([%w%.%-]+)")
+		if not host then return nil end
+		host = string.lower(host)
+		if allowHosts then
+			local okHost = false
+			for _, suffix in ipairs(allowHosts) do
+				if host == suffix or string.sub(host, -#suffix - 1) == "." .. suffix then
+					okHost = true
+					break
+				end
+			end
+			if not okHost then return nil end
+		end
+		return url
+	end
+
+	local function urlEncode(s)
+		return (tostring(s or ""):gsub("[^%w%-_%.~]", function(c)
+			return string.format("%%%02X", string.byte(c))
+		end))
+	end
+
+	local function decodeJSON(body)
+		if type(body) ~= "string" or #body == 0 then return nil end
+		local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+		if ok and type(data) == "table" then return data end
+		return nil
+	end
+
+	local function httpFetch(url, noCache)
+		local reqFn = nil
+		pcall(function()
+			if type(request) == "function" then
+				reqFn = request
+			elseif type(http_request) == "function" then
+				reqFn = http_request
+			elseif type(http) == "table" and type(http.request) == "function" then
+				reqFn = http.request
+			elseif type(syn) == "table" and type(syn.request) == "function" then
+				reqFn = syn.request
+			end
+		end)
+		if reqFn then
+			local ok, res = pcall(reqFn, {
+				Url = url,
+				Method = "GET",
+				Headers = { ["Accept"] = "*/*", ["User-Agent"] = "HanxHub-TrendingMusic/1.0" },
+			})
+			if ok and type(res) == "table" then
+				local body = res.Body or res.body or res.Content
+				local code = tonumber(res.StatusCode or res.status_code or res.Status or 200) or 200
+				if type(body) == "string" then return body, code end
+				return nil, code
+			end
+		end
+		local ok2, body2 = pcall(function() return game:HttpGet(url) end)
+		if ok2 and type(body2) == "string" then return body2, 200 end
+		return nil, 0
+	end
+
+	local function cacheKeyFor(raw)
+		raw = tostring(raw or "track")
+		local h = 5381
+		for i = 1, #raw do
+			h = ((h * 33) + string.byte(raw, i)) % 2147483647
+		end
+		return tostring(h)
+	end
+
+	local function fmtTime(sec)
+		sec = math.max(0, math.floor(tonumber(sec) or 0))
+		return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+	end
+
+	local function getSoundLen(s)
+		if not s then return 0 end
+		local len = 0
+		pcall(function() len = tonumber(s.TimeLength) or 0 end)
+		if len <= 0 then pcall(function() len = tonumber(s.Length) or 0 end) end
+		return len or 0
+	end
+
+	local function cleanTrack(t)
+		if type(t) ~= "table" then return nil end
+		local id = safeToString(t.Id, "")
+		local title = safeToString(t.Title, "")
+		if id == "" or title == "" then return nil end
+		local preview = httpsUrl(t.Preview, { "deezer.com", "dzcdn.net" })
+		return {
+			Id = string.sub(id, 1, 80),
+			Title = string.sub(title, 1, 160),
+			Artist = string.sub(safeToString(t.Artist, "Unknown artist"), 1, 120),
+			Cover = httpsUrl(t.Cover, { "deezer.com", "dzcdn.net", "ytimg.com", "ggpht.com" }),
+			Preview = preview,
+			Duration = tonumber(t.Duration) or 30,
+			Source = string.sub(safeToString(t.Source, "Trending"), 1, 40),
+			Streamable = (t.Streamable == true and preview ~= nil),
+		}
+	end
+
+	local function packTrack(t)
+		return {
+			Id = t.Id,
+			Title = t.Title,
+			Artist = t.Artist,
+			Cover = t.Cover,
+			Preview = t.Preview,
+			Duration = t.Duration,
+			Source = t.Source,
+			Streamable = t.Streamable == true,
+		}
+	end
+
+	-- ===== PENYIMPANAN =====
+	local function stateFile()
+		return MUSIC_FOLDER .. "/trending_state_" .. tostring(LocalPlayer.UserId) .. ".json"
+	end
+
+	local function chartFile()
+		return MUSIC_FOLDER .. "/trending_chart_" .. tostring(LocalPlayer.UserId) .. ".json"
+	end
+
+	local function readJsonFile(path)
+		if not fileIO() then return nil end
+		local ok, raw = pcall(function()
+			if isfile(path) then return readfile(path) end
+			return nil
+		end)
+		if ok and type(raw) == "string" and #raw > 0 then
+			return decodeJSON(raw)
+		end
+		return nil
+	end
+
+	local function writeJsonFile(path, data)
+		if not fileIO() then return false end
+		local ok = pcall(function() writefile(path, HttpService:JSONEncode(data)) end)
+		return ok == true
+	end
+
+	local function loadState()
+		local data = readJsonFile(stateFile())
+		if type(data) ~= "table" then return end
+		state.volume = safeClamp(tonumber(data.volume) or 60, 0, 100)
+		state.shuffle = data.shuffle == true
+		local rm = data.repeatMode
+		state.repeatMode = (rm == "all" or rm == "one") and rm or "off"
+		local pl = {}
+		if type(data.playlist) == "table" then
+			for _, item in ipairs(data.playlist) do
+				if #pl >= MAX_PLAYLIST then break end
+				local t = cleanTrack(item)
+				if t then
+					local dup = false
+					for _, x in ipairs(pl) do
+						if x.Id == t.Id then dup = true break end
+					end
+					if not dup then pl[#pl + 1] = t end
+				end
+			end
+		end
+		state.playlist = pl
+	end
+
+	local function saveState()
+		if savePending then return end
+		savePending = true
+		task.delay(0.4, function()
+			savePending = false
+			if destroyed then return end
+			local pl = {}
+			for _, t in ipairs(state.playlist) do pl[#pl + 1] = packTrack(t) end
+			writeJsonFile(stateFile(), {
+				volume = state.volume,
+				shuffle = state.shuffle,
+				repeatMode = state.repeatMode,
+				playlist = pl,
+			})
+		end)
+	end
+
+	local function loadChartCache(ignoreTTL)
+		local data = readJsonFile(chartFile())
+		if type(data) ~= "table" or type(data.tracks) ~= "table" then return nil end
+		local savedAt = tonumber(data.savedAt) or 0
+		if not ignoreTTL and math.abs(os.time() - savedAt) > CHART_TTL then return nil end
+		local out = {}
+		for _, item in ipairs(data.tracks) do
+			local t = cleanTrack(item)
+			if t and t.Streamable then out[#out + 1] = t end
+		end
+		if #out == 0 then return nil end
+		return out, savedAt
+	end
+
+	local function saveChartCache(tracks)
+		local packed = {}
+		for _, t in ipairs(tracks) do packed[#packed + 1] = packTrack(t) end
+		writeJsonFile(chartFile(), { savedAt = os.time(), tracks = packed })
+	end
+
+	-- ===== SUMBER TRENDING =====
+	local function normalizeDeezer(raw, label)
+		local out = {}
+		local skipped = 0
+		local items = type(raw) == "table" and type(raw.data) == "table" and raw.data or {}
+		for _, item in ipairs(items) do
+			local okItem = type(item) == "table"
+			if okItem then
+				local id = item.id and tostring(item.id) or ""
+				local title = safeToString(item.title or item.title_short, "")
+				local artist = type(item.artist) == "table" and safeToString(item.artist.name, "") or ""
+				local album = type(item.album) == "table" and item.album or {}
+				local cover = httpsUrl(album.cover_medium or album.cover_big or album.cover_small, { "deezer.com", "dzcdn.net" })
+				local preview = httpsUrl(item.preview, { "deezer.com", "dzcdn.net" })
+				if id ~= "" and title ~= "" and preview then
+					out[#out + 1] = {
+						Id = "dz:" .. id,
+						Title = title,
+						Artist = artist ~= "" and artist or "Unknown artist",
+						Cover = cover,
+						Preview = preview,
+						Duration = tonumber(item.duration) or 30,
+						Source = label or "Deezer Chart",
+						Streamable = true,
+					}
+				else
+					skipped = skipped + 1
+				end
+			end
+		end
+		return out, skipped
+	end
+
+	local function youtubeKey()
+		local k = SharedEnv.HanxHub_TrendingYouTubeKey or SharedEnv.HANX_YOUTUBE_API_KEY
+		if type(k) ~= "string" or k == "" then
+			local cfg = SharedEnv.HanxHub_TrendingConfig
+			if type(cfg) == "table" and type(cfg.YouTubeApiKey) == "string" then k = cfg.YouTubeApiKey end
+		end
+		if type(k) == "string" and k ~= "" then return k end
+		return nil
+	end
+
+	local function initTikTok()
+		state.lists.TikTok = {}
+		state.sourceStatus.TikTok = "TikTok tidak punya API trending publik resmi. Tidak ada data yang diambil/di-scrape, jadi tidak ada lagu TikTok yang ditampilkan."
+	end
+
+	local function fetchTrend(force)
+		if state.fetching then return end
+		if not force then
+			local cached = loadChartCache(false)
+			if cached then
+				state.lists.Trend = cached
+				state.sourceStatus.Trend = string.format("Cache chart Deezer • %d lagu • preview resmi 30 detik", #cached)
+				renderAll()
+				return
+			end
+		end
+		state.fetching = true
+		state.sourceStatus.Trend = "Memuat chart trending Deezer..."
+		renderSources()
+		task.spawn(function()
+			local body, code = httpFetch("https://api.deezer.com/chart/0/tracks?limit=25")
+			local data = decodeJSON(body)
+			local tracks, skipped = nil, 0
+			if code >= 200 and code < 300 and data then
+				tracks, skipped = normalizeDeezer(data, "Deezer Chart")
+			end
+			state.fetching = false
+			if destroyed then return end
+			if tracks and #tracks > 0 then
+				state.lists.Trend = tracks
+				state.sourceStatus.Trend = string.format(
+					"%d lagu trending • preview resmi 30 detik%s",
+					#tracks,
+					skipped > 0 and (" • " .. tostring(skipped) .. " disaring tanpa preview") or ""
+				)
+				saveChartCache(tracks)
+			else
+				local cached = loadChartCache(true)
+				if cached then
+					state.lists.Trend = cached
+					state.sourceStatus.Trend = "API Deezer gagal (HTTP " .. tostring(code) .. ") • memakai cache lama " .. tostring(#cached) .. " lagu."
+				else
+					state.sourceStatus.Trend = "Gagal memuat chart Deezer (HTTP " .. tostring(code) .. "). Coba Refresh."
+				end
+			end
+			renderAll()
+		end)
+	end
+
+	local function fetchYouTube(force)
+		local key = youtubeKey()
+		if not key then
+			state.lists.YouTube = {}
+			state.sourceStatus.YouTube = "Butuh API key resmi YouTube Data API v3. Set SharedEnv.HanxHub_TrendingYouTubeKey. Tanpa key, data tidak diambil dan tidak ada scraping."
+			renderSources()
+			return
+		end
+		if state.ytFetching then return end
+		state.ytFetching = true
+		state.sourceStatus.YouTube = "Memuat YouTube trending..."
+		renderSources()
+		task.spawn(function()
+			local url = "https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&videoCategoryId=10&maxResults=25&regionCode=US&key=" .. urlEncode(key)
+			local body, code = httpFetch(url)
+			local data = decodeJSON(body)
+			local out = {}
+			if code >= 200 and code < 300 and data and type(data.items) == "table" then
+				for _, item in ipairs(data.items) do
+					local sn = type(item) == "table" and type(item.snippet) == "table" and item.snippet or nil
+					local id = type(item) == "table" and item.id and tostring(item.id) or ""
+					if sn and id ~= "" then
+						local thumbs = sn.thumbnails or {}
+						local thumb = (type(thumbs.high) == "table" and thumbs.high.url)
+							or (type(thumbs.medium) == "table" and thumbs.medium.url)
+							or (type(thumbs.default) == "table" and thumbs.default.url)
+						out[#out + 1] = {
+							Id = "yt:" .. id,
+							Title = safeToString(sn.title, "YouTube video"),
+							Artist = safeToString(sn.channelTitle, "YouTube"),
+							Cover = httpsUrl(thumb, { "ytimg.com", "ggpht.com" }),
+							Preview = nil,
+							Duration = 0,
+							Source = "YouTube Music",
+							Streamable = false,
+						}
+					end
+				end
+			end
+			state.ytFetching = false
+			if destroyed then return end
+			if #out > 0 then
+				state.lists.YouTube = out
+				state.sourceStatus.YouTube = string.format("%d video trending resmi YouTube • metadata saja (tanpa audio preview)", #out)
+			else
+				state.sourceStatus.YouTube = "Gagal memuat YouTube trending (HTTP " .. tostring(code) .. "). Periksa API key / kuota."
+			end
+			renderSources()
+		end)
+	end
+
+	local function searchDeezer(rawQuery)
+		local query = string.match(safeToString(rawQuery, ""), "^%s*(.-)%s*$") or ""
+		if query == "" then
+			state.searchResults = {}
+			state.searchQuery = ""
+			state.status = "Ketik nama lagu untuk mencari."
+			renderSearch()
+			renderPlayer()
+			return
+		end
+		if state.searching then return end
+		local key = string.lower(query)
+		local cached = searchCache[key]
+		if cached and (os.time() - cached.at) <= SEARCH_TTL then
+			state.searchResults = cached.tracks
+			state.searchQuery = query
+			state.status = "Hasil pencarian (cache): " .. query
+			renderSearch()
+			renderPlayer()
+			return
+		end
+		state.searching = true
+		state.status = "Mencari \"" .. query .. "\"..."
+		renderPlayer()
+		task.spawn(function()
+			local body, code = httpFetch("https://api.deezer.com/search?q=" .. urlEncode(query) .. "&limit=25")
+			local data = decodeJSON(body)
+			local tracks = nil
+			if code >= 200 and code < 300 and data then
+				tracks = normalizeDeezer(data, "Deezer Search")
+			end
+			state.searching = false
+			if destroyed then return end
+			if tracks then
+				state.searchResults = tracks
+				state.searchQuery = query
+				local count = 0
+				for _ in pairs(searchCache) do count = count + 1 end
+				if count >= 20 then searchCache = {} end
+				searchCache[key] = { at = os.time(), tracks = tracks }
+				state.status = #tracks > 0 and ("Ditemukan " .. tostring(#tracks) .. " lagu.") or "Tidak ada lagu dengan preview resmi yang cocok."
+			else
+				state.status = "Pencarian gagal (HTTP " .. tostring(code) .. "). Coba lagi."
+			end
+			renderSearch()
+			renderPlayer()
+		end)
+	end
+
+	-- ===== AUDIO PLAYER =====
+	local function pauseHanxMusic()
+		pcall(function()
+			local old = HanxMusic and HanxMusic.Sound
+			if old and old.Parent and old.IsPlaying == true then
+				old:Pause()
+			end
+			if HanxMusic then HanxMusic.Paused = true end
+			if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end
+		end)
+	end
+
+	local function stopSoundOnly()
+		if sound then pcall(function() sound:Stop() end) end
+	end
+
+	local function destroySound()
+		if sound then
+			local s = sound
+			sound = nil
+			pcall(function() s:Stop() end)
+			pcall(function() s:Destroy() end)
+		end
+	end
+
+	local function ensureSound()
+		if not canPlay() then return nil end
+		if sound and sound.Parent then return sound end
+		local ok, s = pcall(function()
+			local soundService = game:GetService("SoundService")
+			local existing = soundService:FindFirstChild("HanxTrendingMusicSound")
+			if existing then existing:Destroy() end
+			local ns = Instance.new("Sound")
+			ns.Name = "HanxTrendingMusicSound"
+			ns.Archivable = false
+			ns.Parent = soundService
+			return ns
+		end)
+		if ok and s then
+			sound = s
+			pcall(function()
+				s.Ended:Connect(function()
+					if sound ~= s then return end
+					pcall(onSoundEnded)
+				end)
+			end)
+		end
+		return sound
+	end
+
+	local function audioPathFor(track)
+		return MUSIC_FOLDER .. "/trending_audio_" .. tostring(LocalPlayer.UserId) .. "_" .. cacheKeyFor(track.Id .. "|" .. tostring(track.Preview)) .. ".mp3"
+	end
+
+	local function coverPathFor(url)
+		local ext = string.match(tostring(url or ""), "%.([%a%d]+)$") or "jpg"
+		ext = string.lower(ext)
+		if ext ~= "jpg" and ext ~= "jpeg" and ext ~= "png" and ext ~= "webp" then ext = "jpg" end
+		return MUSIC_FOLDER .. "/trending_cover_" .. tostring(LocalPlayer.UserId) .. "_" .. cacheKeyFor(url) .. "." .. ext
+	end
+
+	local function ensureAudioFile(track)
+		if not canPlay() then return nil, "getcustomasset/file IO tidak tersedia di executor ini" end
+		local preview = httpsUrl(track.Preview, { "deezer.com", "dzcdn.net" })
+		if not preview then return nil, "Tidak ada preview audio resmi untuk lagu ini" end
+		local path = audioPathFor(track)
+		local existed = false
+		pcall(function() existed = isfile(path) end)
+		if existed then
+			local aok, asset = pcall(getcustomasset, path)
+			if aok and type(asset) == "string" and asset ~= "" then return asset, nil end
+			pcall(function()
+				if type(delfile) == "function" and isfile(path) then delfile(path) end
+			end)
+		end
+		local body, code = httpFetch(preview)
+		if type(body) ~= "string" or #body < 1000 or code < 200 or code >= 300 then
+			return nil, "Gagal mengunduh preview (HTTP " .. tostring(code) .. ")"
+		end
+		local first = body:byte(1)
+		if not (body:sub(1, 3) == "ID3" or first == 0xFF) then
+			return nil, "Data preview bukan file MP3 yang valid"
+		end
+		local wok = pcall(function() writefile(path, body) end)
+		if not wok then return nil, "Gagal menyimpan cache audio" end
+		local aok, asset = pcall(getcustomasset, path)
+		if not aok or type(asset) ~= "string" or asset == "" then return nil, "getcustomasset gagal membuat asset audio" end
+		return asset, nil
+	end
+
+	local function loadCover(track, imageLabel)
+		if not imageLabel or type(track.Cover) ~= "string" or track.Cover == "" then return end
+		local coverUrl = httpsUrl(track.Cover, { "deezer.com", "dzcdn.net", "ytimg.com", "ggpht.com" })
+		if not coverUrl or not fileIO() or not hasCustomAsset() then return end
+		local coverId = track.Id
+		task.spawn(function()
+			pcall(function()
+				local path = coverPathFor(coverUrl)
+				if not isfile(path) then
+					local body, code = httpFetch(coverUrl)
+					if type(body) ~= "string" or #body < 100 or code < 200 or code >= 300 then return end
+					writefile(path, body)
+				end
+				local asset = getcustomasset(path)
+				if type(asset) == "string" and asset ~= "" then
+					if destroyed or not imageLabel.Parent then return end
+					if state.current and state.current.Id == coverId and ui.coverImg == imageLabel then
+						imageLabel.Image = asset
+						imageLabel.Visible = true
+						imageLabel.ImageTransparency = 0
+					end
+				end
+			end)
+		end)
+	end
+
+	local function activeList()
+		if state.source == "YouTube" then return state.lists.YouTube end
+		if state.source == "TikTok" then return state.lists.TikTok end
+		return state.lists.Trend
+	end
+
+	local function playTrack(track, list, index)
+		local clean = cleanTrack(track)
+		if not clean then
+			state.status = "Track tidak valid."
+			renderPlayer()
+			return
+		end
+		if not clean.Streamable then
+			state.current = clean
+			state.playing = false
+			state.errorMsg = ""
+			state.status = "Metadata saja: lagu ini tidak punya audio preview resmi yang bisa diputar."
+			renderAll()
+			return
+		end
+		if not canPlay() then
+			state.current = clean
+			state.playing = false
+			state.errorMsg = ""
+			state.status = "Playback nonaktif: executor tidak mendukung getcustomasset/file IO. Metadata tetap ditampilkan."
+			renderAll()
+			return
+		end
+		playToken = playToken + 1
+		local myToken = playToken
+		state.queue = list or state.queue or { clean }
+		state.queueIndex = index or 1
+		state.current = clean
+		state.loading = true
+		state.playing = false
+		state.errorMsg = ""
+		state.status = "Memuat audio preview: " .. clean.Title
+		stopSoundOnly()
+		renderAll()
+		task.spawn(function()
+			local asset, err = ensureAudioFile(clean)
+			if destroyed or myToken ~= playToken then return end
+			if not asset then
+				state.loading = false
+				state.errorMsg = err or "Audio tidak tersedia"
+				state.status = "Gagal memutar: " .. state.errorMsg
+				renderAll()
+				return
+			end
+			pauseHanxMusic()
+			local s = ensureSound()
+			if not s then
+				state.loading = false
+				state.errorMsg = "SoundService tidak bisa membuat audio player"
+				state.status = "Gagal memutar: " .. state.errorMsg
+				renderAll()
+				return
+			end
+			local ok = pcall(function()
+				s:Stop()
+				s.SoundId = asset
+				s.Volume = safeClamp(state.volume, 0, 100) / 100
+				s.Looped = (state.repeatMode == "one")
+				s.TimePosition = 0
+				s:Play()
+			end)
+			if not ok then
+				state.loading = false
+				state.errorMsg = "SoundId/Play gagal diterapkan"
+				state.status = "Gagal memutar: " .. state.errorMsg
+				renderAll()
+				return
+			end
+			task.wait(1)
+			if destroyed or myToken ~= playToken then return end
+			state.loading = false
+			if s.IsPlaying == true then
+				state.playing = true
+				state.status = "Memutar: " .. clean.Title .. " — " .. clean.Artist
+			else
+				state.playing = false
+				state.errorMsg = "Executor tidak dapat memutar file audio ini"
+				state.status = "Audio gagal diputar (format/asset tidak didukung executor)."
+			end
+			renderPlayer()
+			renderSources()
+			renderSearch()
+			renderPlaylist()
+		end)
+	end
+
+	local function moveTrack(step, auto)
+		local queue = state.queue
+		if type(queue) ~= "table" or #queue == 0 then
+			queue = activeList()
+			state.queue = queue
+			state.queueIndex = 0
+		end
+		if #queue == 0 then
+			state.status = "Belum ada daftar lagu. Muat trending atau cari dulu."
+			renderPlayer()
+			return
+		end
+		local idx = state.queueIndex or 0
+		if idx < 1 or idx > #queue then idx = (step > 0) and 0 or 1 end
+		local nidx
+		if state.shuffle and #queue > 1 then
+			nidx = idx
+			for _ = 1, 10 do
+				nidx = math.random(1, #queue)
+				if nidx ~= idx then break end
+			end
+		else
+			nidx = idx + step
+		end
+		if nidx > #queue then
+			if auto and state.repeatMode == "off" and not state.shuffle then
+				state.playing = false
+				state.status = "Selesai memutar."
+				destroySound()
+				renderAll()
+				return
+			end
+			nidx = 1
+		elseif nidx < 1 then
+			nidx = #queue
+		end
+		playTrack(queue[nidx], queue, nidx)
+	end
+
+	onSoundEnded = function()
+		if not sound then return end
+		state.playing = false
+		if state.repeatMode == "one" and state.current and state.current.Streamable and canPlay() then
+			pcall(function()
+				sound.Looped = true
+				sound.TimePosition = 0
+				sound:Play()
+			end)
+			task.delay(0.2, function()
+				if not destroyed and sound and sound.Parent then
+					state.playing = (sound.IsPlaying == true)
+					renderPlayer()
+				end
+			end)
+			return
+		end
+		if state.repeatMode == "off" and not state.shuffle then
+			local queue = state.queue
+			if type(queue) ~= "table" or #queue == 0 or (state.queueIndex or 1) >= #queue then
+				state.status = "Selesai memutar."
+				destroySound()
+				renderPlayer()
+				return
+			end
+		end
+		moveTrack(1, true)
+	end
+
+	local function togglePlay()
+		if state.loading then return end
+		if state.current and state.current.Streamable and sound and sound.Parent then
+			if state.playing then
+				pcall(function() sound:Pause() end)
+				state.playing = false
+				state.status = "Dijeda: " .. state.current.Title
+				renderPlayer()
+			else
+				if not canPlay() then
+					state.status = "Playback nonaktif: executor tidak mendukung getcustomasset/file IO."
+					renderPlayer()
+					return
+				end
+				pauseHanxMusic()
+				pcall(function()
+					sound.Looped = (state.repeatMode == "one")
+					sound:Resume()
+				end)
+				task.delay(0.15, function()
+					if destroyed or not sound or not sound.Parent then return end
+					if sound.IsPlaying ~= true then
+						pcall(function() sound:Play() end)
+						task.wait(0.2)
+					end
+					if destroyed or not sound or not sound.Parent then return end
+					state.playing = (sound.IsPlaying == true)
+					if not state.playing then
+						state.errorMsg = "Audio tidak bisa dilanjutkan"
+						state.status = "Audio gagal dilanjutkan."
+					end
+					renderPlayer()
+				end)
+			end
+			return
+		end
+		local list = activeList()
+		if type(list) == "table" and #list > 0 then
+			playTrack(list[1], list, 1)
+		elseif #state.playlist > 0 then
+			playTrack(state.playlist[1], state.playlist, 1)
+		else
+			state.status = "Belum ada lagu. Muat trending atau cari lagu dulu."
+			renderPlayer()
+		end
+	end
+
+	local function toggleShuffle()
+		state.shuffle = not state.shuffle
+		state.status = state.shuffle and "Shuffle aktif." or "Shuffle nonaktif."
+		saveState()
+		renderPlayer()
+	end
+
+	local function toggleRepeat()
+		if state.repeatMode == "off" then
+			state.repeatMode = "all"
+		elseif state.repeatMode == "all" then
+			state.repeatMode = "one"
+		else
+			state.repeatMode = "off"
+		end
+		if sound and sound.Parent then
+			pcall(function() sound.Looped = (state.repeatMode == "one") end)
+		end
+		state.status = "Repeat: " .. (state.repeatMode == "off" and "OFF" or (state.repeatMode == "all" and "ALL" or "ONE"))
+		saveState()
+		renderPlayer()
+	end
+
+	local function setVolume(v)
+		state.volume = safeClamp(tonumber(v) or 60, 0, 100)
+		if sound and sound.Parent then
+			pcall(function() sound.Volume = state.volume / 100 end)
+		end
+		if ui.playerSection and ui.playerSection.Parent then
+			ui.volFill.Size = UDim2.new(state.volume / 100, 0, 1, 0)
+			ui.volKnob.Position = UDim2.new(state.volume / 100, 0, 0.5, 0)
+			ui.volPct.Text = tostring(math.floor(state.volume + 0.5)) .. "%"
+		end
+		saveState()
+	end
+
+	local function seekToRatio(ratio)
+		if not sound or not sound.Parent then return end
+		local len = getSoundLen(sound)
+		if len <= 0 then return end
+		pcall(function()
+			sound.TimePosition = safeClamp(tonumber(ratio) or 0, 0, 1) * len
+		end)
+	end
+
+	local function addToPlaylist(track)
+		local t = cleanTrack(track)
+		if not t then return false end
+		for _, x in ipairs(state.playlist) do
+			if x.Id == t.Id then
+				state.status = "Sudah ada di playlist: " .. t.Title
+				renderAll()
+				return false
+			end
+		end
+		if #state.playlist >= MAX_PLAYLIST then
+			state.status = "Playlist penuh (maks " .. tostring(MAX_PLAYLIST) .. " lagu)."
+			renderAll()
+			return false
+		end
+		state.playlist[#state.playlist + 1] = t
+		state.status = "Ditambah ke playlist: " .. t.Title
+		saveState()
+		renderAll()
+		return true
+	end
+
+	local function removeFromPlaylist(index)
+		local t = table.remove(state.playlist, index)
+		if t then state.status = "Dihapus dari playlist: " .. t.Title end
+		saveState()
+		renderAll()
+	end
+
+	local function clearPlaylist()
+		state.playlist = {}
+		state.status = "Playlist dikosongkan."
+		saveState()
+		renderAll()
+	end
+
+	-- ===== UI HELPER =====
+	local function glyphLabel(parent, name, size, color)
+		return make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			Text = glyphFor(name),
+			TextColor3 = color or WHITE,
+			TextSize = math.max(8, math.floor(size * 0.78)),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextYAlignment = Enum.TextYAlignment.Center,
+		}, parent)
+	end
+
+	local function rowButton(parent, iconName, size, rightOffset, accent, onClick)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or Theme.Section,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, rightOffset, 0.5, 0),
+			Size = UDim2.fromOffset(size, size),
+			Text = "",
+		}, parent)
+		corner(b, math.floor(size * 0.3))
+		local bStroke = stroke(b, accent and ACCENT or Theme.Stroke, 1, accent and 0.35 or 0.5)
+		glyphLabel(b, iconName, math.floor(size * 0.58), WHITE)
+		local bScale = make("UIScale", { Scale = 1 }, b)
+		b.MouseEnter:Connect(function()
+			pcall(function() tween(bStroke, { Transparency = 0.1 }, 0.14) end)
+		end)
+		b.MouseLeave:Connect(function()
+			pcall(function() tween(bStroke, { Transparency = accent and 0.35 or 0.5 }, 0.18) end)
+			pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+		end)
+		b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 0.9 }, 0.06) end)
+			end
+		end)
+		b.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+			end
+		end)
+		b.MouseButton1Click:Connect(function()
+			pcall(onClick)
+		end)
+		return b
+	end
+
+	local function iconButton(parent, iconName, size, accent, onClick)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or Theme.Control,
+			BackgroundTransparency = accent and 0.02 or 0.18,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(size, size),
+			Text = "",
+		}, parent)
+		corner(b, math.floor(size * 0.32))
+		local st = stroke(b, accent and ACCENT or Theme.Stroke, 1, accent and 0.25 or 0.45)
+		local icon = addIcon(b, iconName, math.floor(size * 0.42), WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local bScale = make("UIScale", { Scale = 1 }, b)
+		b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 0.9 }, 0.06) end)
+			end
+		end)
+		b.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+			end
+		end)
+		b.MouseButton1Click:Connect(function()
+			pcall(onClick)
+		end)
+		return b, st, icon
+	end
+
+	-- ===== BUILD: PLAYER =====
+	local function buildPlayerCard(sec)
+		local np = make("Frame", {
+			Name = "NowPlaying",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 74),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local coverBox = make("Frame", {
+			Name = "Cover",
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(72, 72),
+		}, np)
+		corner(coverBox, 14)
+		stroke(coverBox, Theme.StrokeSoft, 1, 0.35)
+		addIcon(coverBox, "music", 26, Theme.Muted, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local coverImg = make("ImageLabel", {
+			Name = "CoverImage",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 1, 0),
+			Image = "",
+			ScaleType = Enum.ScaleType.Crop,
+			Visible = false,
+		}, coverBox)
+		corner(coverImg, 14)
+		local npTitle = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(84, 3),
+			Size = UDim2.new(1, -84, 0, 18),
+			Text = "No songs yet",
+			TextColor3 = WHITE,
+			TextSize = fsz(12),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, np)
+		local npArtist = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(84, 24),
+			Size = UDim2.new(1, -84, 0, 16),
+			Text = "Pick a song from trending or search",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(10),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, np)
+		local npSource = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(84, 44),
+			Size = UDim2.new(1, -84, 0, 14),
+			Text = "",
+			TextColor3 = ACCENT,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, np)
+
+		local progWrap = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 32),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local progBar = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.02,
+			BorderSizePixel = 0,
+			Text = "",
+			Active = true,
+			Position = UDim2.fromOffset(0, 4),
+			Size = UDim2.new(1, 0, 0, 8),
+		}, progWrap)
+		corner(progBar, 99)
+		stroke(progBar, Theme.StrokeSoft, 1, 0.45)
+		local progFill = make("Frame", {
+			BackgroundColor3 = ACCENT,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.new(0, 0, 1, 0),
+		}, progBar)
+		corner(progFill, 99)
+		local progKnob = make("Frame", {
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			Size = UDim2.fromOffset(12, 12),
+			ZIndex = 3,
+		}, progBar)
+		corner(progKnob, 99)
+		local curTime = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, 15),
+			Size = UDim2.fromOffset(40, 16),
+			Text = "0:00",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, progWrap)
+		local durTime = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 15),
+			Size = UDim2.fromOffset(40, 16),
+			Text = "-:--",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, progWrap)
+
+		local seeking = false
+		local function seekFromX(x)
+			if not (sound and sound.Parent) then return end
+			local ratio = safeClamp(((tonumber(x) or 0) - progBar.AbsolutePosition.X) / math.max(1, progBar.AbsoluteSize.X), 0, 1)
+			seekToRatio(ratio)
+		end
+		progBar.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				seeking = true
+				pcall(seekFromX, input.Position.X)
+			end
+		end)
+		progBar.InputChanged:Connect(function(input)
+			if seeking then
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+					pcall(seekFromX, input.Position.X)
+				end
+			end
+		end)
+		progBar.InputEnded:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				seeking = false
+			end
+		end)
+
+		local controls = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 44),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, controls)
+		local shuffleBtn, shuffleStroke = iconButton(controls, "shuffle", 34, false, toggleShuffle)
+		shuffleBtn.LayoutOrder = 1
+		local prevBtn = iconButton(controls, "skip-back", 38, false, function() moveTrack(-1, false) end)
+		prevBtn.LayoutOrder = 2
+		local playBtn, _, playIcon = iconButton(controls, "play", 46, true, togglePlay)
+		playBtn.LayoutOrder = 3
+		local nextBtn = iconButton(controls, "skip-forward", 38, false, function() moveTrack(1, false) end)
+		nextBtn.LayoutOrder = 4
+		local repeatBtn, repeatStroke, repeatIcon = iconButton(controls, "repeat", 34, false, toggleRepeat)
+		repeatBtn.LayoutOrder = 5
+
+		local volRow = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		addIcon(volRow, "volume-2", 14, Theme.Muted, UDim2.fromOffset(2, 5))
+		local volBar = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.02,
+			BorderSizePixel = 0,
+			Text = "",
+			Active = true,
+			Position = UDim2.fromOffset(22, 8),
+			Size = UDim2.new(1, -64, 0, 8),
+		}, volRow)
+		corner(volBar, 99)
+		stroke(volBar, Theme.StrokeSoft, 1, 0.45)
+		local volFill = make("Frame", {
+			BackgroundColor3 = ACCENT,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.new(0.6, 0, 1, 0),
+		}, volBar)
+		corner(volFill, 99)
+		local volKnob = make("Frame", {
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.6, 0, 0.5, 0),
+			Size = UDim2.fromOffset(11, 11),
+			ZIndex = 3,
+		}, volBar)
+		corner(volKnob, 99)
+		local volPct = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(36, 16),
+			Text = "60%",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(8.8),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, volRow)
+		local volDragging = false
+		local function volFromX(x)
+			local ratio = safeClamp(((tonumber(x) or 0) - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
+			setVolume(ratio * 100)
+		end
+		volBar.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				volDragging = true
+				pcall(volFromX, input.Position.X)
+			end
+		end)
+		volBar.InputChanged:Connect(function(input)
+			if volDragging then
+				local t = input.UserInputType
+				if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then
+					pcall(volFromX, input.Position.X)
+				end
+			end
+		end)
+		volBar.InputEnded:Connect(function(input)
+			local t = input.UserInputType
+			if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+				volDragging = false
+			end
+		end)
+
+		local statusLabel = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = state.status,
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9.2),
+			Font = Enum.Font.Gotham,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+
+		ui.coverImg = coverImg
+		ui.npTitle = npTitle
+		ui.npArtist = npArtist
+		ui.npSource = npSource
+		ui.progFill = progFill
+		ui.progKnob = progKnob
+		ui.curTime = curTime
+		ui.durTime = durTime
+		ui.playIcon = playIcon
+		ui.shuffleStroke = shuffleStroke
+		ui.repeatStroke = repeatStroke
+		ui.repeatIcon = repeatIcon
+		ui.volFill = volFill
+		ui.volKnob = volKnob
+		ui.volPct = volPct
+		ui.statusLabel = statusLabel
+		ui.coverTrackId = nil
+	end
+
+	-- ===== BUILD: SOURCES =====
+	local function buildSourceCard(sec)
+		local tabRow = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 30),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 5),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, tabRow)
+		local function tabBtn(label, width, order)
+			local b = make("TextButton", {
+				AutoButtonColor = false,
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.25,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(width, 28),
+				Text = label,
+				TextColor3 = WHITE,
+				TextSize = fsz(8.4),
+				Font = Enum.Font.GothamBold,
+				LayoutOrder = order,
+			}, tabRow)
+			corner(b, 10)
+			stroke(b, Theme.Stroke, 1, 0.45)
+			return b
+		end
+		local tabTrend = tabBtn("TRENDING", 78, 1)
+		local tabYT = tabBtn("YOUTUBE", 72, 2)
+		local tabTT = tabBtn("TIKTOK", 64, 3)
+		local refreshBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(30, 28),
+			Text = "",
+			LayoutOrder = 4,
+		}, tabRow)
+		corner(refreshBtn, 10)
+		stroke(refreshBtn, Theme.Stroke, 1, 0.45)
+		glyphLabel(refreshBtn, "refresh-cw", 16, WHITE)
+
+		tabTrend.MouseButton1Click:Connect(function()
+			pcall(function()
+				state.source = "Trend"
+				if #state.lists.Trend == 0 then fetchTrend(false) end
+				renderSources()
+			end)
+		end)
+		tabYT.MouseButton1Click:Connect(function()
+			pcall(function()
+				state.source = "YouTube"
+				if #state.lists.YouTube == 0 then fetchYouTube(false) end
+				renderSources()
+			end)
+		end)
+		tabTT.MouseButton1Click:Connect(function()
+			pcall(function()
+				state.source = "TikTok"
+				initTikTok()
+				renderSources()
+			end)
+		end)
+		refreshBtn.MouseButton1Click:Connect(function()
+			pcall(function()
+				if state.source == "YouTube" then
+					fetchYouTube(true)
+				elseif state.source == "TikTok" then
+					initTikTok()
+					state.status = "TikTok: tidak ada API trending resmi."
+					renderSources()
+					renderPlayer()
+				else
+					fetchTrend(true)
+				end
+			end)
+		end)
+
+		local notice = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = "",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9),
+			Font = Enum.Font.Gotham,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+
+		local list = make("ScrollingFrame", {
+			Name = "TrackList",
+			BackgroundColor3 = Theme.Panel,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 250),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 5,
+			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageTransparency = 0.1,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ClipsDescendants = true,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		corner(list, 14)
+		stroke(list, Theme.StrokeSoft, 1, 0.5)
+		pad(list, 6, 8, 6, 8)
+		listLayout(list, Enum.FillDirection.Vertical, 6)
+
+		ui.tabTrend = tabTrend
+		ui.tabYT = tabYT
+		ui.tabTT = tabTT
+		ui.sourceNotice = notice
+		ui.sourceList = list
+	end
+
+	-- ===== BUILD: SEARCH =====
+	local function buildSearchCard(sec)
+		local searchRow = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 30),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local box = make("TextBox", {
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			ClearTextOnFocus = false,
+			PlaceholderText = "Search title / artist...",
+			PlaceholderColor3 = Theme.Muted,
+			Text = "",
+			TextColor3 = WHITE,
+			TextSize = fsz(10),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -44, 1, 0),
+		}, searchRow)
+		corner(box, 10)
+		stroke(box, Theme.StrokeSoft, 1, 0.5)
+		pad(box, 30, 8, 0, 0)
+		addIcon(searchRow, "search", 13, Theme.Muted, UDim2.fromOffset(9, 8))
+		local searchBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Color3.fromRGB(48, 42, 84),
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.fromOffset(38, 30),
+			Text = "",
+		}, searchRow)
+		corner(searchBtn, 10)
+		stroke(searchBtn, ACCENT, 1, 0.4)
+		addIcon(searchBtn, "search", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		searchBtn.MouseButton1Click:Connect(function()
+			pcall(function() searchDeezer(box.Text) end)
+		end)
+		box.FocusLost:Connect(function(enterPressed)
+			if enterPressed then
+				pcall(function() searchDeezer(box.Text) end)
+			end
+		end)
+
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = "Search songs via Deezer (official 30s preview). Tracks without a preview are hidden.",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9),
+			Font = Enum.Font.Gotham,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+
+		local list = make("ScrollingFrame", {
+			Name = "SearchList",
+			BackgroundColor3 = Theme.Panel,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 220),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 5,
+			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageTransparency = 0.1,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ClipsDescendants = true,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		corner(list, 14)
+		stroke(list, Theme.StrokeSoft, 1, 0.5)
+		pad(list, 6, 8, 6, 8)
+		listLayout(list, Enum.FillDirection.Vertical, 6)
+
+		ui.searchBox = box
+		ui.searchList = list
+	end
+
+	-- ===== BUILD: PLAYLIST =====
+	local function buildPlaylistCard(sec)
+		local head = make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		local countLbl = make("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(1, -64, 1, 0),
+			Text = "0 songs",
+			TextColor3 = Theme.Muted,
+			TextSize = fsz(9.2),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, head)
+		local clearBtn = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.Control,
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(58, 22),
+			Text = "CLEAR",
+			TextColor3 = WHITE,
+			TextSize = fsz(8.2),
+			Font = Enum.Font.GothamBold,
+		}, head)
+		corner(clearBtn, 8)
+		stroke(clearBtn, Theme.Stroke, 1, 0.45)
+		clearBtn.MouseButton1Click:Connect(function()
+			pcall(clearPlaylist)
+		end)
+
+		local list = make("ScrollingFrame", {
+			Name = "PlaylistList",
+			BackgroundColor3 = Theme.Panel,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 180),
+			CanvasSize = UDim2.new(0, 0, 0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 5,
+			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageTransparency = 0.1,
+			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			ClipsDescendants = true,
+			ElasticBehavior = Enum.ElasticBehavior.Never,
+			LayoutOrder = nextOrder(sec),
+		}, sec)
+		corner(list, 14)
+		stroke(list, Theme.StrokeSoft, 1, 0.5)
+		pad(list, 6, 8, 6, 8)
+		listLayout(list, Enum.FillDirection.Vertical, 6)
+
+		ui.playlistCount = countLbl
+		ui.playlistList = list
+	end
+
+	-- ===== RENDER =====
+	local function renderTrackList(frame, list, mode)
+		if not frame or not frame.Parent then return end
+		for _, child in ipairs(frame:GetChildren()) do
+			if child:IsA("GuiObject") then child:Destroy() end
+		end
+		if type(list) ~= "table" or #list == 0 then
+			local msg = "Belum ada lagu."
+			if mode == "search" then
+				msg = "Belum ada hasil. Cari lagu dengan preview resmi Deezer."
+			elseif mode == "playlist" then
+				msg = "Playlist kosong. Tambah lagu dengan tombol +."
+			end
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Text = msg,
+				TextColor3 = Theme.Muted,
+				TextSize = fsz(9.2),
+				Font = Enum.Font.Gotham,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				LayoutOrder = 1,
+			}, frame)
+			return
+		end
+		for i, track in ipairs(list) do
+			local row = make("Frame", {
+				Name = "Track_" .. tostring(i),
+				BackgroundColor3 = Theme.Control,
+				BackgroundTransparency = 0.1,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 44),
+				LayoutOrder = i,
+			}, frame)
+			corner(row, 12)
+			local rowStroke = stroke(row, Theme.StrokeSoft, 1, 0.5)
+			local isCurTrack = state.current and state.current.Id == track.Id
+			local baseStrokeColor = isCurTrack and ACCENT or Theme.StrokeSoft
+			local baseStrokeTrans = isCurTrack and 0.15 or 0.5
+			if isCurTrack then
+				rowStroke.Color = ACCENT
+				rowStroke.Transparency = 0.15
+			end
+			row.MouseEnter:Connect(function()
+				pcall(function() tween(rowStroke, { Color = ACCENT, Transparency = 0.12 }, 0.14) end)
+			end)
+			row.MouseLeave:Connect(function()
+				pcall(function() tween(rowStroke, { Color = baseStrokeColor, Transparency = baseStrokeTrans }, 0.2) end)
+			end)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(10, 5),
+				Size = UDim2.new(1, -86, 0, 16),
+				Text = tostring(i) .. ". " .. tostring(track.Title),
+				TextColor3 = WHITE,
+				TextSize = fsz(9.8),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, row)
+			local subText = tostring(track.Artist) .. " • " .. tostring(track.Source) .. (track.Streamable and " • 30s preview" or " • metadata saja")
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(10, 23),
+				Size = UDim2.new(1, -86, 0, 14),
+				Text = subText,
+				TextColor3 = track.Streamable and Theme.Muted or ACCENT,
+				TextSize = fsz(8.2),
+				Font = Enum.Font.Gotham,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, row)
+			if mode == "playlist" then
+				rowButton(row, "trash", 26, -6, false, function()
+					removeFromPlaylist(i)
+				end)
+				if track.Streamable then
+					rowButton(row, "play", 30, -36, true, function()
+						playTrack(track, state.playlist, i)
+					end)
+				end
+			else
+				rowButton(row, "plus", 26, -6, false, function()
+					addToPlaylist(track)
+				end)
+				if track.Streamable then
+					rowButton(row, "play", 30, -36, true, function()
+						playTrack(track, list, i)
+					end)
+				end
+			end
+		end
+	end
+
+	function renderPlayer()
+		if not ui.playerSection or not ui.playerSection.Parent then return end
+		pcall(function()
+			local cur = state.current
+			if cur then
+				if ui.npTitle.Text ~= cur.Title then ui.npTitle.Text = cur.Title end
+				if ui.npArtist.Text ~= cur.Artist then ui.npArtist.Text = cur.Artist end
+				local srcText = cur.Source .. " • " .. (cur.Streamable and "preview resmi 30 detik" or "metadata saja")
+				if ui.npSource.Text ~= srcText then ui.npSource.Text = srcText end
+				if ui.coverTrackId ~= cur.Id then
+					ui.coverTrackId = cur.Id
+					ui.coverImg.Image = ""
+					ui.coverImg.Visible = false
+					if cur.Cover then loadCover(cur, ui.coverImg) end
+				end
+			else
+				if ui.npTitle.Text ~= "No songs yet" then ui.npTitle.Text = "No songs yet" end
+				if ui.npArtist.Text ~= "Pick a song from trending or search" then
+					ui.npArtist.Text = "Pick a song from trending or search"
+				end
+				if ui.npSource.Text ~= "" then ui.npSource.Text = "" end
+				if ui.coverTrackId ~= nil then
+					ui.coverTrackId = nil
+					ui.coverImg.Image = ""
+					ui.coverImg.Visible = false
+				end
+			end
+			setIconGlyph(ui.playIcon, state.playing and "pause" or "play", 20, WHITE)
+			if ui.shuffleStroke then
+				ui.shuffleStroke.Color = state.shuffle and ACCENT or Theme.Stroke
+				ui.shuffleStroke.Transparency = state.shuffle and 0.15 or 0.45
+			end
+			if ui.repeatStroke then
+				ui.repeatStroke.Color = (state.repeatMode ~= "off") and ACCENT or Theme.Stroke
+				ui.repeatStroke.Transparency = (state.repeatMode ~= "off") and 0.15 or 0.45
+			end
+			local rIcon = state.repeatMode == "one" and "repeat-1" or "repeat"
+			if ui.repeatIconName ~= rIcon then
+				ui.repeatIconName = rIcon
+				setIconGlyph(ui.repeatIcon, rIcon, 15, WHITE)
+			end
+			if ui.volFill then ui.volFill.Size = UDim2.new(state.volume / 100, 0, 1, 0) end
+			if ui.volKnob then ui.volKnob.Position = UDim2.new(state.volume / 100, 0, 0.5, 0) end
+			if ui.volPct then
+				local vp = tostring(math.floor(state.volume + 0.5)) .. "%"
+				if ui.volPct.Text ~= vp then ui.volPct.Text = vp end
+			end
+			if ui.statusLabel then
+				local statusText = state.status
+				if state.errorMsg and state.errorMsg ~= "" then
+					statusText = statusText .. "\nError: " .. state.errorMsg
+				end
+				statusText = statusText .. "\n" .. capabilityText()
+				if ui.statusLabel.Text ~= statusText then ui.statusLabel.Text = statusText end
+			end
+		end)
+	end
+
+	function renderSources()
+		if not ui.sourceSection or not ui.sourceSection.Parent then return end
+		pcall(function()
+			local tabs = { Trend = ui.tabTrend, YouTube = ui.tabYT, TikTok = ui.tabTT }
+			for key, btn in pairs(tabs) do
+				if btn then
+					local active = (state.source == key)
+					btn.BackgroundColor3 = active and Theme.Hover or Theme.Control
+					btn.BackgroundTransparency = active and 0.02 or 0.25
+					local st = btn:FindFirstChildOfClass("UIStroke")
+					if st then
+						st.Color = active and ACCENT or Theme.Stroke
+						st.Transparency = active and 0.2 or 0.45
+					end
+				end
+			end
+			if ui.sourceNotice then
+				local note = state.sourceStatus[state.source] or ""
+				if ui.sourceNotice.Text ~= note then ui.sourceNotice.Text = note end
+			end
+			renderTrackList(ui.sourceList, state.lists[state.source] or {}, "source")
+		end)
+	end
+
+	function renderSearch()
+		if not ui.searchSection or not ui.searchSection.Parent then return end
+		pcall(function()
+			renderTrackList(ui.searchList, state.searchResults, "search")
+		end)
+	end
+
+	function renderPlaylist()
+		if not ui.playlistSection or not ui.playlistSection.Parent then return end
+		pcall(function()
+			if ui.playlistCount then
+				local n = #state.playlist
+				local txt = tostring(n) .. " lagu"
+				if ui.playlistCount.Text ~= txt then ui.playlistCount.Text = txt end
+			end
+			renderTrackList(ui.playlistList, state.playlist, "playlist")
+		end)
+	end
+
+	renderAll = function()
+		renderPlayer()
+		renderSources()
+		renderSearch()
+		renderPlaylist()
+	end
+
+	local function updateProgressUI()
+		if not ui.progFill or not ui.curTime then return end
+		local len = getSoundLen(sound)
+		local pos = 0
+		if sound and sound.Parent and state.current then
+			pos = tonumber(sound.TimePosition) or 0
+		end
+		local ratio = len > 0 and safeClamp(pos / len, 0, 1) or 0
+		ui.progFill.Size = UDim2.new(ratio, 0, 1, 0)
+		if ui.progKnob then ui.progKnob.Position = UDim2.new(ratio, 0, 0.5, 0) end
+		local ct = fmtTime(pos)
+		local dt = len > 0 and fmtTime(len) or "-:--"
+		if ui.curTime.Text ~= ct then ui.curTime.Text = ct end
+		if ui.durTime and ui.durTime.Text ~= dt then ui.durTime.Text = dt end
+	end
+
+	-- ===== HALAMAN =====
+	function M.BuildPage()
+		if destroyed then return end
+		local playerSec = sectionCard(GUIRefs.LeftColumn, "TRENDING PLAYER", ACCENT)
+		local sourceSec = sectionCard(GUIRefs.RightColumn, "TRENDING SOURCES", ACCENT)
+		local searchSec = sectionCard(GUIRefs.LeftColumn, "SEARCH SONGS", ACCENT)
+		local playlistSec = sectionCard(GUIRefs.RightColumn, "PLAYLIST", ACCENT)
+		addModuleRow({ playerSec }, { sourceSec })
+		addModuleRow({ searchSec }, { playlistSec })
+		ui = {
+			playerSection = playerSec,
+			sourceSection = sourceSec,
+			searchSection = searchSec,
+			playlistSection = playlistSec,
+		}
+		buildPlayerCard(playerSec)
+		buildSourceCard(sourceSec)
+		buildSearchCard(searchSec)
+		buildPlaylistCard(playlistSec)
+		renderAll()
+		if #state.lists.Trend == 0 then fetchTrend(false) end
+		if state.source == "YouTube" and #state.lists.YouTube == 0 then fetchYouTube(false) end
+	end
+
+	function M.Destroy()
+		destroyed = true
+		playToken = playToken + 1
+		if heartbeat then
+			pcall(function() heartbeat:Disconnect() end)
+			heartbeat = nil
+		end
+		destroySound()
+		ui = {}
+	end
+
+	if hasVipFileIO() then pcall(loadState) end
+	initTikTok()
+
+	heartbeat = RunService.Heartbeat:Connect(function()
+		if destroyed then return end
+		pcall(function()
+			if not ui.playerSection or not ui.playerSection.Parent then return end
+			updateProgressUI()
+			local busy = state.loading or state.fetching or state.searching or state.ytFetching
+			if ui.statusLabel then
+				if busy then
+					local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.0)
+					local tr = 0.25 + 0.35 * pulse
+					if math.abs(ui.statusLabel.TextTransparency - tr) > 0.02 then ui.statusLabel.TextTransparency = tr end
+				elseif ui.statusLabel.TextTransparency ~= 0 then
+					ui.statusLabel.TextTransparency = 0
+				end
+			end
+			if state.playing and not state.loading then
+				local old = HanxMusic and HanxMusic.Sound
+				if old and old.Parent and old.IsPlaying == true then
+					if sound and sound.Parent then pcall(function() sound:Stop() end) end
+					state.playing = false
+					state.status = "Trending Music berhenti: Music Player lama mulai memutar."
+					renderPlayer()
+				end
+			end
+		end)
+	end)
+
+	table.insert(TOFCleanupHooks, function()
+		pcall(M.Destroy)
+	end)
+
+	return M
+end)()
 
 -- ===== HD MODE (VIP): kebalikan anti lag, semua tekstur & grafis maksimal =====
 
@@ -5117,6 +7515,7 @@ HanxCamDBDV2 = (function()
 	return API
 end)()
 
+do
 local camDBDState = { fov = nil, minZoom = nil, maxZoom = nil, mode = nil, lean = 0, lastYaw = nil, smoothFov = nil, smoothCF = nil, smoothPos = nil }
 Callbacks["Misc / CamDBDFov"] = function(v)
 	FeatureState.CamDBDFov = safeClamp(tonumber(v) or 75, 50, 100)
@@ -5222,6 +7621,7 @@ local function camDBDCapture()
 	camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
 	camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
 	camDBDState.smoothRot = nil
+	camDBDState.lastSetCF, camDBDState.lastBaseCF = nil, nil
 end
 local function camDBDRestore()
 	pcall(function()
@@ -5232,25 +7632,8 @@ local function camDBDRestore()
 		if cam and camDBDState.fov then cam.FieldOfView = camDBDState.fov end
 	end)
 end
-Callbacks["Misc / CamDBD"] = function(v)
-	FeatureState.CamDBD = (v == true)
-	if FeatureState.CamDBD and FeatureState.CamDBDV2 then
-		FeatureState.CamDBDV2 = false
-		invokeCallback("Misc / CamDBDV2", false)
-	end
-	if not FeatureState.CamDBD then
-		camDBDState.smoothPos = nil
-		camDBDState.smoothCF = nil
-		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
-		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
-		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
-		camDBDState.smoothRot = nil
-		camDBDRestore()
-	else
-		camDBDCapture()
-	end
-end
-trackConn(RunService.RenderStepped:Connect(function(dt)
+local CAMDBD_BIND = "HanxCamDBDFollow"
+local function camDBDStep(dt)
 	-- [HEMAT FRAME / LUA PROTECT] kalau dua fitur mati, jangan sentuh UIS tiap frame.
 	if not FeatureState.CamDBDFreeCursor and not FeatureState.CamDBD then return end
 	if FeatureState.CamDBDFreeCursor then
@@ -5267,23 +7650,41 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	pcall(function()
 		LP.CameraMode = Enum.CameraMode.Classic
 		local z = safeClamp(tonumber(FeatureState.CamDBDZoom) or 9, 4, 20)
-		LP.CameraMinZoomDistance = z
-		LP.CameraMaxZoomDistance = z
+		if LP.CameraMinZoomDistance ~= z then LP.CameraMinZoomDistance = z end
+		if LP.CameraMaxZoomDistance ~= z then LP.CameraMaxZoomDistance = z end
+		-- [FIX GETAR] Ambil kamera yang bersih. Kalau kamera game tidak sempat
+		-- menimpa CFrame kita frame lalu, pakai base terakhir supaya offset
+		-- tidak menumpuk tiap frame (ini penyebab kamera bergetar).
+		local baseCF = cam.CFrame
+		if camDBDState.lastSetCF and camDBDState.lastBaseCF
+			and (baseCF.Position - camDBDState.lastSetCF.Position).Magnitude < 0.05 then
+			baseCF = camDBDState.lastBaseCF
+		end
+		camDBDState.lastBaseCF = baseCF
 		-- Ikuti FOV kamera player asli dengan sedikit jeda (smooth) supaya tidak kaget.
 		local playerFov = cam.FieldOfView
+		if camDBDState.lastFovSet and math.abs(playerFov - camDBDState.lastFovSet) < 0.05 and camDBDState.playerFov then
+			playerFov = camDBDState.playerFov
+		end
+		camDBDState.playerFov = playerFov
 		if not camDBDState.smoothFov then camDBDState.smoothFov = playerFov end
 		local delayMul = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60) / 10
-		local alpha = math.clamp((dt or 0.016) * delayMul, 0, 1)
+		local stepDt = math.clamp(dt or 0.016, 0.001, 0.1)
+		local alpha = math.clamp(stepDt * delayMul, 0, 1)
 		camDBDState.smoothFov = camDBDState.smoothFov + (playerFov - camDBDState.smoothFov) * alpha
-		cam.FieldOfView = safeClamp(camDBDState.smoothFov, 30, 120)
-		local baseCF = cam.CFrame
+		local fovNow = safeClamp(camDBDState.smoothFov, 30, 120)
+		cam.FieldOfView = fovNow
+		camDBDState.lastFovSet = fovNow
 		local lookVector = baseCF.LookVector
 		local yaw = math.atan2(lookVector.X, lookVector.Z)
 		if camDBDState.lastYaw then
 			local delta = yaw - camDBDState.lastYaw
 			if delta > math.pi then delta -= 2 * math.pi end
 			if delta < -math.pi then delta += 2 * math.pi end
-			camDBDState.lean = camDBDState.lean * 0.85 + delta * 6
+			-- [FIX GETAR] Redaman lean tidak tergantung FPS.
+			local decay = 1 - math.min(1, stepDt * 9)
+			local gain = delta * 6 * math.clamp(stepDt * 60, 0.25, 2)
+			camDBDState.lean = camDBDState.lean * decay + gain
 		end
 		camDBDState.lastYaw = yaw
 		local rightVec = baseCF.RightVector
@@ -5296,22 +7697,102 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		local targetPos = baseCF.Position + offset
 		if not camDBDState.smoothPos then camDBDState.smoothPos = targetPos end
 		local delayVal = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60)
-		local smoothAlpha = 1 - math.exp(-(dt or 0.016) * (delayVal / 4))
+		local smoothAlpha = 1 - math.exp(-stepDt * (delayVal / 4))
 		camDBDState.smoothPos = camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
 		-- Arah/geser kamera pakai arah asli game apa adanya (normal, tidak ditahan/di-center-kan).
 		local finalCF = CFrame.new(camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
 		cam.CFrame = finalCF
+		camDBDState.lastSetCF = finalCF
 	end)
-end))
+end
+Callbacks["Misc / CamDBD"] = function(v)
+	FeatureState.CamDBD = (v == true)
+	if FeatureState.CamDBD and FeatureState.CamDBDV2 then
+		FeatureState.CamDBDV2 = false
+		invokeCallback("Misc / CamDBDV2", false)
+	end
+	if not FeatureState.CamDBD then
+		camDBDState.smoothPos = nil
+		camDBDState.smoothCF = nil
+		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
+		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
+		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
+		camDBDState.smoothRot = nil
+		camDBDState.lastBaseCF = nil
+		pcall(function() RunService:UnbindFromRenderStep(CAMDBD_BIND) end)
+		camDBDRestore()
+	else
+		camDBDCapture()
+		-- [FIX GETAR] Jalan SETELAH kamera game (priority Camera + 1)
+		-- supaya tidak saling timpa CFrame tiap frame.
+		pcall(function() RunService:BindToRenderStep(CAMDBD_BIND, Enum.RenderPriority.Camera.Value + 1, camDBDStep) end)
+	end
+end
 
 table.insert(TOFCleanupHooks, function()
 	FeatureState.CamDBDFreeCursor = false
 	pcall(function() RunService:UnbindFromRenderStep(FREECURSOR_BIND) end)
+	pcall(function() RunService:UnbindFromRenderStep(CAMDBD_BIND) end)
+	camDBDState.lastSetCF, camDBDState.lastBaseCF = nil, nil
 	pcall(function()
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
 	end)
 end)
+end
+
+-- ===== CAMERA ZOOM OUT (hanya jauhi kamera dari player) =====
+do
+local camZoomState = { savedMin = nil, savedMax = nil }
+Callbacks["Misc / CamZoomOutDistance"] = function(v)
+	FeatureState.CamZoomOutDistance = safeClamp(tonumber(v) or 80, 10, 500)
+end
+Callbacks["Misc / CamZoomOut"] = function(v)
+	FeatureState.CamZoomOut = (v == true)
+	if FeatureState.CamZoomOut then
+		if FeatureState.CamDBD then invokeCallback("Misc / CamDBD", false) end
+		if FeatureState.CamDBDV2 then invokeCallback("Misc / CamDBDV2", false) end
+		pcall(function()
+			if LP then
+				if camZoomState.savedMin == nil then camZoomState.savedMin = LP.CameraMinZoomDistance end
+				if camZoomState.savedMax == nil then camZoomState.savedMax = LP.CameraMaxZoomDistance end
+				LP.CameraMinZoomDistance = 0.5
+				LP.CameraMaxZoomDistance = 2000
+			end
+		end)
+	else
+		pcall(function()
+			if LP then
+				if camZoomState.savedMin ~= nil then LP.CameraMinZoomDistance = camZoomState.savedMin end
+				if camZoomState.savedMax ~= nil then LP.CameraMaxZoomDistance = camZoomState.savedMax end
+			end
+		end)
+		camZoomState.savedMin, camZoomState.savedMax = nil, nil
+	end
+end
+trackConn(RunService.RenderStepped:Connect(function()
+	if unloaded or not FeatureState.CamZoomOut then return end
+	if FeatureState.CamDBD or FeatureState.CamDBDV2 then return end
+	local cam = workspace.CurrentCamera
+	local char = LP and LP.Character
+	if not (cam and char) then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local dist = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 10, 500)
+	local look = cam.CFrame.LookVector
+	local focusPos = root.Position + Vector3.new(0, 1.6, 0)
+	pcall(function()
+		local subj = cam.CameraSubject
+		if subj and subj:IsA("BasePart") then focusPos = subj.Position end
+	end)
+	pcall(function()
+		cam.CFrame = CFrame.new(focusPos - look * dist, focusPos)
+	end)
+end))
+table.insert(TOFCleanupHooks, function()
+	FeatureState.CamZoomOut = false
+end)
+end
 ;(function()
 local hdSavedLevel = nil
 Callbacks["Misc / HDMode"] = function(v)
@@ -5388,6 +7869,9 @@ end
 local skipCamBound = false
 local skipSpawnedAt = nil
 local skipBindName = "HanxSkipCamera"
+local skipTransUntil = 0
+local skipLastPos = nil
+local skipHadChar = false
 
 local function skipCameraStep()
 	if unloaded or not FeatureState.SkipLoading then return end
@@ -5398,11 +7882,28 @@ local function skipCameraStep()
 	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
 	if not hum then
 		skipSpawnedAt = nil
+		skipLastPos = nil
+		skipHadChar = false
 		return
 	end
 	local now = os.clock()
 	if not skipSpawnedAt then skipSpawnedAt = now end
-	-- 8 detik pertama setelah karakter muncul, kamera dipegang penuh
+	-- Karakter baru spawn -> anggap sedang transisi masuk map.
+	if not skipHadChar then
+		skipHadChar = true
+		skipTransUntil = now + 8
+	end
+	if root then
+		local pos = root.Position
+		-- Teleport jauh (lobby -> map / antar map) = animasi transisi mulai lagi.
+		if skipLastPos and (pos - skipLastPos).Magnitude > 60 then
+			skipSpawnedAt = now
+			skipTransUntil = now + 8
+			pcall(skipDisableIntroScripts)
+		end
+		skipLastPos = pos
+	end
+	-- 8 detik pertama setelah spawn/teleport, kamera dipegang penuh supaya animasi kamera game tidak jalan.
 	if root and (now - skipSpawnedAt) < 8 then
 		cam.CameraType = Enum.CameraType.Scriptable
 		local look = root.Position + Vector3.new(0, 1.2, 0)
@@ -5436,113 +7937,143 @@ Callbacks["Misc / SkipLoading"] = function(v)
 	if not FeatureState.SkipLoading then pcall(skipRestoreLoading) end
 end
 
+local SKIP_INTRO_KEYWORDS = {
+	"load", "intro", "cinematic", "transition", "cutscene", "story",
+	"location", "splash", "title", "mapname", "camera", "map",
+	"info", "tip", "hint", "announce", "notif",
+}
+local SKIP_BUTTON_KEYWORDS = { "skip", "lewati", "continue" }
+local SKIP_READY_KEYWORDS = { "ready", "start", "play" }
+local SKIP_LOBBY_KEYWORDS = { "lobby", "intermission", "waiting", "ready", "vote" }
+
+local function skipNameHasAny(text, list)
+	for _, word in ipairs(list) do
+		if string.find(text, word, 1, true) then return true end
+	end
+	return false
+end
+
+-- 1. sembunyikan layar loading / intro / cinematic yang menutup game
+local function skipHideIntroGuis(pg, introTime)
+	for _, g in ipairs(pg:GetChildren()) do
+		if g:IsA("ScreenGui") then
+			local n = string.lower(tostring(g.Name))
+			local looksIntro = skipNameHasAny(n, SKIP_INTRO_KEYWORDS)
+			local isOurs = string.find(n, "hanx", 1, true) ~= nil
+			-- saat karakter belum muncul, semua HUD disembunyikan supaya tidak ada animasi
+			if not isOurs and (looksIntro or introTime) then
+				if not skipHidden[g] then
+					skipHidden[g] = { visible = g.Visible, enabled = g.Enabled, intro = introTime }
+				end
+				g.Visible = false
+				g.Enabled = false
+			end
+		end
+	end
+end
+
+-- karakter sudah muncul: HUD yang tadi disembunyikan karena intro dikembalikan
+local function skipRestoreIntroGuis()
+	for inst, data in pairs(skipHidden) do
+		if data.intro then
+			pcall(function()
+				if inst and inst.Parent then
+					inst.Visible = data.visible
+					inst.Enabled = data.enabled
+				end
+			end)
+			skipHidden[inst] = nil
+		end
+	end
+end
+
+-- 1a. saat masih intro: tekan spasi dan klik, script intro dimatikan
+local function skipIntroPress()
+	local lastSpam = skipBtnAt.__spam or 0
+	if (os.clock() - lastSpam) > 0.6 then
+		skipBtnAt.__spam = os.clock()
+		pcall(function()
+			local vim = game:GetService("VirtualInputManager")
+			vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+			vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+		end)
+		skipDisableIntroScripts()
+	end
+end
+
+-- 1b. lewati animasi kamera: kamera langsung ikut karakter sendiri
+local function skipResetCameraToCharacter()
+	local cam = workspace.CurrentCamera
+	local char = LP.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if cam and hum then
+		pcall(function()
+			if cam.CameraSubject ~= hum then cam.CameraSubject = hum end
+			if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
+		end)
+	end
+end
+
+-- 3. tombol Ready / Start / Play hanya di dalam GUI lobby / intermission
+local function skipButtonInLobbyGui(d, pg)
+	local par = d.Parent
+	for _ = 1, 4 do
+		if not par or par == pg then break end
+		local pn = string.lower(tostring(par.Name))
+		if skipNameHasAny(pn, SKIP_LOBBY_KEYWORDS) then return true end
+		par = par.Parent
+	end
+	return false
+end
+
+local function skipClickButton(d)
+	local lastAt = skipBtnAt[d] or 0
+	if (os.clock() - lastAt) > 1.5 then
+		skipBtnAt[d] = os.clock()
+		pcall(function()
+			local conns = getconnections(d.MouseButton1Click)
+			for _, c in ipairs(conns) do pcall(function() c:Fire() end) end
+		end)
+	end
+end
+
+-- 2. tekan tombol skip / lewati / continue di mana saja
+-- 3. tekan tombol Ready / Start / Play, TAPI hanya di dalam GUI lobby / intermission
+local function skipHandleButtons(pg)
+	for _, d in ipairs(pg:GetDescendants()) do
+		if d:IsA("TextButton") and d.Visible then
+			local t = string.lower(tostring(d.Name) .. " " .. tostring(d.Text or ""))
+			local isSkip = skipNameHasAny(t, SKIP_BUTTON_KEYWORDS)
+			local isReady = (not isSkip) and skipNameHasAny(t, SKIP_READY_KEYWORDS) and skipButtonInLobbyGui(d, pg)
+			if isSkip or isReady then
+				skipClickButton(d)
+			end
+		end
+	end
+end
+
+local function skipTickOnce()
+	local pg = LP:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+	local charNow = LP.Character
+	local humNow = charNow and charNow:FindFirstChildOfClass("Humanoid")
+	local introTime = (humNow == nil) or (os.clock() < skipTransUntil)
+	skipHideIntroGuis(pg, introTime)
+	if not introTime then
+		skipRestoreIntroGuis()
+	end
+	if introTime then
+		skipIntroPress()
+	end
+	skipResetCameraToCharacter()
+	skipHandleButtons(pg)
+end
+
 task.spawn(function()
 	while not unloaded do
 		task.wait(0.6)
 		if FeatureState.SkipLoading and isVipUnlocked() then
-			pcall(function()
-				local pg = LP:FindFirstChildOfClass("PlayerGui")
-				if not pg then return end
-				-- 1. sembunyikan layar loading / intro / cinematic yang menutup game
-				local charNow = LP.Character
-				local humNow = charNow and charNow:FindFirstChildOfClass("Humanoid")
-				local introTime = (humNow == nil)
-				for _, g in ipairs(pg:GetChildren()) do
-					if g:IsA("ScreenGui") then
-						local n = string.lower(tostring(g.Name))
-						local looksIntro = string.find(n, "load", 1, true) or string.find(n, "intro", 1, true)
-							or string.find(n, "cinematic", 1, true) or string.find(n, "transition", 1, true)
-							or string.find(n, "cutscene", 1, true) or string.find(n, "story", 1, true)
-							or string.find(n, "location", 1, true) or string.find(n, "splash", 1, true)
-							or string.find(n, "title", 1, true) or string.find(n, "mapname", 1, true)
-							or string.find(n, "camera", 1, true) or string.find(n, "map", 1, true)
-							or string.find(n, "info", 1, true) or string.find(n, "tip", 1, true)
-							or string.find(n, "hint", 1, true) or string.find(n, "announce", 1, true)
-							or string.find(n, "notif", 1, true)
-						local isOurs = string.find(n, "hanx", 1, true) ~= nil
-						-- saat karakter belum muncul, semua HUD disembunyikan supaya tidak ada animasi
-						if not isOurs and (looksIntro or introTime) then
-							if not skipHidden[g] then
-								skipHidden[g] = { visible = g.Visible, enabled = g.Enabled, intro = introTime }
-							end
-							g.Visible = false
-							g.Enabled = false
-						end
-					end
-				end
-				-- karakter sudah muncul: HUD yang tadi disembunyikan karena intro dikembalikan
-				if not introTime then
-					for inst, data in pairs(skipHidden) do
-						if data.intro then
-							pcall(function()
-								if inst and inst.Parent then
-									inst.Visible = data.visible
-									inst.Enabled = data.enabled
-								end
-							end)
-							skipHidden[inst] = nil
-						end
-					end
-				end
-				-- 1a. saat masih intro: tekan spasi dan klik, script intro dimatikan
-				if introTime then
-					local lastSpam = skipBtnAt.__spam or 0
-					if (os.clock() - lastSpam) > 0.6 then
-						skipBtnAt.__spam = os.clock()
-						pcall(function()
-							local vim = game:GetService("VirtualInputManager")
-							vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-							vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-						end)
-						skipDisableIntroScripts()
-					end
-				end
-				-- 1b. lewati animasi kamera: kamera langsung ikut karakter sendiri
-				local cam = workspace.CurrentCamera
-				local char = LP.Character
-				local hum = char and char:FindFirstChildOfClass("Humanoid")
-				if cam and hum then
-					pcall(function()
-						if cam.CameraSubject ~= hum then cam.CameraSubject = hum end
-						if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
-					end)
-				end
-				-- 2. tekan tombol skip / lewati / continue di mana saja
-				-- 3. tekan tombol Ready / Start / Play, TAPI hanya di dalam GUI lobby / intermission
-				for _, d in ipairs(pg:GetDescendants()) do
-					if d:IsA("TextButton") and d.Visible then
-						local t = string.lower(tostring(d.Name) .. " " .. tostring(d.Text or ""))
-						local isSkip = string.find(t, "skip", 1, true) or string.find(t, "lewati", 1, true)
-							or string.find(t, "continue", 1, true)
-						local isReady = false
-						if not isSkip and (string.find(t, "ready", 1, true) or string.find(t, "start", 1, true)
-							or string.find(t, "play", 1, true)) then
-							local par = d.Parent
-							for _ = 1, 4 do
-								if not par or par == pg then break end
-								local pn = string.lower(tostring(par.Name))
-								if string.find(pn, "lobby", 1, true) or string.find(pn, "intermission", 1, true)
-									or string.find(pn, "waiting", 1, true) or string.find(pn, "ready", 1, true)
-									or string.find(pn, "vote", 1, true) then
-									isReady = true
-									break
-								end
-								par = par.Parent
-							end
-						end
-						if isSkip or isReady then
-							local lastAt = skipBtnAt[d] or 0
-							if (os.clock() - lastAt) > 1.5 then
-								skipBtnAt[d] = os.clock()
-								pcall(function()
-									local conns = getconnections(d.MouseButton1Click)
-									for _, c in ipairs(conns) do pcall(function() c:Fire() end) end
-								end)
-							end
-						end
-					end
-				end
-			end)
+			pcall(skipTickOnce)
 		end
 	end
 end)
@@ -7779,6 +10310,7 @@ end
       - me-stop + mute bunyi great asli (pas tap kena),
       - memutar suara DBD (rbxassetid://131858408278304) pas tap kena.
     Blok suara berdiri sendiri (do ... end), tidak memakai variabel logic Auto Skill Check.
+    Suara Normal dan Suara DBD dipisah lewat toggle di kartu hub.
 --]]
 
 -- ===== MODUL SUARA: pengganti suara skillcheck ke DBD =====
@@ -7798,6 +10330,11 @@ do
     local GUI_NAMES          = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
     local soundOn       = true
+    local sndState      = SharedEnv.HanxSkillSound or { Normal = (FeatureState.GenSoundMode == "Normal"), Dbd = (FeatureState.GenSoundMode ~= "Normal") }
+    SharedEnv.HanxSkillSound = sndState
+    local function normalSoundOn() return sndState.Normal ~= false end
+    local function dbdSoundOn() return sndState.Dbd ~= false end
+    local function muteOriginalNeeded() return dbdSoundOn() or not normalSoundOn() end
     local skillGui      = nil
     local promptVisible = false
     local promptSince   = 0
@@ -7883,7 +10420,7 @@ do
     end
 
     local function playDbd()
-        if not soundOn then return end
+        if not soundOn or not dbdSoundOn() then return end
         local now = os.clock()
         if (now - lastDbdAt) < 0.08 then return end
         lastDbdAt = now
@@ -7898,6 +10435,7 @@ do
     -- Matikan suara asli (stop + mute)
     local function handleSound(inst, source)
         if not soundOn then return end
+        if not muteOriginalNeeded() then return end
         if isDbdId(inst) then return end
         local skill = isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock()))
         if not skill and not mutedInsts[inst] then return end
@@ -7950,6 +10488,7 @@ do
     -- Bunyi DBD hanya saat tap/hit skillcheck (hasil keluar), bukan saat prompt muncul.
     local function onHitSignal(isSuccess, fromClient)
         if not soundOn or not isSuccess then return end
+        if not muteOriginalNeeded() then return end
         local now = os.clock()
         local minGap = fromClient and 0.8 or 0.15
         if (now - lastHitAt) < minGap then return end
@@ -7993,7 +10532,7 @@ do
     game.DescendantAdded:Connect(register)
 
     RunService.Heartbeat:Connect(function()
-        if not soundOn then return end
+        if not soundOn or not muteOriginalNeeded() then return end
         for inst in pairs(registry) do
             if inst ~= dbdPlayer then
                 local playing = false
@@ -8037,15 +10576,15 @@ do
     end)
 
     -- Hook: FireServer skillcheck (hanya membaca, tidak mengubah argumen) + Play/SoundId/Plying
-    if type(hookmetamethod) == "function" and type(newcclosure) == "function" then
+    if type(hookmetamethod) == "function" and type(newcclosure) == "function" and type(getnamecallmethod) == "function" then
         pcall(function()
             local oldNamecall
             oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
                 local method = getnamecallmethod()
-                if not checkcaller() and typeof(self) == "Instance" then
+                if not (type(checkcaller) == "function" and checkcaller()) and typeof(self) == "Instance" then
                     if method == "Play" then
                         local cls = self.ClassName
-                        if (cls == "Sound" or cls == "AudioPlayer") and soundOn then
+                        if (cls == "Sound" or cls == "AudioPlayer") and soundOn and muteOriginalNeeded() then
                             noteStart(self)
                             handleSound(self, "play")
                         end
@@ -8071,7 +10610,7 @@ do
         pcall(function()
             local oldNewIndex
             oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
-                if not checkcaller() and soundOn and typeof(self) == "Instance" then
+                if not (type(checkcaller) == "function" and checkcaller()) and soundOn and muteOriginalNeeded() and typeof(self) == "Instance" then
                     local cls = self.ClassName
                     if cls == "Sound" then
                         if key == "SoundId" then
@@ -8132,10 +10671,12 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 if SharedEnv.HanxGenSkillStop then pcall(SharedEnv.HanxGenSkillStop) end
 
 local function normGenMode(m)
-    return (m == "Instant") and "Instant" or "Legit"
+    if m == "Instant" then return "Instant" end
+    if m == "Legit" or m == "Perfect" then return "Legit" end
+    return "Normal" -- default
 end
 
-local STATE = { Enabled = false, Mode = "Legit", Speed = 1 }
+local STATE = { Enabled = false, Mode = "Normal", Speed = 1 }
 SharedEnv.HanxGenSkill = STATE
 STATE.Enabled = FeatureState.GenSkill == true
 STATE.Mode = normGenMode(FeatureState.GenSkillMode)
@@ -8149,7 +10690,7 @@ local SC_TouchID = 8822
 local SC_CENTER = 113.00
 local SC_HALF = 7
 local SC_LEAD = 0
-local SC_INSTANT_OFFSET = 109   -- titik complete (untuk mode Instant, jarum langsung loncat ke titik ini)
+local SC_INSTANT_OFFSET = SC_CENTER -- Instant: tengah zona perfect (bukan 109)
 local SC_TRIGGER_DELAY = 0.035  -- jeda minimal antar trigger (untuk mencegah double trigger)
 local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
@@ -8158,6 +10699,8 @@ local SC = {
     Locked = nil,
     PrevRot = nil,
     LastTrigger = 0,
+    InstantFired = false,
+    InstantPrompt = nil,
     rootCache = nil,
     rootAt = 0,
     -- speed
@@ -8289,12 +10832,14 @@ local function installHook()
                     local okN, rName = pcall(function() return self.Name end)
                     if okN then
                         if rName == "SkillCheckFailEvent" then
-                            local valid = self.Parent and (self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent"))
+                            -- Instant: jangan kirim fail; paksa success lewat ResultEvent bila ada
+                            local parent = self.Parent
+                            local valid = parent and (parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent"))
                             if valid then
                                 if setnamecallmethod then pcall(setnamecallmethod, method) end
                                 return oldNamecall(valid, true)
                             end
-                            return
+                            return nil -- swallow fail (tidak meledak)
                         elseif rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated" then
                             local args = { ... }
                             args[1] = true
@@ -8362,6 +10907,8 @@ local function resetSC()
     SC.Busy = false
     SC.Locked = nil
     SC.PrevRot = nil
+    SC.InstantFired = false
+    SC.InstantPrompt = nil
 end
 
 -- ===== loop utama: Legit / Instant) =====
@@ -8379,6 +10926,9 @@ track(RunService.RenderStepped:Connect(function(dt)
         if not check then
             SC.PrevRot = nil
             SC.Locked = nil
+            SC.InstantFired = false
+            SC.InstantPrompt = nil
+            SC.Busy = false
             return
         end
         if isTrapCheck(check) then return end -- skill check trap ditangani card TRAP
@@ -8387,18 +10937,83 @@ track(RunService.RenderStepped:Connect(function(dt)
         if not line or not goal then return end
 
         if STATE.Mode == "Instant" then
-            -- jarum dikunci di titik complete selama proses hit
-            if SC.Locked ~= nil then line.Rotation = SC.Locked end
-            if SC.Busy then return end
-            SC.Busy = true
-            local completeRot = ((tonumber(goal.Rotation) or 0) + SC_INSTANT_OFFSET) % 360
-            SC.Locked = completeRot
-            SC_TriggerAction(line, completeRot)
-            task.delay(0.08, function()
-                SC.Locked = nil
+            -- Instant (dari logic trap + hook remote force success):
+            -- 1) Jangan spam: one-shot per prompt
+            -- 2) Snap jarum ke TENGAH zona perfect (goal+SC_CENTER) sekali
+            -- 3) Tekan action 1x; hook SkillCheckResultEvent memaksa true
+            -- 4) Tahan lock sampai prompt hilang (cegah fail visual)
+            if SC.InstantPrompt ~= check then
+                SC.InstantPrompt = check
+                SC.InstantFired = false
                 SC.Busy = false
+                SC.Locked = nil
+            end
+            local completeRot = ((tonumber(goal.Rotation) or 0) + SC_CENTER) % 360
+            SC.Locked = completeRot
+            pcall(function() line.Rotation = completeRot end)
+            if SC.InstantFired or SC.Busy then
+                return
+            end
+            SC.Busy = true
+            SC.InstantFired = true
+            task.spawn(function()
+                -- 2 frame supaya Rotation terbaca client sebelum tekan
+                for _ = 1, 2 do RunService.RenderStepped:Wait() end
+                if not (STATE.Enabled and STATE.Mode == "Instant") then
+                    SC.Busy = false
+                    return
+                end
+                pcall(function()
+                    if line and line.Parent then line.Rotation = completeRot end
+                end)
+                SC_TriggerAction(line, completeRot)
+                -- backup Space/mobile click
+                pcall(SC_Click)
+                task.delay(0.12, function() SC.Busy = false end)
             end)
+            return
+        elseif STATE.Mode == "Normal" then
+            -- Normal (default): lewati titik putih perfect, tekan di tepi zona sukses.
+            -- Masih SUCCESS (tidak meledak), tapi bukan perfect center.
+            local lr = line.Rotation % 360
+            local gr = goal.Rotation % 360
+            local prev = SC.PrevRot
+            SC.PrevRot = lr
+            if SC.Busy then return end
+            local dirStep = 1
+            if prev then
+                local ds = ((lr - prev + 180) % 360) - 180
+                if ds < 0 then dirStep = -1 end
+            elseif line.Rotation >= 180 then
+                dirStep = -1
+            end
+            -- Tepi zona putih (setelah lewat center): SC_HALF + 0.5 dari center
+            local edgeOff = SC_HALF + 0.5
+            local win = (gr + SC_CENTER + (dirStep >= 0 and edgeOff or -edgeOff)) % 360
+            local band = 2.2
+            local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
+            if not successN and prev and dt and dt > 0 then
+                local step = ((lr - prev + 180) % 360) - 180
+                if math.abs(step) < 120 then
+                    local ahead = lr + (step / dt) * 0.03
+                    successN = math.abs(((ahead - win + 180) % 360) - 180) <= band
+                    if not successN then
+                        local d = ((win - prev + 180) % 360) - 180
+                        if step >= 0 then successN = d >= 0 and d <= step
+                        else successN = d <= 0 and d >= step end
+                    end
+                end
+            end
+            if successN then
+                SC.Busy = true
+                task.spawn(function()
+                    SC_Click()
+                    task.wait(0.05)
+                    SC.Busy = false
+                end)
+            end
         else
+            -- Legit / Perfect: tekan di TENGAH zona putih
             local lr = line.Rotation % 360
             local gr = goal.Rotation % 360
             local prev = SC.PrevRot
@@ -8449,29 +11064,43 @@ end
 
 getgenv().HanxGenSkill_SetEnabled = setEnabled
 getgenv().HanxGenSkill_SetMode = setMode
+SharedEnv.HanxGenSkill_SetEnabled = setEnabled
+SharedEnv.HanxGenSkill_SetMode = setMode
 
 	-- ===== Bridge hub (toggle, mode, speed, save/load) =====
 	local function setGenMode(mode)
 		mode = normGenMode(mode)
-		FeatureState.GenSkillMode = mode
+		FeatureState.GenSkillMode = (mode == "Legit") and "Perfect" or mode
 		if STATE.Mode ~= mode then setMode(mode) end
 		pcall(refreshToggleVisuals)
 	end
 
 	Callbacks["Survivor / GenSkill"] = function(v)
 		FeatureState.GenSkill = (v == true)
+		if FeatureState.GenSkill then
+			setGenMode("Normal")
+		end
 		setEnabled(FeatureState.GenSkill)
+	end
+	Callbacks["Survivor / GenNormal"] = function(v)
+		if v == true then
+			setGenMode("Normal")
+		elseif FeatureState.GenSkillMode == "Normal" then
+			setGenMode("Legit")
+		else
+			pcall(refreshToggleVisuals)
+		end
 	end
 	Callbacks["Survivor / GenLegit"] = function(v)
 		if v == true then
 			setGenMode("Legit")
 		elseif FeatureState.GenSkillMode == "Legit" then
-			-- satu mode harus tetap aktif: matikan Legit = pindah ke Instant
-			setGenMode("Instant")
+			setGenMode("Normal")
 		else
 			pcall(refreshToggleVisuals)
 		end
 	end
+	Callbacks["Survivor / GenPerfect"] = Callbacks["Survivor / GenLegit"]
 	Callbacks["Survivor / GenInstant"] = function(v)
 		if v == true then
 			setGenMode("Instant")
@@ -8794,6 +11423,7 @@ end
 end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
+do
 local rejoinBusy = false
 
 -- Notifikasi "Teleport Failed" dari Roblox disembunyikan kalau bisa diakses.
@@ -8895,6 +11525,7 @@ Callbacks["Misc / ServerLow"] = function(v)
 		table.sort(servers, function(a, b) return (a.playing or 0) < (b.playing or 0) end)
 		teleportToServer(servers[1].id)
 	end)
+end
 end
 
 Callbacks["Config / ResetPos"] = function()
@@ -9513,7 +12144,7 @@ local HanxFullVisuals = {
 	SurvivorColor   = Color3.fromRGB(64, 224, 208),
 	KillerColor     = Color3.fromRGB(255, 55, 55),
 
-	GeneratorEsp    = false,
+	GeneratorEsp    = true,
 	ShowGenProgress = true,
 	GenColor        = Color3.fromRGB(255, 255, 255),
 
@@ -9535,11 +12166,16 @@ local HanxFullVisuals = {
 	PlayerTags       = {},
 	GenHighlights    = setmetatable({}, { __mode = "k" }),
 	GenLabels        = setmetatable({}, { __mode = "k" }),
+	GenLabelData     = setmetatable({}, { __mode = "k" }),
 	CachedGenerators = {},
 	ESPObjects       = {},
 	CachedSCP        = {},
 	CachedPallet     = {},
 	CachedTrap       = {},
+	CachedGift       = {},
+	GiftEsp          = false,
+	GiftColor        = Color3.fromRGB(255, 140, 30),
+	GiftLastScan     = 0,
 	WindowObjects    = {},
 	TrapHighlights   = setmetatable({}, { __mode = "k" }),
 
@@ -9549,6 +12185,8 @@ local HanxFullVisuals = {
 	GenLastScan  = 0,
 	TrapLastScan = 0,
 	Initialized  = false,
+	PlayerElapsed = 0,
+	KeepUntil     = {},
 }
 SharedEnv.HanxFullVisuals = HanxFullVisuals
 
@@ -9863,13 +12501,56 @@ local function normalizeGenPercent(raw)
 	return math.floor(safeClamp(num, 0, 100) + 0.5)
 end
 
+local GEN_DONE_NAMES = {
+	Completed = true, Complete = true, Repaired = true, RepairDone = true,
+	Done = true, Finished = true, IsCompleted = true, IsRepaired = true, IsDone = true,
+}
+local GEN_PROGRESS_KEYS = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent", "GeneratorProgress" }
+
+local function isGenFlagTrue(v)
+	if v == true then return true end
+	if typeof(v) == "number" then return v == 1 end
+	if typeof(v) == "string" then
+		local low = string.lower(string.match(v, "^%s*(.-)%s*$") or "")
+		return low == "true" or low == "1" or low == "done" or low == "completed" or low == "repaired" or low == "finished"
+	end
+	return false
+end
+
+local function isGenProgressFullValue(v)
+	local num = tonumber(v)
+	if not num then return false end
+	if num >= 99.5 and num <= 100 then return true end
+	if num >= 0.995 and num <= 1 then return true end
+	return false
+end
+
+local function isGeneratorProgressFull(model)
+	if not isValidObj(model) then return false end
+	for _, k in ipairs(GEN_PROGRESS_KEYS) do
+		local a = model:GetAttribute(k)
+		if (typeof(a) == "number" or typeof(a) == "string") and isGenProgressFullValue(a) then return true end
+	end
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("NumberValue") or desc:IsA("IntValue") or desc:IsA("StringValue") then
+			for _, k in ipairs(GEN_PROGRESS_KEYS) do
+				if desc.Name == k and isGenProgressFullValue(desc.Value) then return true end
+			end
+		elseif desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
+			return true
+		end
+	end
+	return false
+end
+
 local function computeGeneratorProgress(model)
 	if not isValidObj(model) then return 0 end
-	if model:GetAttribute("Completed") == true or model:GetAttribute("Repaired") == true then
-		return 100
+	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
+		if isGenFlagTrue(model:GetAttribute(k)) then return 100 end
 	end
+	if isGeneratorProgressFull(model) then return 100 end
 
-	local keys = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent" }
+	local keys = GEN_PROGRESS_KEYS
 	for _, k in ipairs(keys) do
 		local attr = model:GetAttribute(k)
 		if typeof(attr) == "number" then
@@ -9917,6 +12598,255 @@ local function computeGeneratorProgress(model)
 	return 0
 end
 
+-- ===== [GEN PROGRESS] Label bar neon di atas tiap generator (world ESP) =====
+local GEN_LBL_GREEN = Color3.fromRGB(85, 255, 190)
+local GEN_LBL_GLOW = Color3.fromRGB(40, 245, 175)
+local GEN_LBL_FAIL = Color3.fromRGB(255, 90, 105)
+local GEN_LBL_FILL = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 150, 112)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(22, 250, 150)),
+	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(75, 255, 200)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(95, 238, 255)),
+})
+local GEN_LBL_FILL_DONE = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 215, 150)),
+	ColorSequenceKeypoint.new(0.48, Color3.fromRGB(80, 255, 195)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 245, 255)),
+})
+local GEN_LBL_FAIL_FILL = ColorSequence.new(GEN_LBL_FAIL)
+
+local function isGeneratorDoneStrict(model)
+	if not isValidObj(model) then return false end
+	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
+		if isGenFlagTrue(model:GetAttribute(k)) then return true end
+	end
+	if isGeneratorProgressFull(model) then return true end
+	local totalPts, donePts = 0, 0
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
+			return true
+		end
+		if desc:IsA("BasePart") and string.find(desc.Name, "GeneratorPoint", 1, true) then
+			totalPts += 1
+			local done = false
+			for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished" }) do
+				if isGenFlagTrue(desc:GetAttribute(k)) then done = true break end
+			end
+			if not done then
+				for _, flag in ipairs(desc:GetChildren()) do
+					if flag:IsA("BoolValue") and GEN_DONE_NAMES[flag.Name] and flag.Value then done = true break end
+				end
+			end
+			if done then donePts += 1 end
+		end
+	end
+	return totalPts > 0 and donePts >= totalPts
+end
+
+local function isGeneratorFailedStrict(model)
+	if not isValidObj(model) then return true end
+	local failAttrs = { "Failed", "Fail", "Error", "Broken" }
+	for _, k in ipairs(failAttrs) do
+		local a = model:GetAttribute(k)
+		if a == true then return true end
+		if typeof(a) == "string" then
+			local low = string.lower(string.match(a, "^%s*(.-)%s*$") or "")
+			if low ~= "" and low ~= "false" and low ~= "none" and low ~= "0" then return true end
+		end
+	end
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BoolValue") and (desc.Name == "Failed" or desc.Name == "Broken" or desc.Name == "Error") and desc.Value == true then
+			return true
+		end
+	end
+	return false
+end
+
+local function createGenProgressLabel(corePart)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Hanx_GenProgress"
+	gui.Adornee = corePart
+	gui.Size = UDim2.fromOffset(126, 18)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 500
+	gui.ResetOnSpawn = false
+	gui.Parent = corePart
+
+	local bar = Instance.new("Frame")
+	bar.Name = "Bar"
+	bar.Size = UDim2.fromScale(1, 1)
+	bar.BackgroundColor3 = Color3.fromRGB(8, 15, 26)
+	bar.BackgroundTransparency = 0.22
+	bar.BorderSizePixel = 0
+	bar.Parent = gui
+	local bc = Instance.new("UICorner")
+	bc.CornerRadius = UDim.new(1, 0)
+	bc.Parent = bar
+	local barStroke = Instance.new("UIStroke")
+	barStroke.Color = GEN_LBL_GREEN
+	barStroke.Thickness = 1.1
+	barStroke.Transparency = 0.35
+	barStroke.Parent = bar
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.ZIndex = 2
+	fill.Parent = bar
+	local fc = Instance.new("UICorner")
+	fc.CornerRadius = UDim.new(1, 0)
+	fc.Parent = fill
+	local grad = Instance.new("UIGradient")
+	grad.Color = GEN_LBL_FILL
+	grad.Parent = fill
+	local fillStroke = Instance.new("UIStroke")
+	fillStroke.Color = Color3.fromRGB(200, 255, 240)
+	fillStroke.Thickness = 0.8
+	fillStroke.Transparency = 0.55
+	fillStroke.Parent = fill
+
+	local streak = Instance.new("Frame")
+	streak.Name = "Streak"
+	streak.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	streak.BackgroundTransparency = 0.72
+	streak.BorderSizePixel = 0
+	streak.Size = UDim2.new(0.12, 0, 1, 0)
+	streak.Position = UDim2.new(-0.3, 0, 0, 0)
+	streak.ZIndex = 3
+	streak.Parent = bar
+	local sg = Instance.new("UIGradient")
+	sg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sg.Parent = streak
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Name = "Percent"
+	lbl.BackgroundTransparency = 1
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.Text = "0%"
+	lbl.TextColor3 = Color3.fromRGB(240, 255, 250)
+	lbl.TextStrokeColor3 = Color3.fromRGB(2, 10, 20)
+	lbl.TextStrokeTransparency = 0.55
+	lbl.TextSize = 11
+	lbl.TextScaled = true
+	lbl.Font = Enum.Font.GothamBold
+	lbl.ZIndex = 4
+	lbl.Parent = bar
+	local lblSize = Instance.new("UITextSizeConstraint")
+	lblSize.MaxTextSize = 11
+	lblSize.MinTextSize = 6
+	lblSize.Parent = lbl
+
+	return {
+		gui = gui,
+		bar = bar,
+		barStroke = barStroke,
+		fill = fill,
+		grad = grad,
+		fillStroke = fillStroke,
+		streak = streak,
+		lbl = lbl,
+		shown = 0,
+		target = 0,
+		failed = false,
+		failText = "GAGAL",
+		completed = false,
+		lastText = "",
+		phase = 0,
+		pulse = 0,
+		corePart = corePart,
+		lastScale = -1,
+	}
+end
+
+local function updateGeneratorLabels(dt)
+	local data = HanxFullVisuals.GenLabelData
+	if not data or next(data) == nil then return end
+	dt = math.clamp(tonumber(dt) or 0.016, 0.001, 0.1)
+	for genObj, st in pairs(data) do
+		local gui = st.gui
+		if not isValidObj(genObj) or not gui or not gui.Parent then
+			destroySafe(gui)
+			data[genObj] = nil
+			if HanxFullVisuals.GenLabels[genObj] == gui then HanxFullVisuals.GenLabels[genObj] = nil end
+		else
+			-- Skala ikut jarak: makin jauh makin kecil supaya layar tidak penuh.
+			local part = st.corePart or gui.Adornee
+			local cam = workspace.CurrentCamera
+			if cam and part and part.Position then
+				local dist = (cam.CFrame.Position - part.Position).Magnitude
+				local sc = math.clamp(26 / math.max(dist, 14), 0.36, 1.0)
+				if st.lastScale < 0 or math.abs(sc - st.lastScale) >= 0.02 then
+					st.lastScale = sc
+					gui.Size = UDim2.fromOffset(math.floor(126 * sc + 0.5), math.floor(18 * sc + 0.5))
+				end
+			end
+			if not st.failed then
+				local target = st.target
+				if math.abs(target - st.shown) < 0.12 then
+					st.shown = target
+				else
+					local speed = st.completed and 4.6 or ((target < st.shown) and 11 or 7)
+					st.shown = st.shown + (target - st.shown) * (1 - math.exp(-dt * speed))
+					if st.shown < 0 then st.shown = 0 end
+					if target < 100 and st.shown > target then st.shown = target end
+				end
+				if st.completed and target >= 100 and st.shown >= 99.2 then st.shown = 100 end
+			end
+			st.pulse += dt
+			local done = (not st.failed) and st.completed and st.target >= 100 and st.shown >= 99.5
+			local pulse = 0.5 + 0.5 * math.sin(st.pulse * (done and 2.2 or 3.2))
+			st.fill.Size = UDim2.fromScale(safeClamp(st.shown / 100, 0, 1), 1)
+			if st.failed then
+				st.grad.Color = GEN_LBL_FAIL_FILL
+				st.barStroke.Color = GEN_LBL_FAIL
+				st.barStroke.Transparency = 0.12 + pulse * 0.14
+				st.fillStroke.Color = GEN_LBL_FAIL
+				st.fillStroke.Transparency = 0.4
+				st.streak.Visible = false
+			else
+				st.grad.Color = done and GEN_LBL_FILL_DONE or GEN_LBL_FILL
+				st.barStroke.Color = done and Color3.fromRGB(150, 255, 220) or GEN_LBL_GREEN
+				st.barStroke.Transparency = done and (0.06 + pulse * 0.18) or (0.3 + pulse * 0.16)
+				st.barStroke.Thickness = done and (1.2 + pulse * 0.5) or 1.1
+				st.fillStroke.Color = done and Color3.fromRGB(225, 255, 248) or Color3.fromRGB(200, 255, 240)
+				st.fillStroke.Transparency = done and (0.15 + pulse * 0.2) or 0.55
+				st.streak.Visible = true
+				st.streak.BackgroundTransparency = done and 0.55 or 0.72
+				st.phase = (st.phase + dt * (done and 0.55 or 0.4)) % 1.45
+				st.streak.Position = UDim2.new(st.phase - 0.5, 0, 0, 0)
+			end
+			local txt
+			if st.failed then
+				txt = st.failText
+				st.lbl.TextColor3 = Color3.fromRGB(255, 205, 210)
+			else
+				local val = math.floor(st.shown + 0.5)
+				if val >= 100 then
+					val = (st.completed and st.target >= 100) and 100 or 99
+				elseif val < 0 then
+					val = 0
+				end
+				txt = tostring(val) .. "%"
+				st.lbl.TextColor3 = (val >= 100) and Color3.fromRGB(235, 255, 245) or Color3.fromRGB(246, 255, 250)
+			end
+			if txt ~= st.lastText then
+				st.lastText = txt
+				st.lbl.Text = txt
+				if done then
+					st.lbl.TextColor3 = Color3.fromRGB(230, 255, 246)
+				end
+			end
+		end
+	end
+end
+
 local function clearGeneratorESP()
 	for obj, h in pairs(HanxFullVisuals.GenHighlights) do
 		destroySafe(h)
@@ -9925,6 +12855,9 @@ local function clearGeneratorESP()
 	for obj, gui in pairs(HanxFullVisuals.GenLabels) do
 		destroySafe(gui)
 		HanxFullVisuals.GenLabels[obj] = nil
+	end
+	if HanxFullVisuals.GenLabelData then
+		table.clear(HanxFullVisuals.GenLabelData)
 	end
 end
 
@@ -9983,40 +12916,60 @@ local function updateGeneratorESP(root, now)
 
 				if HanxFullVisuals.ShowGenProgress then
 					local gui = HanxFullVisuals.GenLabels[genObj]
-					if not gui or not gui.Parent then
-						gui = Instance.new("BillboardGui")
-						gui.Name = "Hanx_Gen_Progress"
-						gui.Size = UDim2.fromOffset(120, 22)
-						gui.StudsOffset = Vector3.new(0, 2.5, 0)
-						gui.AlwaysOnTop = true
-						gui.Adornee = corePart
-						gui.Parent = corePart
-
-						local lbl = Instance.new("TextLabel")
-						lbl.Name = "Lbl"
-						lbl.Size = UDim2.fromScale(1, 1)
-						lbl.BackgroundTransparency = 1
-						lbl.Font = Enum.Font.GothamBold
-						lbl.TextSize = fsz(10)
-						lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
-						lbl.TextStrokeTransparency = 0
-						lbl.Parent = gui
-
+					local st = HanxFullVisuals.GenLabelData[genObj]
+					if not gui or not gui.Parent or not st or st.gui ~= gui or gui.Adornee ~= corePart then
+						if gui then destroySafe(gui) end
+						st = createGenProgressLabel(corePart)
+						gui = st.gui
+						HanxFullVisuals.GenLabelData[genObj] = st
 						HanxFullVisuals.GenLabels[genObj] = gui
 					end
-					if gui.Adornee ~= corePart then gui.Adornee = corePart end
-					if gui.Parent ~= corePart then gui.Parent = corePart end
-					local lbl = gui:FindFirstChild("Lbl")
-					if lbl and lbl:IsA("TextLabel") then
-						lbl.Text = string.format("GEN%d [%d%%]", idx, pct)
-						lbl.TextColor3 = col
+					st.corePart = corePart
+					local offY = 1.9
+					pcall(function()
+						-- Cari puncak gene dari part yang kelihatan saja.
+						-- Part kotak trigger / transparan besar tidak ikut dihitung,
+						-- supaya bar tidak melayang jauh di atas gene.
+						local topY = nil
+						for _, d in ipairs(genObj:GetDescendants()) do
+							if d:IsA("BasePart") then
+								local okP, tr = pcall(function() return d.Transparency end)
+								local okS, sz = pcall(function() return d.Size end)
+								local visible = okP and (tonumber(tr) or 0) < 0.95
+								local notHuge = okS and sz and math.max(sz.X, sz.Y, sz.Z) < 30
+								if visible and notHuge then
+									local t = d.Position.Y + d.Size.Y * 0.5
+									if topY == nil or t > topY then topY = t end
+								end
+							end
+						end
+						if not topY then
+							local bbCF, bbSize = genObj:GetBoundingBox()
+							topY = bbCF.Position.Y + bbSize.Y * 0.5
+						end
+						offY = math.clamp(topY - corePart.Position.Y + 0.45, 1.2, 2.8)
+					end)
+					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1 then
+						st.lastOffY = offY
+						gui.StudsOffsetWorldSpace = Vector3.new(0, offY, 0)
 					end
-				else
-					local gui = HanxFullVisuals.GenLabels[genObj]
-					if gui then
-						destroySafe(gui)
-						HanxFullVisuals.GenLabels[genObj] = nil
+					gui.MaxDistance = math.max(80, HanxFullVisuals.Distance)
+					local failed = isGeneratorFailedStrict(genObj)
+					local done = isGeneratorDoneStrict(genObj)
+					local p = safeClamp(tonumber(pct) or 0, 0, 100)
+					if p >= 100 and not done then p = 99 end
+					if done then p = 100 end
+					local nt = math.floor(p + 0.5)
+					st.failed = failed
+					st.completed = done and (not failed)
+					st.failText = "GAGAL"
+					-- Reset animasi saat generator mulai dari awal lagi.
+					if st.target >= 50 and nt <= 10 then
+						st.shown = 0
+					elseif nt < st.target - 20 then
+						st.shown = nt
 					end
+					st.target = nt
 				end
 			end
 		end
@@ -10032,6 +12985,7 @@ local function updateGeneratorESP(root, now)
 		if not activeGens[obj] or not HanxFullVisuals.ShowGenProgress then
 			destroySafe(gui)
 			HanxFullVisuals.GenLabels[obj] = nil
+			HanxFullVisuals.GenLabelData[obj] = nil
 		end
 	end
 end
@@ -10072,6 +13026,7 @@ local function clearPlayerESP()
 		destroySafe(tag)
 		HanxFullVisuals.PlayerTags[plr] = nil
 	end
+	table.clear(HanxFullVisuals.KeepUntil)
 end
 
 local function isBotCharacter(char)
@@ -10154,6 +13109,26 @@ local function isKillerCharacter(char)
 	return false
 end
 
+-- [FIX CARRY] Atribut yang dipakai game saat killer mengangkat/menggendong survivor.
+-- Dipakai hanya untuk menjaga klasifikasi killer dan memberi masa tenggang (grace)
+-- supaya Highlight tidak dihapus saat status karakter berubah sesaat.
+local CARRYING_ATTRS = { "IsCarrying", "Carrying", "IsGrabbing", "Grabbing", "Carry", "Dragging", "IsDragging" }
+local CARRIED_ATTRS = { "IsCarried", "Carried", "BeingCarried" }
+local function hasTrueAttr(inst, names)
+	if not inst then return false end
+	for _, n in ipairs(names) do
+		local ok, v = pcall(function() return inst:GetAttribute(n) end)
+		if ok and v == true then return true end
+	end
+	return false
+end
+local function isCarryingState(char, plrRef)
+	return hasTrueAttr(char, CARRYING_ATTRS) or hasTrueAttr(plrRef, CARRYING_ATTRS)
+end
+local function isCarriedState(char, plrRef)
+	return hasTrueAttr(char, CARRIED_ATTRS) or hasTrueAttr(plrRef, CARRIED_ATTRS)
+end
+
 local function updatePlayerESP(camPos)
 	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then
 		clearPlayerESP()
@@ -10166,7 +13141,15 @@ local function updatePlayerESP(camPos)
 		if not char or not char.Parent then return end
 		local root = getCharacterRoot(char)
 		local hum = char:FindFirstChildOfClass("Humanoid")
-		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
+		local carryGrace = isCarryingState(char, plrRef) or isCarriedState(char, plrRef)
+		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
+			-- Saat angkat/gendong, struktur karakter bisa berubah sesaat.
+			-- Jangan langsung hapus ESP; beri tenggang supaya muncul lagi di tick berikutnya.
+			if carryGrace then
+				HanxFullVisuals.KeepUntil[key] = os.clock() + 2.5
+			end
+			return
+		end
 
 		local allowed = (killer and HanxFullVisuals.KillerEsp)
 			or ((not killer) and HanxFullVisuals.SurvivorEsp)
@@ -10176,6 +13159,7 @@ local function updatePlayerESP(camPos)
 		if dist > (HanxFullVisuals.PlayerMaxDist or 500) then return end
 
 		active[key] = true
+		HanxFullVisuals.KeepUntil[key] = nil
 		local col = killer and HanxFullVisuals.KillerColor or HanxFullVisuals.SurvivorColor
 
 		local h = HanxFullVisuals.PlayerHighlights[key]
@@ -10260,6 +13244,7 @@ local function updatePlayerESP(camPos)
 			local killer = false
 			local okK, resK = pcall(isKillerPlayerVisual, plr)
 			killer = okK and resK == true
+			if not killer and isCarryingState(plr.Character, plr) then killer = true end
 			applyEsp(plr, plr.Character, killer, plr.Name, plr)
 		end
 	end
@@ -10286,17 +13271,22 @@ local function updatePlayerESP(camPos)
 		end
 		for _, inst in ipairs(HanxFullVisuals.BotCache) do
 			if inst.Parent then
-				applyEsp(inst, inst, isKillerCharacter(inst), inst.Name, nil)
+				local botKiller = isKillerCharacter(inst) or isCarryingState(inst, nil)
+				applyEsp(inst, inst, botKiller, inst.Name, nil)
 			end
 		end
 	end
 
+	local keepNow = os.clock()
 	for key, h in pairs(HanxFullVisuals.PlayerHighlights) do
-		if not active[key] then
+		if active[key] then
+			HanxFullVisuals.KeepUntil[key] = nil
+		elseif (HanxFullVisuals.KeepUntil[key] or 0) <= keepNow then
 			destroySafe(h)
 			HanxFullVisuals.PlayerHighlights[key] = nil
 			destroySafe(HanxFullVisuals.PlayerTags[key])
 			HanxFullVisuals.PlayerTags[key] = nil
+			HanxFullVisuals.KeepUntil[key] = nil
 		end
 	end
 end
@@ -10369,6 +13359,68 @@ local function updateBearTrapPass(root, now)
 	end
 end
 
+-- ===== ESP KADO (event) =====
+-- "Gift" = nama objek yang terbaca di build yang sedang dimainkan (26 Des 2026)
+HanxFullVisuals.IsGift = function(obj)
+	if obj.Name ~= "Gift" or not (obj:IsA("Model") or obj:IsA("BasePart")) then return false end
+	local node = obj.Parent
+	while node and node ~= Workspace do
+		if node.Name == "Gift" or node:IsA("Tool") or node:FindFirstChildOfClass("Humanoid") then
+			return false
+		end
+		node = node.Parent
+	end
+	return node == Workspace
+end
+
+HanxFullVisuals.ScanGift = function()
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if HanxFullVisuals.IsGift(d) then HanxFullVisuals.CachedGift[d] = true end
+	end
+end
+
+HanxFullVisuals.ClearGift = function()
+	for obj in pairs(HanxFullVisuals.CachedGift) do removeESP(obj) end
+end
+
+-- Roblox membatasi jumlah Highlight, jadi hanya kado terdekat yang ditandai
+HanxFullVisuals.UpdateGift = function(root)
+	if not HanxFullVisuals.GiftEsp or not root then return end
+	if (os.clock() - HanxFullVisuals.GiftLastScan) >= (FeatureState.SlowMode and 15 or 6) then
+		HanxFullVisuals.GiftLastScan = os.clock()
+		HanxFullVisuals.ScanGift()
+	end
+	local list = {}
+	for obj in pairs(HanxFullVisuals.CachedGift) do
+		if not obj.Parent or not HanxFullVisuals.IsGift(obj) then
+			removeESP(obj)
+			HanxFullVisuals.CachedGift[obj] = nil
+		else
+			local pos
+			if obj:IsA("BasePart") then
+				pos = obj.Position
+			else
+				local part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+				pos = part and part.Position
+			end
+			local dist = pos and (pos - root.Position).Magnitude
+			if dist and dist <= HanxFullVisuals.Distance then
+				list[#list + 1] = { obj = obj, dist = dist }
+			else
+				removeESP(obj)
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.dist < b.dist end)
+	for i, e in ipairs(list) do
+		if i <= 15 then
+			createESP(e.obj, HanxFullVisuals.GiftColor)
+		else
+			removeESP(e.obj)
+		end
+	end
+end
+
 local function ensureVisualRuntime()
 	if HanxFullVisuals.Initialized then return end
 	HanxFullVisuals.Initialized = true
@@ -10377,6 +13429,9 @@ local function ensureVisualRuntime()
 		if isVisualStale() then return end
 		if HanxFullVisuals.CacheReady or HanxFullVisuals.Pallet or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap then
 			cacheObject(obj)
+		end
+		if HanxFullVisuals.GiftEsp and obj.Name == "Gift" and HanxFullVisuals.IsGift(obj) then
+			HanxFullVisuals.CachedGift[obj] = true
 		end
 		if obj.Name == "VaultTrigger" and HanxFullVisuals.Vault then
 			task.defer(function()
@@ -10391,6 +13446,7 @@ local function ensureVisualRuntime()
 		HanxFullVisuals.CachedSCP[obj] = nil
 		HanxFullVisuals.CachedPallet[obj] = nil
 		HanxFullVisuals.CachedTrap[obj] = nil
+		HanxFullVisuals.CachedGift[obj] = nil
 		removeESP(obj)
 		if HanxFullVisuals.TrapHighlights[obj] then
 			destroySafe(HanxFullVisuals.TrapHighlights[obj])
@@ -10401,20 +13457,33 @@ local function ensureVisualRuntime()
 		end
 	end))
 
+	trackVisualConn(RunService.RenderStepped:Connect(function(dt)
+		if isVisualStale() then return end
+		updateGeneratorLabels(dt)
+	end))
+
 	trackVisualConn(RunService.Heartbeat:Connect(function(dt)
 		if isVisualStale() then return end
 		HanxFullVisuals.Elapsed += dt
+		HanxFullVisuals.PlayerElapsed = (HanxFullVisuals.PlayerElapsed or 0) + dt
+
+		local cam = Workspace.CurrentCamera
+		local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+		-- [FIX VISIBILITAS] ESP pemain (killer/survivor) diperbarui lebih cepat
+		-- supaya posisi jauh tetap terlihat konsisten; objek tetap memakai interval lama.
+		if HanxFullVisuals.PlayerElapsed >= (FeatureState.SlowMode and 0.45 or 0.25) then
+			HanxFullVisuals.PlayerElapsed = 0
+			local camPos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
+			pcall(updatePlayerESP, camPos)
+		end
+
 		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.3 or 0.75) then return end
 		HanxFullVisuals.Elapsed = 0
 
 		local now = os.clock()
-		local cam = Workspace.CurrentCamera
-		local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		local camPos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
-
-		updatePlayerESP(camPos)
-
 		if not root then return end
+		pcall(HanxFullVisuals.UpdateGift, root)
 
 		local anyObj = HanxFullVisuals.Pallet or HanxFullVisuals.Vault or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap or HanxFullVisuals.GeneratorEsp
 		if not anyObj then return end
@@ -10862,11 +13931,13 @@ end
 
 -- Bridge Save/Load untuk halaman Visuals (toggle, slider, warna).
 Callbacks["Visuals / SurvivorESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.SurvivorEsp = (v == true)
 	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
 	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then clearPlayerESP() end
 end
 Callbacks["Visuals / KillerESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.KillerEsp = (v == true)
 	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
 	FeatureState.KillerOutline = HanxFullVisuals.KillerEsp
@@ -10880,9 +13951,11 @@ Callbacks["Visuals / ShowGenProgress"] = function(v)
 	if not HanxFullVisuals.ShowGenProgress then
 		for _, gui in pairs(HanxFullVisuals.GenLabels) do destroySafe(gui) end
 		table.clear(HanxFullVisuals.GenLabels)
+		if HanxFullVisuals.GenLabelData then table.clear(HanxFullVisuals.GenLabelData) end
 	end
 end
 Callbacks["Visuals / GeneratorESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.GeneratorEsp = (v == true)
 	if HanxFullVisuals.GeneratorEsp then
 		ensureObjectCache()
@@ -10892,6 +13965,7 @@ Callbacks["Visuals / GeneratorESP"] = function(v)
 	end
 end
 Callbacks["Visuals / PalletESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.Pallet = (v == true)
 	if HanxFullVisuals.Pallet then
 		ensureObjectCache()
@@ -10900,6 +13974,7 @@ Callbacks["Visuals / PalletESP"] = function(v)
 	end
 end
 Callbacks["Visuals / VaultESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.Vault = (v == true)
 	if HanxFullVisuals.Vault then
 		ensureObjectCache()
@@ -10909,6 +13984,7 @@ Callbacks["Visuals / VaultESP"] = function(v)
 	end
 end
 Callbacks["Visuals / SCPESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.SCP = (v == true)
 	if HanxFullVisuals.SCP then
 		ensureObjectCache()
@@ -10917,6 +13993,7 @@ Callbacks["Visuals / SCPESP"] = function(v)
 	end
 end
 Callbacks["Visuals / BearTrapESP"] = function(v)
+	ensureVisualRuntime()
 	HanxFullVisuals.BearTrap = (v == true)
 	if HanxFullVisuals.BearTrap then
 		ensureObjectCache()
@@ -10925,7 +14002,17 @@ Callbacks["Visuals / BearTrapESP"] = function(v)
 		clearAllBearTrapESP()
 	end
 end
-Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 1000) end
+Callbacks["Visuals / GiftESP"] = function(v)
+	ensureVisualRuntime()
+	HanxFullVisuals.GiftEsp = (v == true)
+	if HanxFullVisuals.GiftEsp then
+		HanxFullVisuals.GiftLastScan = 0
+	else
+		HanxFullVisuals.ClearGift()
+	end
+end
+Callbacks["Visuals / C_Gift"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.GiftColor = c end end
+Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 2000) end
 Callbacks["Visuals / ObjectDistance"] = function(v) HanxFullVisuals.Distance = safeClamp(tonumber(v) or 500, 50, 1000) end
 Callbacks["Visuals / FillTransparency"] = function(v) HanxFullVisuals.Transparency = safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
 Callbacks["Visuals / C_Survivor"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.SurvivorColor = c end end
@@ -10947,12 +14034,17 @@ Callbacks["Visuals / C_BearTrap"] = function(c) if typeof(c) == "Color3" then Ha
 local function buildVisuals()
 	ensureVisualRuntime()
 
+	-- satu fitur ESP per kartu, dipasangkan kiri-kanan supaya sejajar
 	local vSurv = sectionCard(GUIRefs.LeftColumn, "SURVIVOR")
-	local vKiller = sectionCard(GUIRefs.LeftColumn, "KILLER")
+	local vKiller = sectionCard(GUIRefs.RightColumn, "KILLER")
+	local vGen = sectionCard(GUIRefs.LeftColumn, "GENERATOR")
+	local vGift = sectionCard(GUIRefs.RightColumn, "KADO EVENT")
+	local vPallet = sectionCard(GUIRefs.LeftColumn, "PALLET")
+	local vVault = sectionCard(GUIRefs.RightColumn, "VAULT")
+	local vSCP = sectionCard(GUIRefs.LeftColumn, "SCP")
+	local vTrap = sectionCard(GUIRefs.RightColumn, "BEAR TRAP")
 	local vPlayer = sectionCard(GUIRefs.LeftColumn, "PLAYER & TAG")
-	local vGen = sectionCard(GUIRefs.RightColumn, "GENERATOR")
-	local vObj = sectionCard(GUIRefs.RightColumn, "OBJECTS")
-	local vTrap = sectionCard(GUIRefs.RightColumn, "TRAP & RANGE")
+	local vSet = sectionCard(GUIRefs.RightColumn, "PENGATURAN ESP")
 
 	addFeatureRow(vSurv, {
 		Title = "Survivor ESP",
@@ -11035,10 +14127,10 @@ local function buildVisuals()
 		GetState = function() return HanxFullVisuals.OutlineOnly end,
 		OnToggle = function(v) HanxFullVisuals.OutlineOnly = (v == true) end,
 	})
-	addVisualSliderControl(vPlayer, {
+	addVisualSliderControl(vSet, {
 		Title = "Player Max Distance",
 		Min = 50,
-		Max = 1000,
+		Max = 2000,
 		Step = 25,
 		Default = HanxFullVisuals.PlayerMaxDist,
 		Suffix = "m",
@@ -11063,23 +14155,6 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addFeatureRow(vGen, {
-		Title = "Show Progress Gen",
-		Subtitle = "Label progress GEN#",
-		Icon = "eye",
-		Key = "Visuals / ShowGenProgress",
-		Vip = false,
-		GetState = function() return HanxFullVisuals.ShowGenProgress end,
-		OnToggle = function(v)
-			HanxFullVisuals.ShowGenProgress = (v == true)
-			if not HanxFullVisuals.ShowGenProgress then
-				for _, gui in pairs(HanxFullVisuals.GenLabels) do
-					destroySafe(gui)
-				end
-				table.clear(HanxFullVisuals.GenLabels)
-			end
-		end,
-	})
 	addSpectrumBoxColorControl(vGen, {
 		Title = "Generator Color",
 		Default = HanxFullVisuals.GenColor,
@@ -11087,7 +14162,7 @@ local function buildVisuals()
 		Callback = function(col) HanxFullVisuals.GenColor = col end,
 	})
 
-	addFeatureRow(vObj, {
+	addFeatureRow(vPallet, {
 		Title = "ESP Pallet",
 		Subtitle = "Highlight pallet",
 		Icon = "eye",
@@ -11103,14 +14178,14 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vObj, {
+	addSpectrumBoxColorControl(vPallet, {
 		Title = "Pallet Color",
 		Default = HanxFullVisuals.Colors.Pallet,
 		Get = function() return HanxFullVisuals.Colors.Pallet end,
 		Callback = function(col) HanxFullVisuals.Colors.Pallet = col end,
 	})
 
-	addFeatureRow(vObj, {
+	addFeatureRow(vVault, {
 		Title = "ESP Vault",
 		Subtitle = "Highlight vault",
 		Icon = "eye",
@@ -11127,7 +14202,7 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vObj, {
+	addSpectrumBoxColorControl(vVault, {
 		Title = "Vault Color",
 		Default = HanxFullVisuals.Colors.Window,
 		Get = function() return HanxFullVisuals.Colors.Window end,
@@ -11140,7 +14215,7 @@ local function buildVisuals()
 		end,
 	})
 
-	addFeatureRow(vObj, {
+	addFeatureRow(vSCP, {
 		Title = "ESP SCP",
 		Subtitle = "Highlight SCP objects",
 		Icon = "flame",
@@ -11156,7 +14231,7 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vObj, {
+	addSpectrumBoxColorControl(vSCP, {
 		Title = "SCP Color",
 		Default = HanxFullVisuals.Colors.SCP,
 		Get = function() return HanxFullVisuals.Colors.SCP end,
@@ -11187,7 +14262,7 @@ local function buildVisuals()
 		Callback = function(col) HanxFullVisuals.Colors.BearTrap = col end,
 	})
 
-	addVisualSliderControl(vTrap, {
+	addVisualSliderControl(vSet, {
 		Title = "Object Distance",
 		Min = 50,
 		Max = 1000,
@@ -11197,7 +14272,7 @@ local function buildVisuals()
 		Get = function() return HanxFullVisuals.Distance end,
 		Callback = function(v) HanxFullVisuals.Distance = tonumber(v) or 500 end,
 	})
-	addVisualSliderControl(vTrap, {
+	addVisualSliderControl(vSet, {
 		Title = "Fill Transparency",
 		Min = 0.1,
 		Max = 0.95,
@@ -11208,9 +14283,27 @@ local function buildVisuals()
 		Callback = function(v) HanxFullVisuals.Transparency = tonumber(v) or 0.7 end,
 	})
 
+	addFeatureRow(vGift, {
+		Title = "ESP Kado",
+		Subtitle = "Highlight kado event",
+		Icon = "eye",
+		Key = "Visuals / GiftESP",
+		Vip = false,
+		GetState = function() return HanxFullVisuals.GiftEsp end,
+		OnToggle = function(v) Callbacks["Visuals / GiftESP"](v == true) end,
+	})
+	addSpectrumBoxColorControl(vGift, {
+		Title = "Kado Color",
+		Default = HanxFullVisuals.GiftColor,
+		Get = function() return HanxFullVisuals.GiftColor end,
+		Callback = function(col) HanxFullVisuals.GiftColor = col end,
+	})
+
 	addModuleRow({ vSurv }, { vKiller })
-	addModuleRow({ vPlayer }, { vTrap })
-	addModuleRow({ vObj }, { vGen })
+	addModuleRow({ vGen }, { vGift })
+	addModuleRow({ vPallet }, { vVault })
+	addModuleRow({ vSCP }, { vTrap })
+	addModuleRow({ vPlayer }, { vSet })
 end
 
 
@@ -11574,7 +14667,7 @@ local function buildKiller()
 
 	addFeatureRow(kAim, {
 		Title = "Aimlock M2 Skill Hidden",
-		Subtitle = "Auto lock survivor terdekat saat prepare M2 Hidden • FREE",
+		Subtitle = "Auto lock nearest survivor when preparing M2 Hidden • FREE",
 		Icon = "target",
 		Key = "Killer / AimM2",
 		Vip = false,
@@ -11654,6 +14747,17 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 	}, btn)
 
 	addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
+	local rowScale = make("UIScale", { Scale = 1 }, btn)
+	trackConn(btn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(rowScale, { Scale = 0.985 }, 0.06) end)
+		end
+	end))
+	trackConn(btn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(rowScale, { Scale = 1 }, 0.16) end)
+		end
+	end))
 	trackConn(btn.MouseButton1Click:Connect(function()
 		pcall(onClick)
 	end))
@@ -11661,19 +14765,22 @@ local function addActionRow(parentSection, titleText, subText, iconName, onClick
 end
 
 local function buildMisc()
-	local mLeft = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
+	local mServer = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
+	local mPerf = sectionCard(GUIRefs.RightColumn, "PERFORMANCE & COMFORT")
 	local mDisplay = sectionCard(GUIRefs.LeftColumn, "DISPLAY & CURSOR")
-	local mCamera = sectionCard(GUIRefs.LeftColumn, "CAMERA DBD")
-	addActionRow(mLeft, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
+	local mCamera = sectionCard(GUIRefs.RightColumn, "CAMERA DBD")
+
+	addActionRow(mServer, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
 		Callbacks["Misc / Rejoin"](true)
 	end)
-	addActionRow(mLeft, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
+	addActionRow(mServer, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
 		Callbacks["Misc / ServerHop"](true)
 	end)
-	addActionRow(mLeft, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
+	addActionRow(mServer, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
 		Callbacks["Misc / ServerLow"](true)
 	end)
-	addFeatureRow(mLeft, {
+
+	addFeatureRow(mPerf, {
 		Title = "FPS Booster",
 		Subtitle = "Remove textures, leaves & colors • objects stay • FREE",
 		Icon = "gauge",
@@ -11682,7 +14789,7 @@ local function buildMisc()
 		SyncKey = "BoostFPS",
 		GetState = function() return FeatureState.BoostFPS == true end,
 	})
-	addFeatureRow(mLeft, {
+	addFeatureRow(mPerf, {
 		Title = "Ping Booster",
 		Subtitle = "Stabilize ping, less lag spike • FREE",
 		Icon = "activity",
@@ -11691,6 +14798,16 @@ local function buildMisc()
 		SyncKey = "PingBooster",
 		GetState = function() return FeatureState.PingBooster == true end,
 	})
+	addFeatureRow(mPerf, {
+		Title = "Anti AFK",
+		Subtitle = "Anti kick idle • FREE",
+		Icon = "clock",
+		Key = "Misc / AntiAFK",
+		Vip = false,
+		SyncKey = "AntiAFK",
+		GetState = function() return FeatureState.AntiAFK == true end,
+	})
+
 	addFeatureRow(mDisplay, {
 		Title = "Fullbright",
 		Subtitle = "Full bright, no fog & shadows • FREE",
@@ -11709,6 +14826,7 @@ local function buildMisc()
 		SyncKey = "CamDBDFreeCursor",
 		GetState = function() return FeatureState.CamDBDFreeCursor == true end,
 	})
+
 	addFeatureRow(mCamera, {
 		Title = "Camera DBD",
 		Subtitle = "DBD style shoulder camera • FREE",
@@ -11745,30 +14863,58 @@ local function buildMisc()
 			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return FeatureState.CamDBDV2FOV end },
 		},
 	})
-	addFeatureRow(mLeft, {
-		Title = "Anti AFK",
-		Subtitle = "Anti kick idle • FREE",
-		Icon = "clock",
-		Key = "Misc / AntiAFK",
+	addFeatureRow(mCamera, {
+		Title = "Camera Distance",
+		Subtitle = "Only push camera away from player • FREE",
+		Icon = "orbit",
+		Key = "Misc / CamZoomOut",
 		Vip = false,
-		SyncKey = "AntiAFK",
-		GetState = function() return FeatureState.AntiAFK end,
+		SyncKey = "CamZoomOut",
+		GetState = function() return FeatureState.CamZoomOut == true end,
+		Controls = {
+			{ Type = "slider", Label = "Distance", Min = 10, Max = 500, Default = FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return FeatureState.CamZoomOutDistance end },
+		},
 	})
 
-	-- ================= MUSIC PLAYER (REDESIGN PREMIUM) =================
-	local mRight = sectionCard(GUIRefs.RightColumn, "MUSIC PLAYER")
-	do
-		-- Turunkan isi kolom Music Player sedikit dan beri ruang bawah lebih lega.
-		local mPad = mRight:FindFirstChildOfClass("UIPadding")
-		if mPad then
-			mPad.PaddingTop = UDim.new(0, 18)
-			mPad.PaddingBottom = UDim.new(0, 10)
-		end
+	addModuleRow({ mServer }, { mPerf })
+	addModuleRow({ mDisplay }, { mCamera })
+
+	-- Music Player dipindah ke tab Music (full page).
+end
+
+HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
+	local host = parentTarget or GUIRefs.LeftColumn
+
+	local musicPal = {
+		Void = Color3.fromRGB(9, 5, 19),
+		Deep = Color3.fromRGB(16, 9, 34),
+		Panel = Color3.fromRGB(23, 13, 46),
+		PanelHi = Color3.fromRGB(42, 25, 78),
+		Card = Color3.fromRGB(31, 19, 60),
+		CardHi = Color3.fromRGB(58, 37, 104),
+		Violet = Color3.fromRGB(168, 132, 255),
+		VioletDeep = Color3.fromRGB(112, 80, 202),
+		Pink = Color3.fromRGB(234, 128, 222),
+		Lilac = Color3.fromRGB(226, 212, 255),
+		Text = Color3.fromRGB(246, 242, 255),
+		Soft = Color3.fromRGB(214, 206, 238),
+		Dim = Color3.fromRGB(162, 150, 196),
+		Faint = Color3.fromRGB(104, 90, 142),
+		Gold = Color3.fromRGB(228, 198, 148),
+		BarOff = Color3.fromRGB(66, 48, 106),
+	}
+
+	local refreshers = {}
+	local function trText(base)
+		local out = base
+		pcall(function()
+			local fn = SharedEnv.HanxLangTranslate
+			if type(fn) == "function" then out = fn(base) end
+		end)
+		return out
 	end
-	local musicRefreshers = {}
 	local function setMusicLabel(lbl, base)
-		local txt = base
-		pcall(function() txt = langTranslate(base) end)
+		local txt = trText(base)
 		if lbl.Text ~= txt then lbl.Text = txt end
 		pcall(function()
 			lbl:SetAttribute("HanxBase", base)
@@ -11776,321 +14922,359 @@ local function buildMisc()
 		end)
 	end
 
-	-- Palet gelap violet yang tenang: #130B25, #1B1032, #30204D, #A78BFA, #D8D2E8, #9289A8
-	local musicPal = {
-		Deep = Color3.fromRGB(19, 11, 37),
-		Dark = Color3.fromRGB(27, 16, 50),
-		Muted = Color3.fromRGB(48, 32, 77),
-		Lavender = Color3.fromRGB(167, 139, 250),
-		Bright = Color3.fromRGB(205, 190, 255),
-		Glass = Color3.fromRGB(34, 23, 64),
-		TextSoft = Color3.fromRGB(222, 216, 238),
-		TextDim = Color3.fromRGB(154, 146, 178),
-	}
-	local musicCard = make("Frame", {
-		Name = "MusicCard",
+	-- ===== ROOT =====
+	local app = make("ScrollingFrame", {
+		Name = "HanxMusicApp",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 0, 0),
+		Size = UDim2.new(1, 0, 1, 0),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.None,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = musicPal.Violet,
+		ScrollBarImageTransparency = 0.3,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+		ClipsDescendants = true,
+		LayoutOrder = orderIndex or 1,
+	}, host)
+
+	local canvas = make("Frame", {
+		Name = "Canvas",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 0, 0),
+		Size = UDim2.new(1, 0, 1, 0),
+	}, app)
+
+	local bgCard = make("Frame", {
+		Name = "Backdrop",
 		BackgroundColor3 = musicPal.Deep,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.None,
-		LayoutOrder = nextOrder(mRight),
-		ClipsDescendants = false,
-	}, mRight)
-	corner(musicCard, 20)
-	local cardGrad = luxFill(musicCard, musicPal.Dark, musicPal.Deep, 115)
-	local cardStroke = stroke(musicCard, musicPal.Lavender, 1, 0.72)
-
-	-- Lapisan glass tipis: hanya gradient ringan, tanpa blur/shadow berat (aman untuk HP).
-	local cardGlass = make("Frame", {
-		Name = "MusicGlass",
-		BackgroundColor3 = musicPal.Glass,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
+		Position = UDim2.new(0, 0, 0, 0),
 		Size = UDim2.new(1, 0, 1, 0),
-		ZIndex = 0,
 		ClipsDescendants = true,
-	}, musicCard)
-	corner(cardGlass, 20)
-	do
-		local gg = Instance.new("UIGradient")
-		gg.Rotation = 90
-		gg.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 170, 255)),
-			ColorSequenceKeypoint.new(0.38, musicPal.Lavender),
-			ColorSequenceKeypoint.new(1, musicPal.Deep),
-		})
-		gg.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.84),
-			NumberSequenceKeypoint.new(0.35, 0.94),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		gg.Parent = cardGlass
+	}, canvas)
+	corner(bgCard, 18)
+	local bgGrad = luxFill(bgCard, Color3.fromRGB(28, 15, 58), musicPal.Void, 128)
+	local bgStroke = stroke(bgCard, musicPal.Violet, 1, 0.6)
+
+	-- ===== AURORA (animated ambient light, ringan tanpa blur) =====
+	local aurora = {}
+	local function mkAurora(col, sizePx, alpha, bx, by, ax, ay, sp)
+		local f = make("Frame", {
+			Name = "Aurora",
+			BackgroundColor3 = col,
+			BackgroundTransparency = alpha,
+			BorderSizePixel = 0,
+			Position = UDim2.new(bx, 0, by, 0),
+			Size = UDim2.fromOffset(sizePx, sizePx),
+			ZIndex = 1,
+		}, bgCard)
+		corner(f, 999)
+		make("UIGradient", {
+			Rotation = 40,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.55, 0.35),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, f)
+		table.insert(aurora, { frame = f, bx = bx, by = by, ax = ax, ay = ay, sp = sp })
 	end
+	mkAurora(Color3.fromRGB(124, 70, 255), 260, 0.80, 0.02, 0.05, 0.10, 0.08, { 0.31, 0.24, 0.0, 0.6, 6 })
+	mkAurora(Color3.fromRGB(226, 90, 200), 210, 0.86, 0.62, 0.42, 0.12, 0.12, { 0.23, 0.30, 1.7, 0.2, -5 })
+	mkAurora(Color3.fromRGB(70, 110, 255), 230, 0.87, 0.40, 0.10, 0.16, 0.10, { 0.19, 0.21, 0.9, 2.2, 4 })
 
-	local musicBody = make("Frame", {
-		Name = "MusicBody",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, 0),
+	-- ===== NOW PLAYING PANEL =====
+	local nowCard = make("Frame", {
+		Name = "NowPlaying",
+		BackgroundColor3 = musicPal.Panel,
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
 		ZIndex = 2,
-	}, musicCard)
-	pad(musicBody, 9, 9, 5, 7)
-	listLayout(musicBody, Enum.FillDirection.Vertical, 4)
+		ClipsDescendants = false,
+	}, bgCard)
+	corner(nowCard, 16)
+	luxFill(nowCard, musicPal.PanelHi, musicPal.Deep, 145)
+	local nowStroke = stroke(nowCard, musicPal.Violet, 1.2, 0.62)
 
-	local musicAccent = musicPal.Lavender
-	local musicAccent2 = musicPal.TextSoft
-
-	-- Hero: album artwork berputar + judul + status
-	local heroRow = make("Frame", {
+	local statusPill = make("Frame", {
+		Name = "StatusPill",
+		BackgroundColor3 = musicPal.Deep,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.fromOffset(100, 18),
+	}, nowCard)
+	corner(statusPill, 99)
+	stroke(statusPill, musicPal.Violet, 1, 0.6)
+	local statusDot = make("Frame", {
+		BackgroundColor3 = musicPal.Violet,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 9, 0.5, 0),
+		Size = UDim2.fromOffset(5, 5),
+	}, statusPill)
+	corner(statusDot, 99)
+	local statusLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 38),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local coverGlow = make("Frame", {
-		BackgroundColor3 = musicPal.Lavender,
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -22, 1, 0),
+		Text = "Off",
+		TextColor3 = musicPal.Lilac,
+		TextSize = fsz(7.6),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, statusPill)
+
+	local idBadge = make("Frame", {
+		Name = "AssetBadge",
+		BackgroundColor3 = musicPal.Gold,
 		BackgroundTransparency = 0.9,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(-4, -4),
-		Size = UDim2.fromOffset(46, 46),
-		ZIndex = 0,
-	}, heroRow)
-	corner(coverGlow, 999)
-	local cover = make("Frame", {
-		BackgroundColor3 = musicPal.Muted,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(66, 18),
+	}, nowCard)
+	corner(idBadge, 99)
+	stroke(idBadge, musicPal.Gold, 1, 0.55)
+	addIcon(idBadge, "sparkles", 9, musicPal.Gold, UDim2.fromOffset(6, 4))
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(17, 0),
+		Size = UDim2.new(1, -19, 1, 0),
+		Text = "ASSET ID",
+		TextColor3 = musicPal.Gold,
+		TextSize = fsz(7.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, idBadge)
+
+	-- Artwork piringan hitam (berputar saat lagu diputar)
+	local artGlow = make("Frame", {
+		BackgroundColor3 = musicPal.VioletDeep,
+		BackgroundTransparency = 0.8,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromOffset(38, 38),
+	}, nowCard)
+	corner(artGlow, 999)
+	local artSpin = make("Frame", {
+		Name = "Artwork",
+		BackgroundColor3 = musicPal.Deep,
+		BorderSizePixel = 0,
+	}, nowCard)
+	corner(artSpin, 999)
+	luxFill(artSpin, Color3.fromRGB(44, 26, 86), Color3.fromRGB(12, 7, 26), 60)
+	stroke(artSpin, musicPal.Violet, 1.5, 0.35)
+	for i = 1, 3 do
+		local inset = 0.10 + i * 0.09
+		local ring = make("Frame", {
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1 - inset * 2, 1 - inset * 2),
+		}, artSpin)
+		corner(ring, 999)
+		stroke(ring, Color3.fromRGB(196, 176, 255), 1, 0.82)
+	end
+	local artLabel = make("Frame", {
+		BackgroundColor3 = musicPal.Violet,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.52, 0.52),
 		ZIndex = 2,
 		ClipsDescendants = true,
-	}, heroRow)
-	corner(cover, 999)
-	local artSpin = make("Frame", {
-		Name = "MusicArtwork",
-		BackgroundColor3 = musicPal.Muted,
-		BackgroundTransparency = 0,
-		Size = UDim2.fromScale(1, 1),
-		Position = UDim2.fromScale(0, 0),
-		ZIndex = 2,
-	}, cover)
-	local coverGrad = luxFill(artSpin, Color3.fromRGB(136, 112, 224), Color3.fromRGB(62, 44, 106), 35)
-	local coverStroke = stroke(cover, musicPal.Lavender, 1, 0.5)
-	local artRing = make("Frame", {
+	}, artSpin)
+	corner(artLabel, 999)
+	luxFill(artLabel, Color3.fromRGB(208, 178, 255), Color3.fromRGB(112, 74, 214), 40)
+	stroke(artLabel, musicPal.Lilac, 1, 0.45)
+	make("ImageLabel", {
+		Name = "HanxLogo",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.72, 0.72),
+		Size = UDim2.new(1, -4, 1, -4),
+		Image = HANX_ASSETS.logo_id,
+		ImageColor3 = Color3.new(1, 1, 1),
+		ScaleType = Enum.ScaleType.Fit,
 		ZIndex = 3,
-	}, artSpin)
-	corner(artRing, 999)
-	stroke(artRing, Color3.fromRGB(220, 210, 255), 1, 0.72)
-	local coverIcon = addIcon(artSpin, "music", 15, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	}, artLabel)
 	local artDot = make("Frame", {
-		BackgroundColor3 = musicPal.Bright,
-		BackgroundTransparency = 0.15,
+		BackgroundColor3 = musicPal.Lilac,
+		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 4),
+		Position = UDim2.new(0.5, 0, 0, 6),
 		Size = UDim2.fromOffset(3, 3),
-		ZIndex = 4,
+		ZIndex = 3,
 	}, artSpin)
 	corner(artDot, 99)
-	local coverScale = make("UIScale", { Scale = 1 }, artSpin)
-	local kickerLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 0),
-		Size = UDim2.new(1, -48, 0, 9),
-		Text = "HANX MUSIC",
-		TextColor3 = musicPal.Lavender,
-		TextTransparency = 0.05,
-		TextSize = fsz(8.2),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, heroRow)
+	local artScale = make("UIScale", { Scale = 1 }, artSpin)
+
+	-- Judul & artis
 	local titleLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 9),
-		Size = UDim2.new(1, -48, 0, 17),
 		Text = "Music",
-		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(13),
+		TextColor3 = musicPal.Text,
+		TextSize = fsz(13.5),
 		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, heroRow)
-	local statusLbl = make("TextLabel", {
+		Position = UDim2.fromOffset(12, 150),
+		Size = UDim2.new(1, -24, 0, 20),
+	}, nowCard)
+	local artistLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 26),
-		Size = UDim2.new(1, -48, 0, 12),
-		Text = "Off",
-		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.8),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "HANX MUSIC",
+		TextColor3 = musicPal.Violet,
+		TextSize = fsz(8.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, heroRow)
+		Position = UDim2.fromOffset(12, 170),
+		Size = UDim2.new(1, -24, 0, 12),
+	}, nowCard)
 
-	-- Progress: waveform/equalizer + garis waktu (bisa diklik / digeser untuk seek)
-	local WAVE_N = 28
-	local progRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 26),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
+	-- Waveform / equalizer
+	local WAVE_N = 30
 	local waveBox = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 15),
-	}, progRow)
-	local trackLine = make("Frame", {
-		BackgroundColor3 = musicPal.Muted,
-		BackgroundTransparency = 0.15,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.new(1, 0, 0, 2),
-		ZIndex = 1,
-	}, waveBox)
-	corner(trackLine, 99)
-	local progressFill = make("Frame", {
-		BackgroundColor3 = musicPal.Lavender,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.new(0, 0, 0, 2),
-		ZIndex = 3,
-	}, waveBox)
-	corner(progressFill, 99)
+		Position = UDim2.fromOffset(14, 188),
+		Size = UDim2.new(1, -28, 0, 24),
+	}, nowCard)
 	local waveBars = {}
 	for i = 1, WAVE_N do
 		local b = make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(62, 46, 98),
-			BackgroundTransparency = 0.25,
+			BackgroundColor3 = musicPal.BarOff,
+			BackgroundTransparency = 0.3,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new((i - 1) / WAVE_N, 1, 0.5, 0),
-			Size = UDim2.new(1 / WAVE_N, -2, 0, 4),
-			ZIndex = 2,
+			Size = UDim2.new(1 / WAVE_N, -2.5, 0, 5),
 		}, waveBox)
 		corner(b, 99)
 		waveBars[i] = b
 	end
-	local playhead = make("Frame", {
-		BackgroundColor3 = musicPal.TextSoft,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(9, 9),
-		ZIndex = 4,
-		Visible = false,
-	}, waveBox)
-	corner(playhead, 99)
-	stroke(playhead, musicPal.Lavender, 1, 0.35)
+
+	-- Progress bar (bisa diklik / digeser)
 	local seekHit = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
 		Text = "",
-		Size = UDim2.new(1, 0, 1, 0),
-		ZIndex = 6,
-	}, waveBox)
+		Position = UDim2.fromOffset(14, 218),
+		Size = UDim2.new(1, -28, 0, 14),
+	}, nowCard)
+	local progressTrack = make("Frame", {
+		BackgroundColor3 = musicPal.Card,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.new(1, 0, 0, 3),
+	}, seekHit)
+	corner(progressTrack, 99)
+	local progressFill = make("Frame", {
+		BackgroundColor3 = musicPal.Violet,
+		BorderSizePixel = 0,
+		Size = UDim2.new(0, 0, 1, 0),
+	}, progressTrack)
+	corner(progressFill, 99)
+	luxFill(progressFill, musicPal.Lilac, musicPal.Violet, 0)
+	local progressKnob = make("Frame", {
+		BackgroundColor3 = musicPal.Lilac,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(11, 11),
+		Visible = false,
+	}, progressTrack)
+	corner(progressKnob, 99)
+	stroke(progressKnob, musicPal.Violet, 1, 0.15)
+	local seekKnobScale = make("UIScale", { Scale = 1 }, progressKnob)
 	local curTimeLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 15),
-		Size = UDim2.fromOffset(70, 11),
+		Position = UDim2.fromOffset(14, 234),
+		Size = UDim2.fromOffset(64, 12),
 		Text = "0:00",
-		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(8.6),
+		TextColor3 = musicPal.Soft,
+		TextSize = fsz(8),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, progRow)
+	}, nowCard)
 	local durTimeLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 15),
-		Size = UDim2.fromOffset(80, 11),
+		Position = UDim2.new(1, -14, 0, 234),
+		Size = UDim2.fromOffset(64, 12),
 		Text = "--:--",
-		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.6),
+		TextColor3 = musicPal.Dim,
+		TextSize = fsz(8),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
-	}, progRow)
+	}, nowCard)
 
-	-- Kontrol pemutar (ukuran tombol lebih ramah jari)
-	local ctrlRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 36),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local function mkMusicCtrl(iconName, size, offsetX, primary)
-		local b = make("TextButton", {
-			AutoButtonColor = false,
-			BackgroundColor3 = primary and musicPal.Lavender or musicPal.Dark,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, offsetX, 0.5, 0),
-			Size = UDim2.fromOffset(size, size),
-			Text = "",
-			ZIndex = 2,
-		}, ctrlRow)
-		corner(b, 99)
-		local st = stroke(b, primary and musicPal.Bright or musicPal.Lavender, 1, primary and 0.45 or 0.72)
-		local ic = addIcon(b, iconName, math.floor(size * 0.46), primary and musicPal.Deep or musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		local sc = make("UIScale", { Scale = 1 }, b)
-		return b, ic, st, sc
-	end
+	-- Kontrol utama
 	local playGlow = make("Frame", {
-		BackgroundColor3 = musicPal.Lavender,
-		BackgroundTransparency = 0.9,
+		BackgroundColor3 = musicPal.Violet,
+		BackgroundTransparency = 0.86,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.fromOffset(48, 48),
-		ZIndex = 0,
-	}, ctrlRow)
+		Size = UDim2.fromOffset(58, 58),
+	}, nowCard)
 	corner(playGlow, 99)
 	local loadingRing = make("Frame", {
 		Name = "MusicLoadingRing",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.fromOffset(44, 44),
-		ZIndex = 1,
+		Size = UDim2.fromOffset(48, 48),
 		Visible = false,
-	}, ctrlRow)
+	}, nowCard)
 	corner(loadingRing, 999)
-	local loadingStroke = stroke(loadingRing, musicPal.Bright, 2, 0.35)
-	local prevBtn, prevIcon, prevStroke, prevScale = mkMusicCtrl("skip-back", 32, -50, false)
-	local playBtn, playIcon, playStroke, playScale = mkMusicCtrl("play", 38, 0, true)
-	local nextBtn, nextIcon, nextStroke, nextScale = mkMusicCtrl("skip-forward", 32, 50, false)
-	local playGrad = make("UIGradient", {
-		Rotation = 35,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(195, 176, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(143, 114, 238)),
-		}),
-	}, playBtn)
-	local function ctrlFx(btn, scaleObj, isPrimary)
-		local hoverColor = isPrimary and musicPal.Bright or musicPal.Muted
-		local normalColor = isPrimary and musicPal.Lavender or musicPal.Dark
+	local loadingStroke = stroke(loadingRing, musicPal.Lilac, 2, 0.35)
+	local function mkCtrl(iconName, sizePx, primary)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = primary and musicPal.Violet or musicPal.Card,
+			BackgroundTransparency = primary and 0 or 0.08,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(sizePx, sizePx),
+			Text = "",
+		}, nowCard)
+		corner(b, 99)
+		local st = stroke(b, musicPal.Violet, primary and 1.4 or 1, primary and 0.1 or 0.55)
+		local ic = addIcon(b, iconName, math.floor(sizePx * 0.44), primary and musicPal.Deep or musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local sc = make("UIScale", { Scale = 1 }, b)
+		return b, ic, st, sc
+	end
+	local prevBtn, prevIcon, prevStroke, prevScale = mkCtrl("skip-back", 32, false)
+	local playBtn, playIcon, playStroke, playScale = mkCtrl("play", 42, true)
+	local nextBtn, nextIcon, nextStroke, nextScale = mkCtrl("skip-forward", 32, false)
+	luxFill(playBtn, Color3.fromRGB(205, 184, 255), musicPal.VioletDeep, 35)
+	local function ctrlFx(btn, scaleObj, st, isPrimary)
+		local baseBg = isPrimary and musicPal.Violet or musicPal.Card
 		trackConn(btn.MouseEnter:Connect(function()
-			pcall(function() tween(btn, { BackgroundColor3 = hoverColor }, 0.12) end)
-			if scaleObj then pcall(function() tween(scaleObj, { Scale = 1.06 }, 0.12) end) end
+			tween(btn, { BackgroundColor3 = isPrimary and musicPal.Lilac or musicPal.CardHi }, 0.12)
+			tween(scaleObj, { Scale = 1.07 }, 0.12)
+			if st then tween(st, { Transparency = 0.15 }, 0.12) end
 		end))
 		trackConn(btn.MouseLeave:Connect(function()
-			pcall(function() tween(btn, { BackgroundColor3 = normalColor }, 0.16) end)
-			if scaleObj then pcall(function() tween(scaleObj, { Scale = 1 }, 0.16) end) end
+			tween(btn, { BackgroundColor3 = baseBg }, 0.16)
+			tween(scaleObj, { Scale = 1 }, 0.18)
+			if st then tween(st, { Transparency = isPrimary and 0.1 or 0.55 }, 0.16) end
 		end))
-		trackConn(btn.MouseButton1Down:Connect(function()
-			if scaleObj then pcall(function() tween(scaleObj, { Scale = 0.9 }, 0.06) end) end
-		end))
-		trackConn(btn.MouseButton1Up:Connect(function()
-			if scaleObj then pcall(function() tween(scaleObj, { Scale = 1.05 }, 0.14) end) end
-		end))
+		trackConn(btn.MouseButton1Down:Connect(function() tween(scaleObj, { Scale = 0.9 }, 0.06) end))
+		trackConn(btn.MouseButton1Up:Connect(function() tween(scaleObj, { Scale = 1.05 }, 0.14) end))
 	end
-	ctrlFx(prevBtn, prevScale, false)
-	ctrlFx(playBtn, playScale, true)
-	ctrlFx(nextBtn, nextScale, false)
+	ctrlFx(prevBtn, prevScale, prevStroke, false)
+	ctrlFx(playBtn, playScale, playStroke, true)
+	ctrlFx(nextBtn, nextScale, nextStroke, false)
 	trackConn(prevBtn.MouseButton1Click:Connect(function()
 		invokeCallback("Misc / MusicPrev", true)
 		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
@@ -12104,227 +15288,267 @@ local function buildMisc()
 		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
 	end))
 
-	-- Volume (area sentuh lebih tinggi dari garis track)
-	local volRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 14),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local volLabel = make("TextLabel", {
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(48, 13),
-		Text = "Volume",
-		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.8),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, volRow)
-	local volVal = make("TextLabel", {
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(40, 13),
-		Text = "60%",
-		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(8.8),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, volRow)
+	-- Volume
+	local volIcon = addIcon(nowCard, "volume-2", 13, musicPal.Dim, UDim2.new(0, 14, 0, 300), Vector2.new(0, 0.5))
 	local volBar = make("TextButton", {
 		AutoButtonColor = false,
-		Text = "",
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
+		Text = "",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 52, 0.5, 0),
-		Size = UDim2.new(1, -102, 0, 14),
-	}, volRow)
-	local trackBg = make("Frame", {
-		BackgroundColor3 = musicPal.Dark,
+		Position = UDim2.new(0, 38, 0, 300),
+		Size = UDim2.new(1, -90, 0, 18),
+	}, nowCard)
+	local volTrack = make("Frame", {
+		BackgroundColor3 = musicPal.Card,
 		BackgroundTransparency = 0.05,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.new(1, 0, 0, 6),
-		ZIndex = 1,
+		Size = UDim2.new(1, 0, 0, 5),
 	}, volBar)
-	corner(trackBg, 99)
+	corner(volTrack, 99)
 	local volFill = make("Frame", {
-		BackgroundColor3 = musicPal.Lavender,
+		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
 		Size = UDim2.new(0.6, 0, 1, 0),
-		ZIndex = 2,
-	}, trackBg)
+	}, volTrack)
 	corner(volFill, 99)
+	luxFill(volFill, musicPal.Lilac, musicPal.Violet, 0)
 	local volKnob = make("Frame", {
-		BackgroundColor3 = musicPal.Bright,
+		BackgroundColor3 = musicPal.Lilac,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.6, 0, 0.5, 0),
 		Size = UDim2.fromOffset(12, 12),
-		ZIndex = 3,
-	}, volBar)
+	}, volTrack)
 	corner(volKnob, 99)
-	stroke(volKnob, musicPal.Lavender, 1, 0.15)
-	local volDragging = false
-	local function volFromX(x)
-		local a = safeClamp((x - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
-		local v = math.floor(a * 100 + 0.5)
-		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
-		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
-		volVal.Text = tostring(v) .. "%"
-		invokeCallback("Misc / MusicVolume", v)
-	end
-
-	-- Seek (klik / geser gelombang)
-	local fallbackPos = 0
-	local seekDragging = false
-	local function fmtMusicTime(sec)
-		sec = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
-		return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
-	end
-	local function soundLen(snd)
-		if not snd then return 0 end
-		local len = 0
-		pcall(function() len = tonumber(snd.Length) or 0 end)
-		if len <= 0 then
-			pcall(function() len = tonumber(snd.TimeLength) or 0 end)
-		end
-		return len or 0
-	end
-	local function drawWave(ratio, playing, phase, energy)
-		ratio = safeClamp(tonumber(ratio) or 0, 0, 1)
-		local n = #waveBars
-		local e = safeClamp(tonumber(energy) or 0, 0, 1)
-		for i = 1, n do
-			local b = waveBars[i]
-			local h
-			if playing then
-				-- Visualizer mengikuti PlaybackLoudness audio. Kalau nilainya belum tersedia,
-				-- gerakan tetap hanya aktif saat audio benar-benar berputar.
-				local wave = math.abs(math.sin(i * 0.55 + phase * 2.6)) * 0.55 + math.abs(math.sin(i * 1.17 - phase * 1.8 + 1.1)) * 0.45
-				if e > 0.01 then
-					h = 0.22 + (0.3 + 0.7 * e) * wave
-				else
-					h = 0.25 + 0.55 * (0.5 + 0.5 * math.sin(i * 0.7 + phase * 4.2)) * (0.7 + 0.3 * math.sin(phase * 2.1 + i * 0.3))
-				end
-			else
-				h = 0.16 + 0.12 * (0.5 + 0.5 * math.sin(i * 0.7))
-			end
-			local px = safeClamp(math.floor(h * 18 + 0.5), 2, 18)
-			b.Size = UDim2.new(1 / n, -2, 0, px)
-			if (i - 0.5) / n <= ratio then
-				b.BackgroundColor3 = musicPal.Lavender
-				b.BackgroundTransparency = 0
-			else
-				b.BackgroundColor3 = Color3.fromRGB(62, 46, 98)
-				b.BackgroundTransparency = 0.25
-			end
-		end
-		progressFill.Size = UDim2.new(ratio, 0, 0, 2)
-		playhead.Position = UDim2.new(ratio, 0, 0.5, 0)
-	end
-	local function seekFromX(x)
-		local snd = HanxMusic.Sound
-		if not snd or not snd.Parent then return end
-		local len = soundLen(snd)
-		if len <= 0 then return end
-		local a = safeClamp((x - waveBox.AbsolutePosition.X) / math.max(1, waveBox.AbsoluteSize.X), 0, 1)
-		local target = a * len
-		fallbackPos = target
-		pcall(function() snd.TimePosition = target end)
-		curTimeLbl.Text = fmtMusicTime(target)
-		durTimeLbl.Text = fmtMusicTime(len)
-		playhead.Visible = true
-		drawWave(a, false, 0)
-	end
-	trackConn(seekHit.InputBegan:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			seekDragging = true
-			seekFromX(inp.Position.X)
-		end
-	end))
-	trackConn(volBar.InputBegan:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			volDragging = true
-			volFromX(inp.Position.X)
-		end
-	end))
-	local musicDragConn, musicEndConn
-	musicDragConn = UserInputService.InputChanged:Connect(function(inp)
-		if unloaded or not mRight or not mRight.Parent then
-			pcall(function() musicDragConn:Disconnect() end)
-			return
-		end
-		if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
-			if volDragging then volFromX(inp.Position.X) end
-			if seekDragging then seekFromX(inp.Position.X) end
-		end
-	end)
-	trackConn(musicDragConn)
-	musicEndConn = UserInputService.InputEnded:Connect(function(inp)
-		if unloaded or not mRight or not mRight.Parent then
-			pcall(function() musicEndConn:Disconnect() end)
-			return
-		end
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			volDragging = false
-			seekDragging = false
-		end
-	end)
-	trackConn(musicEndConn)
-
-	-- Toggle: Auto Play, Auto Replay, Auto Next
-	local togRow = make("Frame", {
+	stroke(volKnob, musicPal.Violet, 1, 0.1)
+	local volKnobScale = make("UIScale", { Scale = 1 }, volKnob)
+	local volVal = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 18),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local function mkIconChip(order, labelText, iconName, key, getState)
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0, 300),
+		Size = UDim2.fromOffset(36, 16),
+		Text = "60%",
+		TextColor3 = musicPal.Soft,
+		TextSize = fsz(8.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, nowCard)
+
+	-- ===== STATE =====
+	local rowH, rowGap = 40, 5
+	local pageSize = 5
+	local listPage = 1
+	local lastShownIdx = -1
+	local trackSig = ""
+	local filterText = ""
+	local layoutCompact = false
+	local waveBoxMax = 24
+	local musicChips = {}
+	local titleBasePos = UDim2.fromOffset(12, 150)
+	local artistBasePos = UDim2.fromOffset(12, 170)
+
+	-- ===== PLAYLIST PANEL =====
+	local playCard = make("Frame", {
+		Name = "PlaylistPanel",
+		BackgroundColor3 = musicPal.Panel,
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, bgCard)
+	corner(playCard, 16)
+	luxFill(playCard, musicPal.PanelHi, musicPal.Deep, 145)
+	local playStroke = stroke(playCard, musicPal.Violet, 1.1, 0.66)
+
+	local plTitle = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(14, 10),
+		Size = UDim2.new(1, -110, 0, 15),
+		Text = "PLAYLIST",
+		TextColor3 = musicPal.Lilac,
+		TextSize = fsz(11),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, playCard)
+	local plCount = make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -48, 0, 12),
+		Size = UDim2.fromOffset(150, 12),
+		Text = "",
+		TextColor3 = musicPal.Dim,
+		TextSize = fsz(7.8),
+		Font = Enum.Font.GothamSemibold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, playCard)
+
+	local addToggle = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundColor3 = musicPal.Card,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0, 18),
+		Size = UDim2.fromOffset(26, 22),
+		Text = "",
+	}, playCard)
+	corner(addToggle, 8)
+	local addToggleStroke = stroke(addToggle, musicPal.Violet, 1, 0.45)
+	local addToggleIcon = addIcon(addToggle, "plus", 12, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addToggleScale = make("UIScale", { Scale = 1 }, addToggle)
+	trackConn(addToggle.MouseEnter:Connect(function()
+		tween(addToggle, { BackgroundColor3 = musicPal.CardHi }, 0.12)
+		tween(addToggleStroke, { Transparency = 0.15 }, 0.12)
+	end))
+	trackConn(addToggle.MouseLeave:Connect(function()
+		tween(addToggle, { BackgroundColor3 = musicPal.Card }, 0.16)
+		tween(addToggleStroke, { Transparency = 0.45 }, 0.16)
+		tween(addToggleScale, { Scale = 1 }, 0.14)
+	end))
+	trackConn(addToggle.MouseButton1Down:Connect(function() tween(addToggleScale, { Scale = 0.9 }, 0.06) end))
+	trackConn(addToggle.MouseButton1Up:Connect(function() tween(addToggleScale, { Scale = 1.05 }, 0.14) end))
+
+	local searchWrap = make("Frame", {
+		Name = "MusicSearch",
+		BackgroundColor3 = musicPal.Void,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(12, 32),
+		Size = UDim2.new(1, -24, 0, 26),
+	}, playCard)
+	corner(searchWrap, 10)
+	local searchStroke = stroke(searchWrap, musicPal.CardHi, 1, 0.25)
+	addIcon(searchWrap, "search", 12, musicPal.Dim, UDim2.new(0, 9, 0.5, 0), Vector2.new(0, 0.5))
+	local searchBox = make("TextBox", {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		PlaceholderText = "Search song or genre...",
+		PlaceholderColor3 = musicPal.Faint,
+		Text = "",
+		TextColor3 = musicPal.Soft,
+		TextSize = fsz(8.6),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.new(0, 25, 0, 0),
+		Size = UDim2.new(1, -48, 1, 0),
+	}, searchWrap)
+	local searchClear = make("TextButton", {
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		Size = UDim2.fromOffset(18, 18),
+		Visible = false,
+	}, searchWrap)
+	local searchClearIcon = addIcon(searchClear, "x", 10, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+
+	local listFrame = make("ScrollingFrame", {
+		Name = "MusicTracks",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(12, 88),
+		Size = UDim2.new(1, -24, 0, 100),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.None,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = musicPal.Violet,
+		ScrollBarImageTransparency = 0.25,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ElasticBehavior = Enum.ElasticBehavior.Always,
+		ClipsDescendants = true,
+	}, playCard)
+
+	local footer = make("Frame", {
+		Name = "PlaylistFooter",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 0, 0, 300),
+		Size = UDim2.new(1, 0, 0, 30),
+	}, playCard)
+
+	local function mkHeadBtn(iconName)
+		local b = make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = musicPal.Card,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Size = UDim2.fromOffset(24, 22),
+			Text = "",
+		}, footer)
+		corner(b, 8)
+		local st = stroke(b, musicPal.CardHi, 1, 0.45)
+		local ic = addIcon(b, iconName, 11, musicPal.Soft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local sc = make("UIScale", { Scale = 1 }, b)
+		b.MouseEnter:Connect(function()
+			tween(b, { BackgroundColor3 = musicPal.CardHi }, 0.12)
+			tween(st, { Transparency = 0.15 }, 0.12)
+		end)
+		b.MouseLeave:Connect(function()
+			tween(b, { BackgroundColor3 = musicPal.Card }, 0.16)
+			tween(st, { Transparency = 0.45 }, 0.16)
+			tween(sc, { Scale = 1 }, 0.14)
+		end)
+		b.MouseButton1Down:Connect(function() tween(sc, { Scale = 0.9 }, 0.06) end)
+		b.MouseButton1Up:Connect(function() tween(sc, { Scale = 1.05 }, 0.14) end)
+		return b, ic, st
+	end
+	local prevPageBtn, prevPageIcon, prevPageStroke = mkHeadBtn("chevron-left")
+	prevPageBtn.Position = UDim2.new(0, 12, 0.5, 0)
+	local pageLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 42, 0.5, 0),
+		Size = UDim2.fromOffset(54, 16),
+		Text = "1 / 1",
+		TextColor3 = musicPal.Soft,
+		TextSize = fsz(8.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, footer)
+	local nextPageBtn, nextPageIcon, nextPageStroke = mkHeadBtn("chevron-right")
+	nextPageBtn.Position = UDim2.new(0, 102, 0.5, 0)
+
+	-- Toggle Auto Play / Auto Replay / Auto Next (kanan footer)
+	local function mkChip(order, labelText, iconName, key, getState)
 		local chip = make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = musicPal.Dark,
-			BackgroundTransparency = 0,
+			BackgroundColor3 = musicPal.Card,
+			BackgroundTransparency = 0.1,
 			BorderSizePixel = 0,
+			Position = UDim2.new((order - 1) / 3, order == 1 and 12 or (order == 2 and 4 or -4), 0, 64),
+			Size = UDim2.new(1 / 3, -8, 0, 24),
 			Text = "",
-		}, togRow)
-		if order == 1 then
-			chip.Position = UDim2.new(0, 0, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -3, 1, 0)
-		elseif order == 2 then
-			chip.Position = UDim2.new(1 / 3, 1, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
-		else
-			chip.Position = UDim2.new(2 / 3, 2, 0, 0)
-			chip.Size = UDim2.new(1 / 3, -2, 1, 0)
-		end
+		}, playCard)
 		corner(chip, 8)
-		local cStroke = stroke(chip, musicPal.Muted, 1, 0.35)
-		local ic = addIcon(chip, iconName, 10, musicPal.TextDim, UDim2.new(0, 6, 0.5, 0), Vector2.new(0, 0.5))
+		local cStroke = stroke(chip, musicPal.CardHi, 1, 0.45)
+		local ic = addIcon(chip, iconName, 10, musicPal.Dim, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
 		local lbl = make("TextLabel", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 18, 0.5, 0),
-			Size = UDim2.new(1, -20, 0, 13),
+			Position = UDim2.new(0, 25, 0.5, 0),
+			Size = UDim2.new(1, -29, 0, 12),
 			Text = labelText,
-			TextColor3 = musicPal.TextDim,
-			TextSize = fsz(8.2),
-			Font = Enum.Font.GothamSemibold,
+			TextColor3 = musicPal.Dim,
+			TextSize = fsz(7.6),
+			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, chip)
+		lbl:SetAttribute("HanxBase", labelText)
+		lbl:SetAttribute("HanxShown", labelText)
 		local chipScale = make("UIScale", { Scale = 1 }, chip)
+		table.insert(musicChips, { chip = chip, lbl = lbl, ic = ic, base = labelText })
 		local st = (getState() == true)
 		local function draw()
-			pcall(function()
-				tween(chip, { BackgroundColor3 = st and musicPal.Muted or musicPal.Dark }, 0.14)
-			end)
-			cStroke.Color = st and musicPal.Lavender or musicPal.Muted
-			cStroke.Transparency = st and 0.4 or 0.35
-			if ic then pcall(function() setIconGlyph(ic, iconName, 10, st and musicPal.Bright or musicPal.TextDim) end) end
-			lbl.TextColor3 = st and musicPal.TextSoft or musicPal.TextDim
+			chip.BackgroundColor3 = st and Color3.fromRGB(82, 54, 152) or musicPal.Card
+			chip.BackgroundTransparency = st and 0.02 or 0.1
+			cStroke.Color = st and musicPal.Violet or musicPal.CardHi
+			cStroke.Transparency = st and 0.15 or 0.45
+			if ic then pcall(function() setIconGlyph(ic, iconName, 10, st and musicPal.Lilac or musicPal.Dim) end) end
+			lbl.TextColor3 = st and musicPal.Lilac or musicPal.Dim
 		end
 		draw()
 		trackConn(chip.MouseButton1Click:Connect(function()
@@ -12332,262 +15556,137 @@ local function buildMisc()
 			draw()
 			invokeCallback(key, st)
 		end))
-		trackConn(chip.MouseButton1Down:Connect(function()
-			pcall(function() tween(chipScale, { Scale = 0.96 }, 0.06) end)
-		end))
-		trackConn(chip.MouseButton1Up:Connect(function()
-			pcall(function() tween(chipScale, { Scale = 1 }, 0.14) end)
-		end))
+		trackConn(chip.MouseButton1Down:Connect(function() tween(chipScale, { Scale = 0.94 }, 0.06) end))
+		trackConn(chip.MouseButton1Up:Connect(function() tween(chipScale, { Scale = 1.03 }, 0.14) end))
 		trackConn(chip.MouseEnter:Connect(function()
-			if not st then tween(chip, { BackgroundColor3 = Color3.fromRGB(38, 25, 62) }, 0.12) end
+			if not st then
+				chip.BackgroundColor3 = musicPal.CardHi
+				cStroke.Transparency = 0.2
+			end
 		end))
 		trackConn(chip.MouseLeave:Connect(function()
-			if not st then tween(chip, { BackgroundColor3 = musicPal.Dark }, 0.16) end
 			tween(chipScale, { Scale = 1 }, 0.14)
-		end))
-		table.insert(musicRefreshers, function()
-			local now = (getState() == true)
-			if now ~= st then st = now end
 			draw()
+		end))
+		table.insert(refreshers, function()
+			local now = (getState() == true)
+			if now ~= st then
+				st = now
+				draw()
+			end
 		end)
 	end
-	mkIconChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
-	mkIconChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
-	mkIconChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
+	mkChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
+	mkChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
+	mkChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
 
-	-- Palet gelap violet yang konsisten (satu gaya)
-	local function applyMusicStyle()
-		musicAccent = musicPal.Lavender
-		musicAccent2 = musicPal.TextSoft
-		pcall(function()
-			cardGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, musicPal.Dark),
-				ColorSequenceKeypoint.new(1, musicPal.Deep),
-			})
-			cardStroke.Color = musicPal.Lavender
-			coverGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(126, 104, 204)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(62, 44, 106)),
-			})
-			playGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(183, 160, 252)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(143, 114, 238)),
-			})
-			volFill.BackgroundColor3 = musicPal.Lavender
-			trackBg.BackgroundColor3 = musicPal.Dark
-			playGlow.BackgroundColor3 = musicPal.Lavender
-			coverGlow.BackgroundColor3 = musicPal.Lavender
-			playStroke.Color = musicPal.Bright
-		end)
-	end
-
-	-- Baris pencarian + tombol tambah lagu (sheet tambah ID muncul di bawah, overlay)
-	local searchRow = make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 20),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	local searchBox = make("TextBox", {
-		BackgroundColor3 = musicPal.Dark,
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		ClearTextOnFocus = false,
-		PlaceholderText = "Search song...",
-		PlaceholderColor3 = musicPal.TextDim,
-		Text = "",
-		TextColor3 = musicPal.TextSoft,
-		TextSize = fsz(9.6),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, -32, 1, 0),
-	}, searchRow)
-	corner(searchBox, 9)
-	stroke(searchBox, musicPal.Muted, 1, 0.28)
-	pad(searchBox, 26, 8, 0, 0)
-	addIcon(searchRow, "search", 12, musicPal.TextDim, UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
-	local addToggle = make("TextButton", {
-		AutoButtonColor = false,
-		BackgroundColor3 = musicPal.Muted,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		Text = "",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(22, 22),
-	}, searchRow)
-	corner(addToggle, 8)
-	stroke(addToggle, musicPal.Lavender, 1, 0.55)
-	addIcon(addToggle, "plus", 13, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	trackConn(addToggle.MouseEnter:Connect(function()
-		pcall(function() tween(addToggle, { BackgroundColor3 = Color3.fromRGB(64, 46, 102) }, 0.12) end)
-	end))
-	trackConn(addToggle.MouseLeave:Connect(function()
-		pcall(function() tween(addToggle, { BackgroundColor3 = musicPal.Muted }, 0.16) end)
-	end))
-	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
-	end))
-
-	-- Playlist: panel sendiri dengan header dan area scroll terpisah dari kontrol pemutar.
-	-- HANYA area daftar ini yang bisa di-scroll. Kontrol di atas tetap diam.
-	local playlistBox = make("Frame", {
-		Name = "MusicPlaylist",
-		BackgroundColor3 = musicPal.Deep,
-		BackgroundTransparency = 0.22,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 138),
-		LayoutOrder = nextOrder(musicBody),
-	}, musicBody)
-	corner(playlistBox, 14)
-	stroke(playlistBox, musicPal.Lavender, 1, 0.72)
-
-	local plHead = make("Frame", {
-		Name = "PlaylistHead",
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 10, 0, 4),
-		Size = UDim2.new(1, -20, 0, 15),
-	}, playlistBox)
-	local plBar = make("Frame", {
-		BackgroundColor3 = musicPal.Lavender,
-		BackgroundTransparency = 0.15,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromOffset(3, 11),
-	}, plHead)
-	corner(plBar, 99)
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(8, 0),
-		Size = UDim2.new(0.5, -8, 1, 0),
-		Text = "PLAYLIST",
-		TextColor3 = musicPal.Lavender,
-		TextSize = fsz(9.2),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, plHead)
-	local plHint = make("TextLabel", {
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.new(0.5, 0, 1, 0),
-		Text = "",
-		TextColor3 = musicPal.TextDim,
-		TextSize = fsz(8.2),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, plHead)
-
-	local listFrame = make("ScrollingFrame", {
-		Name = "MusicTracks",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 4, 0, 20),
-		Size = UDim2.new(1, -8, 0, 96),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(0, 0, 0, 0),
-		ScrollBarThickness = 7,
-		ScrollBarImageColor3 = musicPal.Lavender,
-		ScrollBarImageTransparency = 0.05,
-		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ClipsDescendants = true,
-		ElasticBehavior = Enum.ElasticBehavior.Never,
-	}, playlistBox)
-			pad(listFrame, 2, 7, 1, 0)
-		listLayout(listFrame, Enum.FillDirection.Vertical, 5)
-		-- Spacer bawah supaya lagu terakhir tidak terpotong (bukan item lagu).
-		local listSpacer = make("Frame", {
-			Name = "ListBottomSpacer",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, 12),
-			LayoutOrder = 999999,
-		}, listFrame)
-
-	-- Sheet tambah ID lagu sendiri (overlay, tidak mengubah tinggi playlist)
+	-- Sheet tambah ID lagu (asset ID Roblox)
 	local addSheet = make("Frame", {
 		Name = "MusicAddSheet",
-		BackgroundColor3 = musicPal.Dark,
-		BackgroundTransparency = 0.02,
+		BackgroundColor3 = musicPal.Deep,
+		BackgroundTransparency = 0.03,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 8, 1, -8),
-		Size = UDim2.new(1, -16, 0, 40),
+		Size = UDim2.new(1, -16, 0, 46),
 		Visible = false,
 		ZIndex = 20,
-	}, musicCard)
+	}, playCard)
 	corner(addSheet, 12)
-	stroke(addSheet, musicPal.Lavender, 1, 0.68)
-	local function mkMusicBox(placeholder, size, offsetX, anchorX)
-		local box = make("TextBox", {
-			BackgroundColor3 = musicPal.Deep,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			ClearTextOnFocus = false,
-			PlaceholderText = placeholder,
-			PlaceholderColor3 = musicPal.TextDim,
-			Text = "",
-			TextColor3 = musicPal.TextSoft,
-			TextSize = fsz(8.5),
-			Font = Enum.Font.Gotham,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			AnchorPoint = Vector2.new(anchorX or 0, 0),
-			Position = UDim2.new(offsetX or 0, anchorX and -2 or 8, 0, 6),
-			Size = size,
-			ClipsDescendants = true,
-			ZIndex = 21,
-		}, addSheet)
-		corner(box, 9)
-		stroke(box, musicPal.Muted, 1, 0.15)
-		pad(box, 7, 7, 0, 0)
-		return box
-	end
-	local idBox = mkMusicBox("Tempel ID lagu (angka)", UDim2.new(0.56, -22, 0, 28), 0, 0)
-	local nameBox = mkMusicBox("Nama (opsional)", UDim2.new(0.44, -68, 0, 28), 0.56, 0)
-	do
-		-- Posisi nameBox: mulai di 56% lebar sheet
-		nameBox.Position = UDim2.new(0.56, 2, 0, 6)
-	end
+	stroke(addSheet, musicPal.Violet, 1, 0.35)
+	local idBox = make("TextBox", {
+		BackgroundColor3 = musicPal.Void,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		PlaceholderText = "Song ID (numbers)",
+		PlaceholderColor3 = musicPal.Faint,
+		Text = "",
+		TextColor3 = musicPal.Soft,
+		TextSize = fsz(8.4),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.new(0.55, -45, 0, 30),
+		ClipsDescendants = true,
+		ZIndex = 21,
+	}, addSheet)
+	corner(idBox, 9)
+	stroke(idBox, musicPal.CardHi, 1, 0.2)
+	local nameBox = make("TextBox", {
+		BackgroundColor3 = musicPal.Void,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		PlaceholderText = "Name (optional)",
+		PlaceholderColor3 = musicPal.Faint,
+		Text = "",
+		TextColor3 = musicPal.Soft,
+		TextSize = fsz(8.4),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0.55, -40, 0.5, 0),
+		Size = UDim2.new(0.45, -45, 0, 30),
+		ClipsDescendants = true,
+		ZIndex = 21,
+	}, addSheet)
+	corner(nameBox, 9)
+	stroke(nameBox, musicPal.CardHi, 1, 0.2)
 	local addBtn = make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = musicPal.Muted,
-		BackgroundTransparency = 0,
+		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -38, 0.5, 0),
+		Size = UDim2.fromOffset(28, 30),
 		Text = "",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -36, 0, 6),
-		Size = UDim2.fromOffset(28, 28),
 		ZIndex = 21,
 	}, addSheet)
 	corner(addBtn, 9)
-	stroke(addBtn, musicPal.Lavender, 1, 0.5)
-	addIcon(addBtn, "plus", 13, musicPal.TextSoft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	stroke(addBtn, musicPal.Lilac, 1, 0.4)
+	addIcon(addBtn, "plus", 13, musicPal.Deep, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addBtnScale = make("UIScale", { Scale = 1 }, addBtn)
+	trackConn(addBtn.MouseButton1Down:Connect(function() tween(addBtnScale, { Scale = 0.88 }, 0.06) end))
+	trackConn(addBtn.MouseButton1Up:Connect(function() tween(addBtnScale, { Scale = 1.06 }, 0.14, Enum.EasingStyle.Back) end))
+	trackConn(addBtn.MouseLeave:Connect(function() tween(addBtnScale, { Scale = 1 }, 0.14) end))
 	local addClose = make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = musicPal.Deep,
-		BackgroundTransparency = 0,
+		BackgroundColor3 = musicPal.Card,
 		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -5, 0.5, 0),
+		Size = UDim2.fromOffset(28, 30),
 		Text = "",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 6),
-		Size = UDim2.fromOffset(28, 28),
 		ZIndex = 21,
 	}, addSheet)
 	corner(addClose, 9)
-	stroke(addClose, musicPal.Muted, 1, 0.2)
-	addIcon(addClose, "x", 12, musicPal.TextDim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	stroke(addClose, musicPal.CardHi, 1, 0.3)
+	addIcon(addClose, "x", 12, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	local addOpen = false
 	local function setAddOpen(open)
 		addOpen = open == true
-		addSheet.Visible = addOpen
+		if addOpen then
+			addSheet.Visible = true
+			addSheet.Position = UDim2.new(0, 8, 1, -2)
+			addSheet.BackgroundTransparency = 0.4
+			tween(addSheet, { Position = UDim2.new(0, 8, 1, -8), BackgroundTransparency = 0.03 }, 0.22)
+		else
+			addSheet.Visible = false
+		end
+		pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
 	end
 	trackConn(addToggle.MouseButton1Click:Connect(function()
 		setAddOpen(not addOpen)
 	end))
 	trackConn(addClose.MouseButton1Click:Connect(function()
 		setAddOpen(false)
+	end))
+	trackConn(listFrame.InputBegan:Connect(function(inp)
+		if addOpen and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			setAddOpen(false)
+		end
 	end))
 	local function normalizeMusicId(raw)
 		local s = string.gsub(safeToString(raw, ""), "%s+", "")
@@ -12599,7 +15698,7 @@ local function buildMisc()
 	trackConn(addBtn.MouseButton1Click:Connect(function()
 		local id = normalizeMusicId(idBox.Text)
 		if not id then
-			idBox.PlaceholderText = "ID salah. Masukkan angka ID lagu saja."
+			idBox.PlaceholderText = trText("Wrong ID. Enter song ID numbers only.")
 			return
 		end
 		local nm = string.match(safeToString(nameBox.Text, ""), "^%s*(.-)%s*$") or ""
@@ -12612,149 +15711,195 @@ local function buildMisc()
 		invokeCallback("Misc / MusicCustom", list)
 		idBox.Text = ""
 		nameBox.Text = ""
-		idBox.PlaceholderText = "Lagu ditambah. Tempel ID lain kalau mau."
+		idBox.PlaceholderText = trText("Song added. Paste another ID if you want.")
 		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
 	end))
 
-	local trackBtns = {}
-	local trackSig = ""
-	local rowConns = {}
+	-- ===== PLAYLIST ROWS =====
+	local trackBtns, rowConns = {}, {}
+	local seqIdle = ColorSequence.new({ ColorSequenceKeypoint.new(0, musicPal.CardHi), ColorSequenceKeypoint.new(1, musicPal.Card) })
+	local seqHover = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(76, 50, 134)), ColorSequenceKeypoint.new(1, musicPal.CardHi) })
+	local seqActive = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(102, 68, 182)), ColorSequenceKeypoint.new(1, Color3.fromRGB(50, 30, 98)) })
 	local function trackRowConn(c)
 		if c then table.insert(rowConns, c) end
 		return c
 	end
-	local function updateScrollCue()
-		local tor = #trackBtns
-		local more = false
-		pcall(function()
-			more = (listFrame.CanvasPosition.Y + listFrame.AbsoluteWindowSize.Y) < (listFrame.CanvasSize.Y.Offset - 2)
-		end)
-		plHint.Text = tor > 0 and (tostring(tor) .. (more and "  \u{25BC}" or "")) or ""
-	end
-	for _, sig in ipairs({ "CanvasPosition", "CanvasSize", "AbsoluteWindowSize", "AbsoluteSize" }) do
-		trackConn(listFrame:GetPropertyChangedSignal(sig):Connect(updateScrollCue))
-	end
-	local function rebuildTracks(list)
+	local function clearRowConns()
 		for _, c in ipairs(rowConns) do pcall(function() c:Disconnect() end) end
 		table.clear(rowConns)
+	end
+	local function rebuildRows(disp)
+		clearRowConns()
 		for _, ch in ipairs(listFrame:GetChildren()) do
-			if ch ~= listSpacer and not ch:IsA("UIListLayout") and not ch:IsA("UIPadding") then ch:Destroy() end
+			if ch:IsA("GuiObject") then ch:Destroy() end
 		end
 		table.clear(trackBtns)
-		if #list == 0 then
-			make("TextLabel", {
+		if #disp == 0 then
+			listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+			local emptyBase = "No songs yet. Tap + to add an ID."
+			if filterText ~= "" then emptyBase = "No songs match your search." end
+			local emptyTxt = trText(emptyBase)
+			local eLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, -4, 0, 40),
-				LayoutOrder = 1,
-				Text = "Song not found.",
-				TextColor3 = musicPal.TextDim,
-				TextSize = fsz(8.5),
+				Position = UDim2.fromOffset(8, 8),
+				Size = UDim2.new(1, -16, 0, 44),
+				Text = emptyTxt,
+				TextColor3 = musicPal.Dim,
+				TextSize = fsz(9),
 				Font = Enum.Font.Gotham,
+				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Center,
+				TextYAlignment = Enum.TextYAlignment.Center,
 			}, listFrame)
-			task.defer(updateScrollCue)
+			eLbl:SetAttribute("HanxBase", emptyBase)
+			eLbl:SetAttribute("HanxShown", emptyTxt)
 			return
 		end
-		for i, tr in ipairs(list) do
+		for i, tr in ipairs(disp) do
 			local refIdx = tr.Ref or i
 			local grp = tostring(tr.Group or "DJ")
+			local isCustom = tr.CustomIndex ~= nil
+			local comp = layoutCompact == true
+			local rightPad = isCustom and (comp and 42 or 30) or (comp and 8 or 8)
+			local by = (i - 1) * (rowH + rowGap)
 			local b = make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = musicPal.Dark,
-				BackgroundTransparency = 0,
+				BackgroundColor3 = musicPal.Card,
+				BackgroundTransparency = 0.45,
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, -2, 0, 40),
-				LayoutOrder = i,
+				Position = UDim2.fromOffset(12, by),
+				Size = UDim2.new(1, 0, 0, rowH),
 				Text = "",
 			}, listFrame)
-			corner(b, 12)
-			local bStroke = stroke(b, musicPal.Muted, 1, 0.35)
-			local isCustom = tr.CustomIndex ~= nil
-			local rightPad = isCustom and 34 or 8
+			corner(b, 11)
+			local bGrad = luxFill(b, musicPal.CardHi, musicPal.Card, 120)
+			local bStroke = stroke(b, musicPal.CardHi, 1, 0.45)
 			local activeBar = make("Frame", {
-				BackgroundColor3 = musicPal.Lavender,
+				BackgroundColor3 = musicPal.Violet,
 				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(0, 11),
-				Size = UDim2.fromOffset(3, 18),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 0, 0.5, 0),
+				Size = UDim2.fromOffset(3, rowH - 22),
 				Visible = false,
 			}, b)
 			corner(activeBar, 99)
-			local badge = make("TextLabel", {
-				BackgroundColor3 = musicPal.Muted,
-				BackgroundTransparency = 0.1,
+			local tilePx = comp and 42 or 30
+			local tile = make("Frame", {
+				BackgroundColor3 = musicPal.VioletDeep,
 				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(10, 11),
-				Size = UDim2.fromOffset(30, 18),
-				Text = isCustom and "ME" or "DJ",
-				TextColor3 = isCustom and musicPal.Lavender or musicPal.TextSoft,
-				TextSize = fsz(8),
-				Font = Enum.Font.GothamBold,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextYAlignment = Enum.TextYAlignment.Center,
+				Position = UDim2.fromOffset(comp and 12 or 10, math.floor((rowH - tilePx) / 2)),
+				Size = UDim2.fromOffset(tilePx, tilePx),
 			}, b)
-			corner(badge, 6)
+			corner(tile, comp and 12 or 9)
+			luxFill(tile, Color3.fromRGB(112, 78, 206), Color3.fromRGB(34, 19, 66), 130)
+			stroke(tile, musicPal.Violet, 1, 0.55)
+			addIcon(tile, "music", comp and 19 or 14, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			local tx = comp and 64 or 48
+			local textW = -(tx + (comp and 108 or 96) + rightPad)
+			local rowTitleY = comp and 10 or (math.floor(rowH / 2) - 14)
+			local rowTitleH = comp and 20 or 16
+			local rowSubY = comp and 34 or (math.floor(rowH / 2) + 2)
+			local rowSubH = comp and 15 or 12
 			local rowTitle = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(46, 4),
-				Size = UDim2.new(1, -46 - rightPad - 62, 0, 15),
+				Position = UDim2.fromOffset(tx, rowTitleY),
+				Size = UDim2.new(1, textW, 0, rowTitleH),
 				Text = tostring(tr.Name),
-				TextColor3 = musicPal.TextSoft,
-				TextSize = fsz(10.2),
+				TextColor3 = musicPal.Soft,
+				TextSize = fsz(comp and 12.4 or 9.2),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, b)
+			local rowSub = make("TextLabel", {
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(tx, rowSubY),
+				Size = UDim2.new(1, textW, 0, rowSubH),
+				Text = grp,
+				TextColor3 = musicPal.Dim,
+				TextSize = fsz(comp and 9.8 or 7.4),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
-			make("TextLabel", {
+			local eq = make("Frame", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(46, 21),
-				Size = UDim2.new(1, -46 - rightPad - 62, 0, 12),
-				Text = grp,
-				TextColor3 = musicPal.TextDim,
-				TextSize = fsz(8.2),
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -(rightPad + 20), 0.5, 0),
+				Size = UDim2.fromOffset(comp and 24 or 16, comp and 20 or 14),
+				Visible = false,
 			}, b)
+			local eqBars = {}
+			for j = 1, 3 do
+				eqBars[j] = make("Frame", {
+					BackgroundColor3 = musicPal.Lilac,
+					BorderSizePixel = 0,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new((j - 1) / 3, 0, 0.5, 0),
+					Size = UDim2.fromOffset(comp and 4 or 3, 5),
+				}, eq)
+				corner(eqBars[j], 99)
+			end
 			local tag = make("TextLabel", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -rightPad, 0.5, 0),
-				Size = UDim2.fromOffset(62, 15),
+				Position = UDim2.new(1, -(rightPad + (comp and 46 or 40)), 0.5, 0),
+				Size = UDim2.fromOffset(comp and 60 or 50, comp and 14 or 12),
 				Text = "",
-				TextColor3 = musicPal.Lavender,
-				TextSize = fsz(7.4),
+				TextColor3 = musicPal.Lilac,
+				TextSize = fsz(comp and 8.6 or 7),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Right,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
 			local rowScale = make("UIScale", { Scale = 1 }, b)
-			local row = { btn = b, tag = tag, title = rowTitle, strokeObj = bStroke, badge = badge, ref = refIdx, activeBar = activeBar, isActive = false, scale = rowScale }
+			local row = {
+				btn = b, grad = bGrad, strokeObj = bStroke, title = rowTitle, sub = rowSub,
+				eq = eq, eqBars = eqBars, tag = tag, activeBar = activeBar, ref = refIdx,
+				isActive = false, isCustom = isCustom, scale = rowScale,
+			}
 			trackBtns[i] = row
+			b.Position = UDim2.fromOffset(22, by)
+			b.BackgroundTransparency = 0.75
+			rowScale.Scale = 0.96
+			task.delay((i - 1) * 0.05, function()
+				if b and b.Parent then
+					tween(b, { Position = UDim2.fromOffset(0, by), BackgroundTransparency = comp and 0.45 or 0 }, 0.32, Enum.EasingStyle.Quint)
+					tween(rowScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
+				end
+			end)
 			trackRowConn(b.MouseButton1Click:Connect(function()
 				invokeCallback("Misc / MusicTrack", refIdx)
 				if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
 			end))
 			trackRowConn(b.MouseEnter:Connect(function()
-				if not row.isActive then pcall(function() tween(b, { BackgroundColor3 = Color3.fromRGB(40, 27, 68) }, 0.12) end) end
+				if not row.isActive then
+					row.grad.Color = seqHover
+					bStroke.Color = musicPal.Violet
+					bStroke.Transparency = 0.25
+				end
+				tween(rowScale, { Scale = 1.015 }, 0.14)
 			end))
 			trackRowConn(b.MouseLeave:Connect(function()
-				if not row.isActive then pcall(function() tween(b, { BackgroundColor3 = musicPal.Dark }, 0.16) end) end
+				if not row.isActive then
+					row.grad.Color = seqIdle
+					bStroke.Color = musicPal.CardHi
+					bStroke.Transparency = 0.45
+				end
+				tween(rowScale, { Scale = 1 }, 0.16)
 			end))
-			trackRowConn(b.MouseButton1Down:Connect(function()
-				pcall(function() tween(rowScale, { Scale = 0.985 }, 0.06) end)
-			end))
-			trackRowConn(b.MouseButton1Up:Connect(function()
-				pcall(function() tween(rowScale, { Scale = 1 }, 0.14) end)
-			end))
+			trackRowConn(b.MouseButton1Down:Connect(function() tween(rowScale, { Scale = 0.975 }, 0.06) end))
+			trackRowConn(b.MouseButton1Up:Connect(function() tween(rowScale, { Scale = 1.01 }, 0.15) end))
 			if isCustom then
 				local del = make("TextButton", {
 					AutoButtonColor = false,
 					BackgroundTransparency = 1,
 					Text = "",
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -2, 0.5, 0),
-					Size = UDim2.fromOffset(26, 26),
+					Position = UDim2.new(1, comp and -4 or -2, 0.5, 0),
+					Size = UDim2.fromOffset(comp and 36 or 24, comp and 36 or 24),
 				}, b)
-				addIcon(del, "x", 12, musicPal.TextDim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				addIcon(del, "x", comp and 15 or 11, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 				local cidx = tr.CustomIndex
 				trackRowConn(del.MouseButton1Click:Connect(function()
 					local nl = {}
@@ -12767,157 +15912,569 @@ local function buildMisc()
 				end))
 			end
 		end
-		task.defer(updateScrollCue)
+		listFrame.CanvasSize = UDim2.new(0, 0, 0, math.max(0, #disp) * (rowH + rowGap) + 8)
+		if not layoutCompact then
+			listFrame.CanvasPosition = Vector2.new(0, 0)
+		end
 	end
 
-	local playingColor = Color3.fromRGB(167, 139, 250)
-	local pausedColor = Color3.fromRGB(146, 137, 168)
-	local offColor = Color3.fromRGB(146, 137, 168)
+	-- ===== VOLUME + SEEK =====
+	local volDragging = false
+	local function volFromX(x)
+		local a = safeClamp((x - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
+		local v = math.floor(a * 100 + 0.5)
+		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
+		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
+		volVal.Text = tostring(v) .. "%"
+		invokeCallback("Misc / MusicVolume", v)
+	end
+	trackConn(volBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			volDragging = true
+			tween(volKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
+			volFromX(inp.Position.X)
+		end
+	end))
+
+	trackConn(searchBox.Focused:Connect(function()
+		tween(searchStroke, { Transparency = 0.05, Color = musicPal.Violet }, 0.18)
+	tween(searchWrap, { BackgroundTransparency = 0 }, 0.18)
+	end))
+	trackConn(searchBox.FocusLost:Connect(function()
+		tween(searchStroke, { Transparency = 0.25, Color = musicPal.CardHi }, 0.22)
+	tween(searchWrap, { BackgroundTransparency = 0.15 }, 0.22)
+	end))
+	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local raw = safeToString(searchBox.Text, "")
+		filterText = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
+		searchClear.Visible = (raw ~= "")
+		listPage = 1
+		pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+	end))
+	trackConn(searchClear.MouseButton1Click:Connect(function()
+		searchBox.Text = ""
+	end))
+	trackConn(prevPageBtn.MouseButton1Click:Connect(function()
+		if listPage > 1 then
+			listPage = listPage - 1
+			pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+		end
+	end))
+	trackConn(nextPageBtn.MouseButton1Click:Connect(function()
+		local total = #hanxMusicList()
+		local pageCount = math.max(1, math.ceil(total / math.max(1, pageSize)))
+		if listPage < pageCount then
+			listPage = listPage + 1
+			pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+		end
+	end))
+
+	local fallbackPos = 0
+	local seekDragging = false
+	local function fmtMusicTime(sec)
+		sec = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
+		return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+	end
+	local function soundLen(snd)
+		if not snd then return 0 end
+		local len = 0
+		pcall(function() len = tonumber(snd.Length) or 0 end)
+		if len <= 0 then pcall(function() len = tonumber(snd.TimeLength) or 0 end) end
+		return len or 0
+	end
+	local function drawWave(ratio, playing, phase, energy)
+		ratio = safeClamp(tonumber(ratio) or 0, 0, 1)
+		local n = #waveBars
+		local e = safeClamp(tonumber(energy) or 0, 0, 1)
+		for i = 1, n do
+			local b = waveBars[i]
+			local hh
+			if playing then
+				local wave = math.abs(math.sin(i * 0.62 + phase * 2.8)) * 0.55 + math.abs(math.sin(i * 1.31 - phase * 2.1 + 1.1)) * 0.45
+				hh = 0.18 + (0.34 + 0.66 * math.max(e, 0.22)) * wave
+			else
+				hh = 0.10 + 0.08 * (0.5 + 0.5 * math.sin(i * 0.8))
+			end
+			local maxPx = (waveBoxMax and waveBoxMax >= 28) and 30 or 22
+			local px = safeClamp(math.floor(hh * maxPx + 0.5), 2, maxPx)
+			b.Size = UDim2.new(1 / n, -2.5, 0, px)
+			if (i - 0.5) / n <= ratio then
+				b.BackgroundColor3 = musicPal.Violet
+				b.BackgroundTransparency = 0
+			else
+				b.BackgroundColor3 = musicPal.BarOff
+				b.BackgroundTransparency = 0.3
+			end
+		end
+		progressFill.Size = UDim2.new(ratio, 0, 1, 0)
+		progressKnob.Position = UDim2.new(ratio, 0, 0.5, 0)
+	end
+	local function seekFromX(x)
+		local snd = HanxMusic.Sound
+		if not snd or not snd.Parent then return end
+		local len = soundLen(snd)
+		if len <= 0 then return end
+		local a = safeClamp((x - seekHit.AbsolutePosition.X) / math.max(1, seekHit.AbsoluteSize.X), 0, 1)
+		local target = a * len
+		fallbackPos = target
+		if HanxMusic.Paused == true then HanxMusic.PausedPos = target end
+		pcall(function() snd.TimePosition = target end)
+		curTimeLbl.Text = fmtMusicTime(target)
+		durTimeLbl.Text = fmtMusicTime(len)
+		drawWave(a, false, 0, 0)
+	end
+	trackConn(seekHit.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			seekDragging = true
+			tween(seekKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
+			seekFromX(inp.Position.X)
+		end
+	end))
+
+	-- ===== LAYOUT RESPONSIVE =====
+	local function layoutNow(cardW, D, topPad)
+		topPad = topPad or 10
+		local comp = layoutCompact == true
+		if comp then
+			local padX = 12
+			local pillH = 22
+			statusPill.Position = UDim2.fromOffset(padX, topPad)
+			statusPill.Size = UDim2.fromOffset(112, pillH)
+			statusDot.Position = UDim2.new(0, 10, 0.5, 0)
+			statusDot.Size = UDim2.fromOffset(6, 6)
+			statusLbl.Position = UDim2.fromOffset(21, 0)
+			statusLbl.Size = UDim2.new(1, -25, 1, 0)
+			statusLbl.TextSize = fsz(9.4)
+			idBadge.Position = UDim2.new(1, -padX, 0, topPad)
+			idBadge.Size = UDim2.fromOffset(82, pillH)
+			local y = topPad + pillH + 4
+			local artX = math.floor((cardW - D) / 2)
+			artGlow.Position = UDim2.fromOffset(artX - 8, y - 8)
+			artGlow.Size = UDim2.fromOffset(D + 16, D + 16)
+			artSpin.Position = UDim2.fromOffset(artX, y)
+			artSpin.Size = UDim2.fromOffset(D, D)
+			y = y + D + 8
+			titleBasePos = UDim2.new(0, padX, 0, y)
+			titleLbl.Position = titleBasePos
+			titleLbl.Size = UDim2.new(1, -padX * 2, 0, 22)
+			titleLbl.TextSize = fsz(15)
+			artistBasePos = UDim2.new(0, padX, 0, y + 22)
+			artistLbl.Position = artistBasePos
+			artistLbl.Size = UDim2.new(1, -padX * 2, 0, 13)
+			artistLbl.TextSize = fsz(9.8)
+			y = y + 22 + 13 + 5
+			waveBoxMax = 24
+			waveBox.Position = UDim2.fromOffset(16, y)
+			waveBox.Size = UDim2.new(1, -32, 0, 24)
+			y = y + 24 + 5
+			seekHit.Position = UDim2.fromOffset(16, y)
+			seekHit.Size = UDim2.new(1, -32, 0, 22)
+			progressTrack.Size = UDim2.new(1, 0, 0, 5)
+			progressKnob.Size = UDim2.fromOffset(15, 15)
+			progressKnob.Visible = true
+			y = y + 22 + 2
+			curTimeLbl.Position = UDim2.fromOffset(16, y)
+			curTimeLbl.Size = UDim2.fromOffset(72, 16)
+			curTimeLbl.TextSize = fsz(10)
+			durTimeLbl.Position = UDim2.new(1, -16, 0, y)
+			durTimeLbl.Size = UDim2.fromOffset(72, 16)
+			durTimeLbl.TextSize = fsz(10)
+			y = y + 16 + 6
+			local ctrlPlay, ctrlSide, ctrlGap = 52, 44, 70
+			local cy = y + ctrlPlay / 2
+			playGlow.Position = UDim2.new(0.5, 0, 0, cy)
+			playGlow.Size = UDim2.fromOffset(ctrlPlay + 18, ctrlPlay + 18)
+			loadingRing.Position = UDim2.new(0.5, 0, 0, cy)
+			playBtn.Position = UDim2.new(0.5, 0, 0, cy)
+			playBtn.Size = UDim2.fromOffset(ctrlPlay, ctrlPlay)
+			prevBtn.Position = UDim2.new(0.5, -ctrlGap, 0, cy)
+			prevBtn.Size = UDim2.fromOffset(ctrlSide, ctrlSide)
+			nextBtn.Position = UDim2.new(0.5, ctrlGap, 0, cy)
+			nextBtn.Size = UDim2.fromOffset(ctrlSide, ctrlSide)
+			pcall(function() setIconGlyph(playIcon, "play", 22, musicPal.Deep) end)
+			pcall(function() setIconGlyph(prevIcon, "skip-back", 17, musicPal.Lilac) end)
+			pcall(function() setIconGlyph(nextIcon, "skip-forward", 17, musicPal.Lilac) end)
+			y = cy + ctrlPlay / 2 + 8
+			local volH = 24
+			local vy = y + volH / 2
+			volIcon.Position = UDim2.new(0, 16, 0, vy)
+			volBar.Position = UDim2.new(0, 42, 0, vy)
+			volBar.Size = UDim2.new(1, -102, 0, volH)
+			volTrack.Size = UDim2.new(1, 0, 0, 6)
+			volKnob.Size = UDim2.fromOffset(17, 17)
+			volVal.Position = UDim2.new(1, -14, 0, vy)
+			volVal.Size = UDim2.fromOffset(40, 18)
+			volVal.TextSize = fsz(10)
+			return vy + volH / 2 + 8
+		end
+		statusPill.Position = UDim2.fromOffset(12, topPad)
+		statusPill.Size = UDim2.fromOffset(100, 18)
+		statusDot.Position = UDim2.new(0, 9, 0.5, 0)
+		statusDot.Size = UDim2.fromOffset(5, 5)
+		statusLbl.Position = UDim2.fromOffset(18, 0)
+		statusLbl.Size = UDim2.new(1, -22, 1, 0)
+		statusLbl.TextSize = fsz(7.6)
+		idBadge.Position = UDim2.new(1, -12, 0, topPad)
+		idBadge.Size = UDim2.fromOffset(66, 18)
+		local y = topPad + 22
+		local artX = math.floor((cardW - D) / 2)
+		artGlow.Position = UDim2.fromOffset(artX - 8, y - 8)
+		artGlow.Size = UDim2.fromOffset(D + 16, D + 16)
+		artSpin.Position = UDim2.fromOffset(artX, y)
+		artSpin.Size = UDim2.fromOffset(D, D)
+		y = y + D + 10
+		titleBasePos = UDim2.new(0, 12, 0, y)
+		titleLbl.Position = titleBasePos
+		titleLbl.Size = UDim2.new(1, -24, 0, 20)
+		titleLbl.TextSize = fsz(13.5)
+		artistBasePos = UDim2.new(0, 12, 0, y + 20)
+		artistLbl.Position = artistBasePos
+		artistLbl.Size = UDim2.new(1, -24, 0, 12)
+		artistLbl.TextSize = fsz(8.2)
+		y = y + 20 + 12 + 8
+		waveBoxMax = 24
+		waveBox.Position = UDim2.fromOffset(16, y)
+		waveBox.Size = UDim2.new(1, -32, 0, 24)
+		y = y + 24 + 8
+		seekHit.Position = UDim2.fromOffset(16, y)
+		seekHit.Size = UDim2.new(1, -32, 0, 14)
+		progressTrack.Size = UDim2.new(1, 0, 0, 3)
+		progressKnob.Size = UDim2.fromOffset(11, 11)
+		progressKnob.Visible = false
+		y = y + 18
+		curTimeLbl.Position = UDim2.fromOffset(16, y)
+		curTimeLbl.Size = UDim2.fromOffset(64, 12)
+		curTimeLbl.TextSize = fsz(8)
+		durTimeLbl.Position = UDim2.new(1, -16, 0, y)
+		durTimeLbl.Size = UDim2.fromOffset(64, 12)
+		durTimeLbl.TextSize = fsz(8)
+		y = y + 12 + 8
+		local cy = y + 21
+		playGlow.Position = UDim2.new(0.5, 0, 0, cy)
+		playGlow.Size = UDim2.fromOffset(58, 58)
+		loadingRing.Position = UDim2.new(0.5, 0, 0, cy)
+		playBtn.Position = UDim2.new(0.5, 0, 0, cy)
+		playBtn.Size = UDim2.fromOffset(42, 42)
+		prevBtn.Position = UDim2.new(0.5, -58, 0, cy)
+		prevBtn.Size = UDim2.fromOffset(32, 32)
+		nextBtn.Position = UDim2.new(0.5, 58, 0, cy)
+		nextBtn.Size = UDim2.fromOffset(32, 32)
+		pcall(function() setIconGlyph(playIcon, "play", 18, musicPal.Deep) end)
+		pcall(function() setIconGlyph(prevIcon, "skip-back", 13, musicPal.Lilac) end)
+		pcall(function() setIconGlyph(nextIcon, "skip-forward", 13, musicPal.Lilac) end)
+		y = y + 42 + 8
+		local vy = y + 9
+		volIcon.Position = UDim2.new(0, 16, 0, vy)
+		volBar.Position = UDim2.new(0, 40, 0, vy)
+		volBar.Size = UDim2.new(1, -96, 0, 18)
+		volTrack.Size = UDim2.new(1, 0, 0, 5)
+		volKnob.Size = UDim2.fromOffset(12, 12)
+		volVal.Position = UDim2.new(1, -14, 0, vy)
+		volVal.Size = UDim2.fromOffset(36, 16)
+		volVal.TextSize = fsz(8.2)
+		return vy + 9 + 10
+	end
+
+	local function layoutPlay(cardW, cardH)
+		local comp = layoutCompact == true
+		local listY = comp and 116 or 94
+		listFrame.Position = UDim2.fromOffset(12, listY)
+		listFrame.Size = UDim2.new(1, -24, 0, math.max(40, cardH - listY - 10))
+		footer.Visible = false
+		return 99
+	end
+
+	local lastFitW, lastFitH, lastFitCompact = -1, -1, nil
+	local function fitMusicPanel()
+		local sc = 1
+		pcall(function() sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1 end)
+		if not sc or sc <= 0 then sc = 1 end
+		local w, h = 864, 356
+		pcall(function()
+			if host and host.AbsoluteSize then
+				local sx = host.AbsoluteSize.X / sc
+				local sy = host.AbsoluteSize.Y / sc
+				if sx > 40 then w = math.floor(sx) end
+				if sy > 40 then h = math.floor(sy) end
+			end
+		end)
+		local cam = workspace.CurrentCamera
+		local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+		local wantCompact = (math.min(vp.X, vp.Y) <= 640) or w < 700 or h < 280
+		if w == lastFitW and h == lastFitH and wantCompact == lastFitCompact then return end
+		lastFitW, lastFitH, lastFitCompact, layoutCompact = w, h, wantCompact, wantCompact
+		-- Halaman Music tidak ikut scroll. Hanya daftar lagu yang bisa di-scroll.
+		pcall(function() app.ScrollingEnabled = false end)
+		app.CanvasSize = UDim2.new(0, 0, 0, 0)
+		app.CanvasPosition = Vector2.new(0, 0)
+		local padOuter = 10
+		local cardH = math.max(120, h - padOuter * 2)
+		if wantCompact then
+			rowH, rowGap = 58, 8
+			plTitle.Position = UDim2.fromOffset(12, 10)
+			plTitle.Size = UDim2.new(1, -118, 0, 18)
+			plTitle.TextSize = fsz(14)
+			plCount.Position = UDim2.new(1, -62, 0, 13)
+			plCount.Size = UDim2.fromOffset(108, 13)
+			plCount.TextSize = fsz(9)
+			addToggle.Position = UDim2.new(1, -10, 0, 22)
+			addToggle.Size = UDim2.fromOffset(38, 38)
+			pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 16, addOpen and musicPal.Gold or musicPal.Lilac) end)
+			searchWrap.Position = UDim2.fromOffset(12, 44)
+			searchWrap.Size = UDim2.new(1, -24, 0, 34)
+			searchBox.Position = UDim2.new(0, 30, 0, 0)
+			searchBox.Size = UDim2.new(1, -60, 1, 0)
+			searchBox.TextSize = fsz(11.5)
+			searchClear.Position = UDim2.new(1, -8, 0.5, 0)
+			searchClear.Size = UDim2.fromOffset(30, 30)
+			pcall(function() setIconGlyph(searchClearIcon, "x", 13, musicPal.Dim) end)
+			for i, c in ipairs(musicChips) do
+				c.chip.Position = UDim2.new((i - 1) / 3, i == 1 and 12 or (i == 2 and 4 or -4), 0, 82)
+				c.chip.Size = UDim2.new(1 / 3, -8, 0, 28)
+				c.lbl.Position = UDim2.new(0, 25, 0.5, 0)
+				c.lbl.Size = UDim2.new(1, -29, 0, 15)
+				c.lbl.TextSize = fsz(9)
+			end
+			addSheet.Size = UDim2.new(1, -16, 0, 60)
+			idBox.Size = UDim2.new(0.55, -54, 0, 44)
+			idBox.TextSize = fsz(12)
+			nameBox.Size = UDim2.new(0.45, -54, 0, 44)
+			nameBox.TextSize = fsz(12)
+			addBtn.Size = UDim2.fromOffset(40, 44)
+			addClose.Size = UDim2.fromOffset(40, 44)
+		else
+			rowH, rowGap = 44, 6
+			plTitle.Position = UDim2.fromOffset(14, 10)
+			plTitle.Size = UDim2.new(1, -110, 0, 15)
+			plTitle.TextSize = fsz(11)
+			plCount.Position = UDim2.new(1, -48, 0, 12)
+			plCount.Size = UDim2.fromOffset(150, 12)
+			plCount.TextSize = fsz(7.8)
+			addToggle.Position = UDim2.new(1, -12, 0, 18)
+			addToggle.Size = UDim2.fromOffset(26, 22)
+			pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
+			searchWrap.Position = UDim2.fromOffset(12, 32)
+			searchWrap.Size = UDim2.new(1, -24, 0, 26)
+			searchBox.Position = UDim2.new(0, 25, 0, 0)
+			searchBox.Size = UDim2.new(1, -48, 1, 0)
+			searchBox.TextSize = fsz(8.6)
+			searchClear.Position = UDim2.new(1, -6, 0.5, 0)
+			searchClear.Size = UDim2.fromOffset(18, 18)
+			pcall(function() setIconGlyph(searchClearIcon, "x", 10, musicPal.Dim) end)
+			for i, c in ipairs(musicChips) do
+				c.chip.Position = UDim2.new((i - 1) / 3, i == 1 and 12 or (i == 2 and 4 or -4), 0, 64)
+				c.chip.Size = UDim2.new(1 / 3, -8, 0, 24)
+				c.lbl.Position = UDim2.new(0, 25, 0.5, 0)
+				c.lbl.Size = UDim2.new(1, -29, 0, 12)
+				c.lbl.TextSize = fsz(7.6)
+			end
+			addSheet.Size = UDim2.new(1, -16, 0, 46)
+			idBox.Size = UDim2.new(0.55, -45, 0, 30)
+			idBox.TextSize = fsz(8.4)
+			nameBox.Size = UDim2.new(0.45, -45, 0, 30)
+			nameBox.TextSize = fsz(8.4)
+			addBtn.Size = UDim2.fromOffset(28, 30)
+			addClose.Size = UDim2.fromOffset(28, 30)
+		end
+		local leftW = math.floor((w - padOuter * 3) * (wantCompact and 0.45 or 0.42))
+		local rightW = math.max(160, w - padOuter * 3 - leftW)
+		canvas.Size = UDim2.new(1, 0, 1, 0)
+		bgCard.Size = UDim2.new(1, 0, 1, 0)
+		nowCard.Position = UDim2.fromOffset(padOuter, padOuter)
+		nowCard.Size = UDim2.new(0, leftW, 0, cardH)
+		playCard.Position = UDim2.fromOffset(padOuter * 2 + leftW, padOuter)
+		playCard.Size = UDim2.new(0, rightW, 0, cardH)
+		local D = safeClamp(cardH - (wantCompact and 252 or 230), wantCompact and 60 or 70, wantCompact and 92 or 140)
+		local bottom = layoutNow(leftW, D)
+		local extra = math.floor((cardH - bottom) / 2)
+		if extra > 0 then layoutNow(leftW, D, 10 + extra) end
+		layoutPlay(rightW, cardH)
+		trackSig = ""
+		lastShownIdx = -1
+		pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+	end
+	trackConn(app:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		pcall(fitMusicPanel)
+	end))
+	table.insert(PageSyncHooks, fitMusicPanel)
+
+	-- ===== RENDER =====
 	local musicRefresh
 	musicRefresh = function()
 		local list = hanxMusicList()
+		local total = #list
 		local idx = hanxMusicIndex()
 		local tr = list[idx]
-		-- Filter pencarian: cocokkan nama lagu atau kategori (tidak peka huruf besar/kecil).
-		local q = string.lower(safeToString(searchBox.Text, ""))
-		q = string.match(q, "^%s*(.-)%s*$") or ""
-		local disp = {}
-		for i, t in ipairs(list) do
-			if q == "" or string.find(string.lower(tostring(t.Name)), q, 1, true) or string.find(string.lower(tostring(t.Group or "")), q, 1, true) then
-				disp[#disp + 1] = { Name = t.Name, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
+		local flt = {}
+		local needle = filterText
+		for i = 1, total do
+			local t = list[i]
+			if needle == "" or string.find(string.lower(tostring(t.Name or "")), needle, 1, true) or string.find(string.lower(tostring(t.Group or "")), needle, 1, true) then
+				flt[#flt + 1] = { Name = t.Name, Group = t.Group, Id = t.Id, CustomIndex = t.CustomIndex, Ref = i }
 			end
 		end
-		-- Bangun ulang daftar lagu hanya kalau isinya berubah (hemat, tidak flicker).
-		local parts = { q }
-		for i, t in ipairs(disp) do parts[i + 1] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Group) end
+		local ftotal = #flt
+		local perPage = math.max(1, ftotal)
+		local pageCount = 1
+		listPage = 1
+		local disp = {}
+		for i = 1, ftotal do
+			disp[#disp + 1] = flt[i]
+		end
+		local parts = { tostring(listPage), tostring(pageSize), tostring(rowH), tostring(ftotal), tostring(total), needle }
+		for i, t in ipairs(disp) do
+			parts[i + 6] = t.Id .. "|" .. tostring(t.Name) .. "|" .. tostring(t.Group)
+		end
 		local sig = table.concat(parts, ";")
 		if sig ~= trackSig then
 			trackSig = sig
-			rebuildTracks(disp)
+			rebuildRows(disp)
 		end
-		applyMusicStyle()
+
+		titleLbl.Text = tr and tostring(tr.Name) or "Music"
+		artistLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
+
 		local snd = HanxMusic.Sound
 		local on = FeatureState.MusicEnabled == true
 		local haveSnd = snd ~= nil and snd.Parent ~= nil
-		local sndPaused = haveSnd and snd.IsPaused == true
-		local reallyPlaying = on and haveSnd and snd.IsPlaying == true and sndPaused ~= true
+		local sndPaused = haveSnd and (snd.IsPaused == true or snd.IsPlaying ~= true)
 		local loading = on and haveSnd and snd.IsLoaded == false
-		local paused = on and not loading and (sndPaused or (HanxMusic.Paused == true and not reallyPlaying) or (haveSnd and snd.IsPlaying ~= true))
-		local playing = reallyPlaying and not paused and not loading
-		local running = on and not paused
-		local phText = "Search song..."
-		pcall(function()
-			if LangState and LangState.Code == "ID" then phText = "Cari lagu..." end
-		end)
-		if searchBox.PlaceholderText ~= phText then searchBox.PlaceholderText = phText end
-		titleLbl.Text = tr and tostring(tr.Name) or "Music"
-		kickerLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
-		setMusicLabel(statusLbl, loading and "Loading..." or (paused and "Paused" or (on and "Now playing" or "Off")))
-		statusLbl.TextColor3 = loading and musicPal.Bright or ((playing or running) and playingColor or (paused and pausedColor or offColor))
-		setIconGlyph(playIcon, playing and "pause" or "play", 16, musicPal.Deep)
+		local paused = on and not loading and ((HanxMusic.Paused == true) or sndPaused)
+		local playing = on and not loading and not paused
+
+		local statusBase
+		if loading then
+			statusBase = "Loading..."
+		elseif paused then
+			statusBase = "Paused"
+		elseif on then
+			statusBase = "Now playing"
+		else
+			statusBase = "Off"
+		end
+		setMusicLabel(statusLbl, statusBase)
+		if loading then
+			statusLbl.TextColor3 = musicPal.Lilac
+			statusDot.BackgroundColor3 = musicPal.Pink
+		elseif playing then
+			statusLbl.TextColor3 = musicPal.Lilac
+			statusDot.BackgroundColor3 = musicPal.Violet
+		elseif paused then
+			statusLbl.TextColor3 = musicPal.Gold
+			statusDot.BackgroundColor3 = musicPal.Gold
+		else
+			statusLbl.TextColor3 = musicPal.Dim
+			statusDot.BackgroundColor3 = musicPal.Faint
+		end
+		statusDot.Visible = on
+
+		setIconGlyph(playIcon, playing and "pause" or "play", 19, musicPal.Deep)
 		loadingRing.Visible = loading == true
+
 		local v = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100)
 		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
 		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
 		volVal.Text = tostring(math.floor(v + 0.5)) .. "%"
+
+		progressKnob.Visible = (on and not loading) == true
 		if not on then
 			curTimeLbl.Text = "0:00"
 			durTimeLbl.Text = "--:--"
-			playhead.Visible = false
-			progressFill.Size = UDim2.new(0, 0, 0, 2)
-			drawWave(0, false, 0, 0)
+			progressFill.Size = UDim2.new(0, 0, 1, 0)
+			progressKnob.Position = UDim2.new(0, 0, 0.5, 0)
 		end
-		for i, row in ipairs(trackBtns) do
+
+		local tagPlaying = trText("PLAYING")
+		local tagPaused = trText("PAUSED")
+		local tagLoading = trText("LOADING")
+		local tagSelected = trText("SELECTED")
+		for _, row in ipairs(trackBtns) do
 			local cur = (row.ref == idx)
+			if cur and not row.isActive and row.btn.Parent then
+				row.scale.Scale = 0.97
+				tween(row.scale, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
+			end
 			row.isActive = cur
-			row.btn.BackgroundColor3 = cur and musicPal.Muted or musicPal.Dark
-			row.btn.BackgroundTransparency = 0
-			if row.strokeObj then
-				row.strokeObj.Color = cur and musicPal.Lavender or musicPal.Muted
-				row.strokeObj.Transparency = cur and 0.25 or 0.4
-			end
-			if row.title then row.title.TextColor3 = cur and Color3.fromRGB(246, 242, 255) or musicPal.TextSoft end
-			if row.badge then
-				row.badge.BackgroundColor3 = cur and musicPal.Lavender or musicPal.Muted
-				row.badge.TextColor3 = cur and musicPal.Deep or ((row.isCustom == true) and musicPal.Lavender or musicPal.TextSoft)
-			end
-			if row.activeBar then row.activeBar.Visible = cur end
-			if cur and on and not loading and not playing then
-				row.tag.Text = "PAUSED"
-			elseif cur and on and loading then
-				row.tag.Text = "LOADING"
+			row.grad.Color = cur and seqActive or seqIdle
+			row.strokeObj.Color = cur and musicPal.Violet or musicPal.CardHi
+			row.strokeObj.Transparency = cur and 0.1 or 0.45
+			row.title.TextColor3 = cur and musicPal.Text or musicPal.Soft
+			row.sub.TextColor3 = cur and musicPal.Lilac or musicPal.Dim
+			row.activeBar.Visible = cur
+			row.eq.Visible = cur
+			row.tag.Visible = cur
+			if cur and on and loading then
+				row.tag.Text = tagLoading
 			elseif cur and playing then
-				row.tag.Text = "PLAYING"
+				row.tag.Text = tagPlaying
+			elseif cur and on then
+				row.tag.Text = tagPaused
 			elseif cur then
-				row.tag.Text = "SELECTED"
+				row.tag.Text = tagSelected
 			else
 				row.tag.Text = ""
 			end
-			row.tag.TextColor3 = cur and (playing and musicPal.Bright or musicPal.TextDim) or musicPal.Lavender
+			row.tag.TextColor3 = cur and (playing and musicPal.Lilac or musicPal.Gold) or musicPal.Violet
 		end
-		for _, fn in ipairs(musicRefreshers) do pcall(fn) end
+
+		pageLbl.Text = tostring(listPage) .. " / " .. tostring(pageCount)
+		local canPrev = listPage > 1
+		local canNext = listPage < pageCount
+		prevPageBtn.BackgroundTransparency = canPrev and 0.05 or 0.55
+		prevPageStroke.Transparency = canPrev and 0.45 or 0.75
+		setIconGlyph(prevPageIcon, "chevron-left", 11, canPrev and musicPal.Soft or musicPal.Faint)
+		nextPageBtn.BackgroundTransparency = canNext and 0.05 or 0.55
+		nextPageStroke.Transparency = canNext and 0.45 or 0.75
+		setIconGlyph(nextPageIcon, "chevron-right", 11, canNext and musicPal.Soft or musicPal.Faint)
+
+		local countBase
+		if filterText ~= "" then
+			countBase = string.format("%d / %d songs", ftotal, total)
+		else
+			countBase = string.format("%d songs", total)
+		end
+		setMusicLabel(plCount, countBase)
+
+		pcall(function()
+			local isID = GUIRefs.LangBtn and GUIRefs.LangBtn.Text == "ID"
+			local ph = isID and "Cari lagu atau genre..." or "Search song or genre..."
+			if searchBox.PlaceholderText ~= ph then searchBox.PlaceholderText = ph end
+		end)
+
+		loadingRing.Visible = loading == true
+		for _, fn in ipairs(refreshers) do pcall(fn) end
 	end
 	SharedEnv.HanxMusicRefresh = musicRefresh
 	table.insert(PageSyncHooks, musicRefresh)
 
-	-- Misc: kolom kiri (Server Setting, Display & Cursor, Camera DBD) scroll sendiri.
-	-- Kolom kanan hanya Music Player dan tidak punya scroll halaman; hanya daftar lagu yang scroll.
-	local miscLayout = ActiveLayout
-	if miscLayout and miscLayout.mode == "misc" then
-		for i, obj in ipairs({ mLeft, mDisplay, mCamera }) do
-			obj.Parent = miscLayout.leftScroll
-			obj.LayoutOrder = i
+	-- ===== DRAG VOLUME / SEEK =====
+	local musicDragConn, musicEndConn
+	musicDragConn = UserInputService.InputChanged:Connect(function(inp)
+		if unloaded or not app or not app.Parent then
+			pcall(function() musicDragConn:Disconnect() end)
+			return
 		end
-		mRight.Parent = miscLayout.right
-		mRight.LayoutOrder = 1
-	end
-
-	-- Yang bisa di-scroll di kolom kanan hanya daftar lagu (listFrame). Kontrol di atas tetap diam.
-	local lastFitH = nil
-	local function fitMusicPanel()
-		local colH = 0
-		pcall(function()
-			if miscLayout and miscLayout.right then colH = miscLayout.right.AbsoluteSize.Y end
-		end)
-		if colH <= 0 then return end
-		local sc = 1
-		pcall(function() sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1 end)
-		if not sc or sc <= 0 then sc = 1 end
-		-- Music Player mengisi penuh tinggi kolom kanan.
-		local units = math.floor(colH / sc)
-		if units < 240 then units = 240 end
-		if lastFitH == units then return end
-		lastFitH = units
-		-- 56 = padding section (18 atas + 10 bawah) + header 18 + jarak 10
-		local cardH = math.max(190, units - 56)
-		mRight.AutomaticSize = Enum.AutomaticSize.None
-		mRight.Size = UDim2.new(1, 0, 0, units)
-		musicCard.AutomaticSize = Enum.AutomaticSize.None
-		musicCard.Size = UDim2.new(1, 0, 0, cardH)
-		local fixedH = 0
-		local count = 0
-		for _, ch in ipairs(musicBody:GetChildren()) do
-			if ch ~= playlistBox and ch:IsA("GuiObject") then
-				fixedH = fixedH + ch.Size.Y.Offset
-				count = count + 1
-			end
+		if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+			if volDragging then volFromX(inp.Position.X) end
+			if seekDragging then seekFromX(inp.Position.X) end
 		end
-		-- 12 = padding atas/bawah kartu, count*4 = jarak antar baris, 26 = header + margin playlist
-		local listH = math.floor(cardH - 12 - fixedH - count * 4 - 26)
-		if listH < 40 then listH = 40 end
-		listFrame.Size = UDim2.new(1, -8, 0, listH)
-		playlistBox.Size = UDim2.new(1, 0, 0, listH + 26)
-		task.defer(function() pcall(updateScrollCue) end)
-	end
-	if miscLayout and miscLayout.right then
-		table.insert(miscLayout.conns, miscLayout.right:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitMusicPanel))
-	end
-	table.insert(PageSyncHooks, fitMusicPanel)
-	fitMusicPanel()
-	task.defer(function() pcall(fitMusicPanel) end)
-	musicRefresh()
+	end)
+	trackConn(musicDragConn)
+	musicEndConn = UserInputService.InputEnded:Connect(function(inp)
+		if unloaded or not app or not app.Parent then
+			pcall(function() musicEndConn:Disconnect() end)
+			return
+		end
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if volDragging then tween(volKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
+			if seekDragging then tween(seekKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
+			volDragging = false
+			seekDragging = false
+		end
+	end)
+	trackConn(musicEndConn)
 
-	-- Animasi musik (Heartbeat): artwork, visualizer, glow, loading, dan progress.
+	-- ===== ANIMASI (Heartbeat, ringan) =====
 	local lastState = nil
 	local lastTrackIdx = nil
 	local waveAcc = 0
@@ -12925,26 +16482,23 @@ local function buildMisc()
 	local healAcc = 0
 	local animPhase = 0
 	local coverSpin = 0
-	local fxAcc = 0
-	local fxIdle = false
-	local lastRatio = 0
+	local uiAcc = 0
 	local lastLoading = false
 	local musicHbConn
 	musicHbConn = RunService.Heartbeat:Connect(function(dt)
-		-- Hentikan loop UI musik saat halaman ditinggalkan (hemat performa, audio tetap jalan).
-		if unloaded or not mRight or not mRight.Parent then
+		if unloaded or not app or not app.Parent then
 			if musicHbConn then pcall(function() musicHbConn:Disconnect() end) end
 			return
 		end
 		fitAcc = fitAcc + dt
-		if fitAcc >= 0.5 then
+		if fitAcc >= 0.4 then
 			fitAcc = 0
 			pcall(fitMusicPanel)
 		end
 		local snd = HanxMusic.Sound
 		local haveSnd = snd ~= nil and snd.Parent ~= nil
 		local on = FeatureState.MusicEnabled == true
-		if on and not haveSnd then
+		if on and not haveSnd and HanxMusic.Paused ~= true then
 			healAcc = healAcc + dt
 			if healAcc >= 1 then
 				healAcc = 0
@@ -12959,44 +16513,36 @@ local function buildMisc()
 		local loading = false
 		local energy = 0
 		if on then
-			local sndPaused = haveSnd and snd.IsPaused == true
+			local sndPaused = haveSnd and (snd.IsPaused == true or snd.IsPlaying ~= true)
 			loading = haveSnd and snd.IsLoaded == false
-			local reallyPlaying = haveSnd and snd.IsPlaying == true and sndPaused ~= true
-			local paused = (not loading) and (sndPaused or (HanxMusic.Paused == true and not reallyPlaying) or (haveSnd and snd.IsPlaying ~= true))
-			playing = reallyPlaying and not paused and not loading
+			local paused = (not loading) and ((HanxMusic.Paused == true) or sndPaused)
+			playing = haveSnd and (not paused) and (not loading)
 			state = (paused or loading) and "pause" or "play"
 			local idxNow = hanxMusicIndex()
 			if lastTrackIdx ~= idxNow then
 				lastTrackIdx = idxNow
 				fallbackPos = 0
-				lastRatio = 0
 				coverSpin = 0
 				animPhase = 0
-				pcall(function() artSpin.Rotation = 0 end)
-				pcall(function() tween(coverScale, { Scale = 0.78 }, 0.08) end)
-				pcall(function()
-					task.delay(0.09, function()
-						if not unloaded and coverScale and coverScale.Parent then
-							tween(coverScale, { Scale = 1 }, 0.34, Enum.EasingStyle.Back)
-						end
-					end)
-				end)
-				pcall(function()
-					titleLbl.Position = UDim2.fromOffset(58, 9)
-					titleLbl.TextTransparency = 0.65
-					tween(titleLbl, { Position = UDim2.fromOffset(48, 9), TextTransparency = 0 }, 0.3)
-				end)
-				pcall(function()
-					cardStroke.Transparency = 0.3
-					tween(cardStroke, { Transparency = 0.72 }, 0.35)
-				end)
+				artSpin.Rotation = 0
+				artScale.Scale = 0.82
+				tween(artScale, { Scale = 1 }, 0.42, Enum.EasingStyle.Back)
+				titleLbl.Position = titleBasePos + UDim2.fromOffset(8, 0)
+				titleLbl.TextTransparency = 0.6
+				tween(titleLbl, { Position = titleBasePos, TextTransparency = 0 }, 0.32)
+				artistLbl.TextTransparency = 0.6
+				tween(artistLbl, { TextTransparency = 0 }, 0.4)
+				nowStroke.Transparency = 0.18
+				tween(nowStroke, { Transparency = 0.62 }, 0.45)
+				playScale.Scale = 0.86
+				tween(playScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
 				pcall(musicRefresh)
 			end
 			if playing then
 				local loud = tonumber(snd.PlaybackLoudness) or 0
 				energy = safeClamp(loud / 1000, 0, 1)
 				animPhase = animPhase + dt
-				coverSpin = (coverSpin + dt * (45 + 55 * energy)) % 360
+				coverSpin = (coverSpin + dt * (40 + 70 * energy)) % 360
 			end
 			waveAcc = waveAcc + dt
 			if waveAcc >= 0.066 then
@@ -13006,69 +16552,69 @@ local function buildMisc()
 				if playing then
 					fallbackPos = fallbackPos + 0.066
 					if len > 0 and fallbackPos > len then fallbackPos = 0 end
+				elseif HanxMusic.Paused == true then
+					fallbackPos = tonumber(HanxMusic.PausedPos) or 0
 				end
 				local pos = realPos > 0.05 and realPos or fallbackPos
 				if pos > len and len > 0 then pos = len end
 				local ratio = len > 0 and safeClamp(pos / len, 0, 1) or 0
-				lastRatio = ratio
 				if not seekDragging then
 					local tText = fmtMusicTime(pos)
 					local dText = len > 0 and fmtMusicTime(len) or "--:--"
 					if curTimeLbl.Text ~= tText then curTimeLbl.Text = tText end
 					if durTimeLbl.Text ~= dText then durTimeLbl.Text = dText end
-					playhead.Visible = len > 0 and on and not loading
 					drawWave(ratio, playing, animPhase, energy)
 				end
 			end
-			-- Animasi hanya hidup saat audio berputar atau sedang memuat.
-			if playing or loading then
-				fxIdle = false
-				fxAcc = fxAcc + dt
-				if fxAcc >= 0.066 then
-					fxAcc = 0
-					local t = os.clock()
-					if playing then
-						local pulse = 0.5 + 0.5 * math.sin(t * 3.0)
-						pcall(function()
-							cardStroke.Transparency = 0.62 + 0.14 * pulse
-							playGlow.BackgroundTransparency = 0.76 + 0.12 * pulse
-							coverGlow.BackgroundTransparency = 0.8 + 0.1 * pulse
-							cardGrad.Offset = Vector2.new(math.sin(t * 0.9) * 0.05, 0)
-							artSpin.Rotation = coverSpin
-							coverScale.Scale = 1 + 0.02 * pulse
-						end)
-					else
-						pcall(function()
-							cardStroke.Transparency = 0.72
-							playGlow.BackgroundTransparency = 0.86
-							coverGlow.BackgroundTransparency = 0.88
-							cardGrad.Offset = Vector2.new(0, 0)
-							artSpin.Rotation = coverSpin
-						end)
-					end
-					if loading then
-						local lp = 0.5 + 0.5 * math.sin(t * 6.0)
-						pcall(function()
-							loadingRing.Visible = true
-							loadingStroke.Transparency = 0.18 + 0.5 * lp
-							loadingRing.Size = UDim2.fromOffset(42 + 5 * lp, 42 + 5 * lp)
-						end)
-					else
-						pcall(function() loadingRing.Visible = false end)
+		end
+		uiAcc = uiAcc + dt
+		if uiAcc >= 0.04 then
+			uiAcc = 0
+			local t = os.clock()
+			for _, a in ipairs(aurora) do
+				local sp = a.sp
+				local fr = a.frame
+				fr.Position = UDim2.new(a.bx + math.sin(t * sp[1] + sp[3]) * a.ax, 0, a.by + math.cos(t * sp[2] + sp[4]) * a.ay, 0)
+				fr.Rotation = (t * sp[5]) % 360
+			end
+			artSpin.Rotation = coverSpin
+			if playing then
+				local pulse = 0.5 + 0.5 * math.sin(t * 3.0)
+				nowStroke.Transparency = 0.48 + 0.16 * pulse
+				playGlow.BackgroundTransparency = 0.72 + 0.12 * pulse
+				artGlow.BackgroundTransparency = 0.62 + 0.14 * pulse
+				statusDot.BackgroundTransparency = 0.05 + 0.35 * (1 - pulse)
+				bgGrad.Offset = Vector2.new(math.sin(t * 0.5) * 0.06, 0)
+				loadingRing.Visible = false
+			elseif loading then
+				local lp = 0.5 + 0.5 * math.sin(t * 6.0)
+				local ringPx = 48 + 4 * lp
+				loadingRing.Visible = true
+				loadingStroke.Transparency = 0.15 + 0.55 * lp
+				loadingRing.Size = UDim2.fromOffset(ringPx, ringPx)
+				playGlow.BackgroundTransparency = 0.68 + 0.12 * lp
+				nowStroke.Transparency = 0.5
+			else
+				nowStroke.Transparency = 0.62
+				playGlow.BackgroundTransparency = 0.86
+				artGlow.BackgroundTransparency = 0.8
+				statusDot.BackgroundTransparency = 0
+				bgGrad.Offset = Vector2.new(0, 0)
+				loadingRing.Visible = false
+			end
+			for i, row in ipairs(trackBtns) do
+				if row.eq and row.eq.Visible then
+					for j = 1, 3 do
+						local bar = row.eqBars[j]
+						local hh
+						if playing then
+							hh = 4 + 9 * math.abs(math.sin(t * (5.2 + j * 1.6) + j * 1.3 + i * 0.9))
+						else
+							hh = 4 + 1.6 * (0.5 + 0.5 * math.sin(t * 2.2 + j))
+						end
+						bar.Size = UDim2.fromOffset(3, math.floor(hh + 0.5))
 					end
 				end
-			elseif not fxIdle then
-				fxIdle = true
-				fxAcc = 0
-				pcall(function()
-					cardStroke.Transparency = 0.78
-					playGlow.BackgroundTransparency = 0.9
-					coverGlow.BackgroundTransparency = 0.92
-					cardGrad.Offset = Vector2.new(0, 0)
-					artSpin.Rotation = coverSpin
-					coverScale.Scale = 1
-					loadingRing.Visible = false
-				end)
 			end
 		end
 		if state ~= lastState then
@@ -13076,40 +16622,38 @@ local function buildMisc()
 			if state == "off" then
 				fallbackPos = 0
 				lastTrackIdx = nil
-				lastRatio = 0
 				curTimeLbl.Text = "0:00"
 				durTimeLbl.Text = "--:--"
-				playhead.Visible = false
-				progressFill.Size = UDim2.new(0, 0, 0, 2)
-				pcall(function()
-					cardStroke.Transparency = 0.78
-					playGlow.BackgroundTransparency = 0.9
-					coverGlow.BackgroundTransparency = 0.92
-					cardGrad.Offset = Vector2.new(0, 0)
-					coverScale.Scale = 1
-					playScale.Scale = 1
-					artSpin.Rotation = coverSpin
-					loadingRing.Visible = false
-				end)
+				progressFill.Size = UDim2.new(0, 0, 1, 0)
+				progressKnob.Position = UDim2.new(0, 0, 0.5, 0)
 				drawWave(0, false, 0, 0)
+				coverSpin = 0
+				artSpin.Rotation = 0
 			else
-				pcall(function()
-					playScale.Scale = 0.9
-					tween(playScale, { Scale = 1 }, 0.24, Enum.EasingStyle.Back)
-				end)
-				if state == "pause" and not loading then
-					drawWave(lastRatio, false, 0, 0)
-				end
+				playScale.Scale = 0.9
+				tween(playScale, { Scale = 1 }, 0.26, Enum.EasingStyle.Back)
 			end
 			pcall(musicRefresh)
 		end
 		if loading ~= lastLoading then
 			lastLoading = loading
-			pcall(function() loadingRing.Visible = loading end)
+			loadingRing.Visible = loading
 			if on then pcall(musicRefresh) end
 		end
 	end)
 	trackConn(musicHbConn)
+
+	fitMusicPanel()
+	task.defer(function()
+		pcall(fitMusicPanel)
+		pcall(musicRefresh)
+	end)
+end
+
+HanxTrendingMusic.BuildMusicPage = function()
+	local layout = ActiveLayout
+	local parent = (layout and layout.stage) or GUIRefs.LeftColumn
+	HanxTrendingMusic.BuildHanxMusicPlayer(parent, 1)
 end
 
 -- ============================================================================
@@ -13121,42 +16665,41 @@ local function buildConfig()
 
 	local presetCard = make("Frame", {
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.28,
+		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 232),
+		Size = UDim2.new(1, 0, 0, 254),
 	}, cLeft)
-	corner(presetCard, 14)
-	stroke(presetCard, Theme.Stroke, 1, 0.42)
-	pad(presetCard, 10, 10, 10, 10)
+	corner(presetCard, 16)
+	stroke(presetCard, Theme.Stroke, 1, 0.5)
+	pad(presetCard, 12, 12, 12, 12)
 
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, 0, 0, 16),
-		Text = "Config Name",
-		TextColor3 = WHITE,
-		TextSize = fsz(11),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
+	-- garis aksen tipis di atas kartu
+	local accentLine = make("Frame", {
+		BackgroundColor3 = Theme.Accent,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -28, 0, 2),
 	}, presetCard)
+	corner(accentLine, 2)
+	make("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.AccentDeep) }, accentLine)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 17),
-		Size = UDim2.new(1, 0, 0, 13),
-		Text = "Type a name, then Save or Load it.",
+		Position = UDim2.fromOffset(0, 4),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "CONFIG NAME",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.8),
-		Font = Enum.Font.Gotham,
+		TextSize = fsz(8.6),
+		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
 	local slotInput = make("TextBox", {
 		ClearTextOnFocus = false,
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.22,
-		Position = UDim2.fromOffset(0, 34),
-		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 0.1,
+		Position = UDim2.fromOffset(0, 22),
+		Size = UDim2.new(1, 0, 0, 34),
 		PlaceholderText = "default / survivor / killer...",
 		PlaceholderColor3 = Theme.Muted,
 		Text = FeatureState.ActiveSlotName or "default",
@@ -13164,61 +16707,75 @@ local function buildConfig()
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
-	corner(slotInput, 9)
+	corner(slotInput, 999)
 	stroke(slotInput, Theme.Stroke, 1, 0.4)
+	pad(slotInput, 14, 14, 0, 0)
 
 	local saveBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
-		Position = UDim2.fromOffset(0, 70),
-		Size = UDim2.new(0.49, -2, 0, 30),
-		Text = "Save Config",
+		Position = UDim2.fromOffset(0, 66),
+		Size = UDim2.new(0.5, -4, 0, 34),
+		Text = "Save",
 		TextColor3 = WHITE,
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
-	corner(saveBtn, 9)
+	corner(saveBtn, 999)
+	make("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.AccentDeep), Rotation = 90 }, saveBtn)
 
 	local loadBtn = make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.AccentDeep,
-		Position = UDim2.new(0.51, 2, 0, 70),
-		Size = UDim2.new(0.49, -2, 0, 30),
-		Text = "Load Config",
+		BackgroundColor3 = Theme.Section,
+		BackgroundTransparency = 0.1,
+		Position = UDim2.new(0.5, 4, 0, 66),
+		Size = UDim2.new(0.5, -4, 0, 34),
+		Text = "Load",
 		TextColor3 = WHITE,
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
-	corner(loadBtn, 9)
-	stroke(loadBtn, Theme.Stroke, 1, 0.35)
+	corner(loadBtn, 999)
+	stroke(loadBtn, Theme.Accent, 1, 0.45)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 105),
+		Position = UDim2.fromOffset(0, 104),
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = "Saves all features, sliders, colors & modes",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.6),
+		TextSize = fsz(8.4),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 123),
-		Size = UDim2.new(1, 0, 0, 14),
-		Text = "Saved Slots (tap one to Load):",
+		Position = UDim2.fromOffset(0, 128),
+		Size = UDim2.new(0.6, 0, 0, 14),
+		Text = "SAVED SLOTS",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
-		Font = Enum.Font.GothamSemibold,
+		TextSize = fsz(8.6),
+		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+	}, presetCard)
+
+	local slotCountLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0.6, 0, 0, 128),
+		Size = UDim2.new(0.4, 0, 0, 14),
+		Text = "",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(8.4),
+		Font = Enum.Font.GothamMedium,
+		TextXAlignment = Enum.TextXAlignment.Right,
 	}, presetCard)
 
 	local slotChipsRow = make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 140),
-		Size = UDim2.new(1, 0, 0, 26),
+		Position = UDim2.fromOffset(0, 146),
+		Size = UDim2.new(1, 0, 0, 30),
 		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = Theme.Stroke,
 		CanvasSize = UDim2.new(),
@@ -13226,26 +16783,41 @@ local function buildConfig()
 	}, presetCard)
 	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
 
+	-- status pill
+	local statusPill = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(10, 12, 20),
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 184),
+		Size = UDim2.new(1, 0, 0, 24),
+	}, presetCard)
+	corner(statusPill, 999)
+	local statusDot = make("Frame", {
+		BackgroundColor3 = Theme.Muted,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(10, 9),
+		Size = UDim2.fromOffset(6, 6),
+	}, statusPill)
+	corner(statusDot, 999)
 	local cfgStatusLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 170),
-		Size = UDim2.new(1, 0, 0, 26),
-		Text = "",
-		TextColor3 = Color3.fromRGB(150, 150, 175),
-		TextSize = fsz(9.2),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true,
-	}, presetCard)
-
-	local slotInfoLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 200),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -30, 1, 0),
 		Text = "",
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(8.8),
+		Font = Enum.Font.GothamMedium,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, statusPill)
+
+	local slotInfoLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 216),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(8.6),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -13253,13 +16825,17 @@ local function buildConfig()
 
 	local function setStatus(msg, ok)
 		cfgStatusLbl.Text = safeToString(msg, "")
-		cfgStatusLbl.TextColor3 = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
+		local col = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
+		cfgStatusLbl.TextColor3 = col
+		statusDot.BackgroundColor3 = col
 		pcall(langApplyLabel, cfgStatusLbl)
 	end
 
 	local function refreshSlotInfo()
-		local autoTxt = FeatureState.AutoLoadEnabled and "ON" or "OFF"
-		slotInfoLbl.Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default") .. " • Auto Load: " .. autoTxt
+		local autoOn = FeatureState.AutoLoadEnabled == true
+		slotInfoLbl.Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default")
+			.. " • Auto Load: " .. (autoOn and "ON" or "OFF")
+		slotInfoLbl.TextColor3 = autoOn and Color3.fromRGB(126, 224, 156) or Theme.Muted
 		pcall(langApplyLabel, slotInfoLbl)
 	end
 
@@ -13275,16 +16851,17 @@ local function buildConfig()
 			local isSelected = (slotName == FeatureState.ActiveSlotName)
 			local chip = make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = isSelected and Theme.Accent or (hasData and Theme.Control or Theme.Section),
-				Size = UDim2.fromOffset(84, 24),
-				Text = (isSelected and "● " or "") .. slotName,
-				TextColor3 = hasData and WHITE or Theme.Muted,
+				BackgroundColor3 = isSelected and Theme.Accent or (hasData and Theme.Section or Color3.fromRGB(18, 20, 30)),
+				BackgroundTransparency = isSelected and 0 or 0.15,
+				Size = UDim2.fromOffset(math.max(70, 14 + #slotName * 8), 28),
+				Text = slotName,
+				TextColor3 = (hasData or isSelected) and WHITE or Theme.Muted,
 				TextSize = fsz(9.5),
 				Font = Enum.Font.GothamBold,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, slotChipsRow)
-			corner(chip, 7)
-			stroke(chip, Theme.Stroke, 1, isSelected and 0.15 or 0.45)
+			corner(chip, 999)
+			stroke(chip, isSelected and Theme.Accent or Theme.Stroke, 1, isSelected and 0.1 or 0.5)
 
 			trackConn(chip.MouseButton1Click:Connect(function()
 				slotInput.Text = slotName
@@ -13296,11 +16873,12 @@ local function buildConfig()
 				end
 			end))
 		end
+		slotCountLbl.Text = tostring(savedCount) .. " tersimpan"
 		if savedCount == 0 then
 			local emptyLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 20),
-				Text = "No saved slots yet. Tap Save Config first.",
+				Size = UDim2.new(1, 0, 1, 0),
+				Text = "No saved slots yet. Tap Save first.",
 				TextColor3 = Theme.Muted,
 				TextSize = fsz(8.8),
 				Font = Enum.Font.Gotham,
@@ -13373,7 +16951,7 @@ end
 
 
 -- ============================================================================
--- -- AUTO PARRY (FREE + VIP) -- cached ParryController + AnimationPlayed + Heartbeat scanner
+-- -- AUTO PARRY FREE -- cached ParryController + AnimationPlayed + Heartbeat scanner
 -- ============================================================================
 HanxAutoParry = (function()
 	local Players = game:GetService("Players")
@@ -13388,15 +16966,56 @@ HanxAutoParry = (function()
 	local API = {
 		FreeOn = false,
 		VipOn = false,
+		RingOn = true,
 		Enabled = false,
 		Alive = true,
 	}
 	local T = {
-		free = { Range = 5, TimingMs = 150 },
-		vip  = { Range = 5, TimingMs = 150, Hitbox = false, PingExtraMs = 0 },
+		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true },
+		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true },
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
+	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, SeenAnims = {}, LastErr = "" }
+
+	-- Nilai tuning. Semua BELUM dikalibrasi untuk build game mana pun.
+	local TUNE = {
+		LeadMs = 80,            -- jeda parry sampai di server sebelum pukulan; harus muat di parry window
+		RttScale = 1.0,         -- porsi ping (round trip) yang dikompensasi
+		ReachPad = 0.6,         -- stud tambahan di atas jangkauan hasil belajar
+		MinAimDot = 0.0,        -- killer harus mengarah ke badan kita (1 = lurus)
+		PointBlank = 4.0,       -- sedekat ini arah hadap diabaikan (stud)
+		SwingSec = 0.15,        -- prediksi gerak killer selain delay sinyal
+		MaxFireTp = 0.35,       -- lewat posisi anim ini parry dianggap telat
+		AimDecideSec = 0.15,    -- killer harus sudah mengarah ke kita dalam jeda ini sejak anim mulai
+		FakeConfirmSec = 0,     -- tunggu anim hidup selama ini sebelum parry (0 = agresif)
+		RelockSec = 0.18,       -- jarak minimum antar parry
+		LearnByPriority = false, -- true = semua anim prioritas Action dianggap serangan (boros dagger)
+		MaxSamples = 9,
+		StrictAttackIds = true, -- true = hanya ID serangan di ATTACK_IDS
+		CarryGraceSec = 2.0,    -- tanpa parry selama ini setelah lepas dari gendongan
+		CarryRadius = 3.0,      -- jarak datar (stud) yang dianggap digendong
+		CarryLift = 1.0,        -- tinggi minimum di atas root killer (stud)
+		PointBlankMinDot = -0.5, -- sedekat apa pun, killer yang membelakangi = fake
+		AutoRangeSpeed = 16,    -- stud/detik untuk tambahan range dari ping
+		AutoRangeMax = 5,       -- batas tambahan range dari ping (stud)
+		JitterK = 1.5,          -- seberapa besar lonjakan ping ikut dikompensasi
+		MaxPingComp = 0.6,      -- batas kompensasi (detik)
+		MaxRangeBonus = 8,      -- batas tambahan range saat dikejar (stud)
+	}
+	-- [animId] = { tp = detik saat pukulan mendarat, reach = stud }. Kosong = belum diketahui.
+	local HIT_DATA = {}
+	local hitSamples = {}
+
+	-- Aturan per tier; nilai yang tidak ditulis di sini diambil dari TUNE
+	local function rules(t) return setmetatable(t, { __index = TUNE }) end
+	local VIP_MODES = {
+		Aman     = rules({ Learned = true, MinAimDot = 0.35, AimDecideSec = 0.10, PointBlank = 0,   MaxFireTp = 0.30 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.0,  AimDecideSec = 0.15, PointBlank = 4.0, MaxFireTp = 0.35 }),
+		Agresif  = rules({ Learned = true, MinAimDot = -0.3, AimDecideSec = 0.20, PointBlank = 5.0, MaxFireTp = 0.50 }),
+	}
+	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
+	local LEARN_MIN_SAMPLES = 3
 
 	local function activeTier()
 		if API.VipOn and isVipUnlocked() then return "vip" end
@@ -13408,31 +17027,74 @@ HanxAutoParry = (function()
 		return t and T[t] or nil
 	end
 
-	-- ID animasi serangan killer
-	local KILLER_ATTACK_ANIMS = {
-		SLASHER = { ["129626174716003"] = true, ["113691709436161"] = true },
-		ABYS = { ["125430111937587"] = true, ["101636125032002"] = true },
-		MYERS = { ["117042998468241"] = true, ["133963973694098"] = true },
-		VEIL = { ["84926129581106"] = true, ["81963230963908"] = true },
-		JEFF = {
-			["93902163029544"] = true, ["75618342544502"] = true,
-			["104540716539347"] = true, ["79310600168078"] = true,
-		},
-		BUTCHER = { ["127417297154354"] = true, ["83333467665074"] = true },
-		MASKED = {
-			["105374834496520"] = true, ["111920872708571"] = true,
-			["106871536134254"] = true, ["138720291317243"] = true,
-			["115244153053858"] = true, ["130593238885843"] = true,
-		},
-		CURE = { ["135002183282873"] = true, ["121216847022485"] = true },
-		HIDDEN = {
-			["113255068724446"] = true, ["74968262036854"] = true,
-			["98163597193511"] = true,
-		},
+	-- ID animasi serangan killer: daftar lengkap + deteksi anim baru otomatis
+	local SKIP_IDS, SPECIAL_NAMES, LUNGE_IDS = {}, {}, {}
+	for id in string.gmatch("86266790353635,84093948968516,102746205979822,99210996402874,121108316060822,109928123357793,110466971021611,110355011987939,135181748009911,77210283630654,108211560927158,104192089592095,109257644640676,98163597193511,111223305405046,75258958842388,93136435416899,92098503722633,117886494230451", "([^,]+)") do
+		SKIP_IDS[id] = true
+	end
+	for id in string.gmatch("71008020992570,72742711718023,72908958549833,73923929500477,74968262036854,75857500533792,76385865186777,76503974441748,77081789642514,78432063483146,78935059863801,79935565590141,79965656177566,80411309607666,82666958311998,83873880822918,84525330720658,85030641905220,89185525343404,92125118598365,92362656727126,92554564590253,96839438835309,99472251587670,102055678391920,104689417033027,105374834496520,109402730355822,111920872708571,112166042383605,112633191985365,112840768179724,113255068724446,115244153053858,117042998468241,117207742458428,118907603246885,119752564209631,121216847022485,121571390309073,122812055447896,123047897844134,123812278891591,124706657239027,124735239320776,125224839697689,126081405469607,126497551689502,126527634689050,126626340093785,126751859125353,128241974219045,129784271201071,130012819736632,130585295123651,130593238885843,132817836308238,133002120549396,133881825716964,133963973694098,134838390519433,135002183282873,135403091566760,135727476735024,136365031119137,137504605181913,137688077908355,137795837089724,137846825408335,138045669415653,138720291317243,106871536134254,117187218825161,105221485497534,86868198964957,134758728973154,132636403911470,125350153877085,2874840706,110850539331763,72042024,139369275981139,113691709436161,129626174716003,75618342544502,93902163029544,79310600168078,104540716539347,101636125032002,125430111937587,81963230963908,84926129581106,83333467665074,127417297154354", "([^,]+)") do
+		LUNGE_IDS[id] = true
+	end
+	SPECIAL_NAMES = {
+		["101443662521580"] = true, -- Veil Spear Throw 1
+		["127622545856523"] = true, -- Veil Spear Throw 2
+		["76744850905644"] = true,  -- Myers Grab
+		["71001061734896"] = true,  -- Take Out Spear
+		["129669521834246"] = true, -- Put Away Spear
 	}
-	local ALL_ATTACK_ANIMS = {}
-	for _, pool in pairs(KILLER_ATTACK_ANIMS) do
-		for id in pairs(pool) do ALL_ATTACK_ANIMS[id] = true end
+	local DISCOVERED_ATTACK_IDS = {}
+	-- Pool serangan per killer dari sawit_deobf_by_tian.lua; build game tidak diketahui
+	local ATTACK_IDS = {}
+	for id in string.gmatch(table.concat({
+		"129626174716003,113691709436161", -- Slasher
+		"125430111937587,101636125032002", -- Abys
+		"117042998468241,133963973694098", -- Myers
+		"84926129581106,81963230963908", -- Veil
+		"93902163029544,75618342544502,104540716539347,79310600168078", -- Jeff
+		"127417297154354,83333467665074", -- Butcher
+		"105374834496520,111920872708571,106871536134254,138720291317243,115244153053858,130593238885843", -- Masked
+		"135002183282873,121216847022485", -- Cure
+		"113255068724446,74968262036854", -- Hidden
+	}, ","), "%d+") do
+		ATTACK_IDS[id] = true
+	end
+	-- ID skill (label dari referensi): tidak pernah diparry
+	local SKILL_IDS = {
+		["75613723058031"] = true,  -- Kentut
+		["100014992013740"] = true, -- Slash (skill)
+		["88848807662765"] = true,  -- Leap
+		["98163597193511"] = true,  -- Mark
+		["134450878841800"] = true, -- Rantai
+	}
+	local function IsAttackAnim(id)
+		if id == nil or id == "" then return false end
+		if SKIP_IDS[id] or SPECIAL_NAMES[id] or SKILL_IDS[id] then return false end
+		if TUNE.StrictAttackIds then return ATTACK_IDS[id] == true end
+		return ATTACK_IDS[id] == true or LUNGE_IDS[id] == true or DISCOVERED_ATTACK_IDS[id] == true
+	end
+
+	local function isKillerChar(plr, char)
+		if not char or not char.Parent then return false end
+		if LP and char == LP.Character then return false end
+		if not (char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Head")) then return false end
+		local roleP, roleC, teamName = "", "", ""
+		pcall(function() if plr then roleP = string.lower(tostring(plr:GetAttribute("Role") or "")) end end)
+		pcall(function() roleC = string.lower(tostring(char:GetAttribute("Role") or "")) end)
+		if roleP == "killer" or roleC == "killer" then return true end
+		if roleP == "survivor" or roleC == "survivor" or roleP == "spectator" or roleC == "spectator" then return false end
+		pcall(function() if plr and plr.Team then teamName = string.lower(plr.Team.Name) end end)
+		if teamName ~= "" then
+			if string.find(teamName, "killer", 1, true) or string.find(teamName, "slasher", 1, true)
+				or string.find(teamName, "hunter", 1, true) or string.find(teamName, "monster", 1, true) then
+				return true
+			end
+			if string.find(teamName, "survivor", 1, true) or string.find(teamName, "lobby", 1, true) or string.find(teamName, "spectat", 1, true) then
+				return false
+			end
+		end
+		local kf = workspace:FindFirstChild("Killers")
+		if kf and char:IsDescendantOf(kf) then return true end
+		return false
 	end
 
 	-- ===== PARRY CLIENT RESOLVER =====
@@ -13514,7 +17176,10 @@ HanxAutoParry = (function()
 			end
 			return false
 		end
-		return scan(LP.Character) or scan(LP:FindFirstChildOfClass("Backpack"))
+		local bp = LP:FindFirstChildOfClass("Backpack")
+		if (LP.Character and LP.Character:FindFirstChild("Parrying Dagger"))
+			or (bp and bp:FindFirstChild("Parrying Dagger")) then return true end
+		return scan(LP.Character) or scan(bp)
 	end
 
 	local function refreshParryControllers(force)
@@ -13597,7 +17262,30 @@ HanxAutoParry = (function()
 	end)
 
 	-- ===== PING COMPENSATION =====
-	local pingSec = 0.05
+	-- PURE: ping halus + jitter. Naik cepat, turun pelan.
+	local function netUpdate(net, sample)
+		local diff = sample - net.srtt
+		local alpha = (diff > 0) and 0.7 or 0.15
+		net.jitter = net.jitter * 0.8 + math.abs(diff) * 0.2
+		net.srtt = net.srtt + diff * alpha
+		return net
+	end
+	-- PURE: range ekstra = jarak yang ditutup killer selama delay sinyal
+	local function rangeBonus(closingSpeed, compSec, maxBonus)
+		return math.clamp(closingSpeed * compSec, 0, maxBonus)
+	end
+
+	-- PURE: tambahan range dari delay sinyal
+	local function autoRange(compSec, speed, maxAdd)
+		return math.clamp(compSec * speed, 0, maxAdd)
+	end
+	local function signalState(srtt, jitter)
+		if srtt >= 0.2 or jitter >= 0.06 then return "BURUK" end
+		if srtt >= 0.12 or jitter >= 0.02 then return "NAIK" end
+		return "STABIL"
+	end
+
+	local net = { srtt = 0.05, jitter = 0 }
 	local function readPing()
 		local ms
 		pcall(function() ms = Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
@@ -13608,17 +17296,15 @@ HanxAutoParry = (function()
 	end
 	task.spawn(function()
 		while API.Alive do
-			local p = readPing()
-			if p > pingSec then pingSec = pingSec + (p - pingSec) * 0.7
-			else pingSec = pingSec + (p - pingSec) * 0.25 end
-			task.wait(0.25)
+			netUpdate(net, readPing())
+			task.wait(0.2)
 		end
 	end)
 
 	local function pingEff()
 		local c = curCfg()
 		local extra = c and ((c.PingExtraMs or 0) / 1000) or 0
-		return pingSec + extra
+		return math.min(net.srtt + net.jitter * TUNE.JitterK, TUNE.MaxPingComp) + extra
 	end
 
 	local KILLER_ASSUMED_SPEED = 26
@@ -13753,7 +17439,7 @@ HanxAutoParry = (function()
 		local mine = faceToken
 		task.spawn(function()
 			local t0 = os.clock()
-			while faceToken == mine and API.Enabled and (os.clock() - t0) < 0.22 do
+			while faceToken == mine and API.Enabled and (os.clock() - t0) < math.max(0.22, pingEff() + 0.1) do
 				local c = LP.Character
 				faceKiller(c and c:FindFirstChild("HumanoidRootPart"), killerRoot)
 				RunService.Heartbeat:Wait()
@@ -13761,17 +17447,24 @@ HanxAutoParry = (function()
 		end)
 	end
 
+	-- return: sukses, diblokir (cooldown / resolving / CanUse=false)
 	local function tryClientParry(ctrl, char)
+		local blocked = false
 		local ok, res = pcall(function()
 			local cc = rawget(ctrl, "character")
 			if cc ~= nil and cc ~= char and type(ctrl._bindCharacter) == "function" then
 				pcall(ctrl._bindCharacter, ctrl, char)
 			end
-			if ctrl.isParryOnCooldown == true then return false end
-			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then return false end
+			if ctrl.isParryOnCooldown == true then blocked = true; DBG.LastErr = "cooldown"; return false end
+			if ctrl.isParryResolving == true then blocked = true; DBG.LastErr = "resolving"; return false end
+			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then blocked = true; DBG.LastErr = "CanUse=false"; return false end
 			return ctrl:Parry()
 		end)
-		return ok and res ~= false
+		if ok and res ~= false then return true, false end
+		if not blocked then
+			DBG.LastErr = (not ok) and ("err:" .. tostring(res)) or ("Parry->" .. tostring(res))
+		end
+		return false, blocked
 	end
 
 	-- Remote parry resmi game: Remotes.Items["Parrying Dagger"].parry
@@ -13804,7 +17497,7 @@ HanxAutoParry = (function()
 
 	local function fallbackParry(char, dagger)
 		local fired = false
-		if typeof(dagger) == "Instance" and dagger:IsA("Tool") and dagger.Parent ~= char then
+		if typeof(dagger) == "Instance" and dagger:IsA("Tool") and dagger.Parent ~= char and char then
 			pcall(function()
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if hum then hum:EquipTool(dagger) end
@@ -13847,360 +17540,591 @@ HanxAutoParry = (function()
 		return fired
 	end
 
+	local function findParryTool(char)
+		local backpack = LP:FindFirstChildOfClass("Backpack")
+		local named = (char and char:FindFirstChild("Parrying Dagger"))
+			or (backpack and backpack:FindFirstChild("Parrying Dagger"))
+		if named then return named end
+		local KEY = { "parry", "dagger", "knife", "blade" }
+		local function nameMatch(c)
+			local n = string.lower(c.Name)
+			for _, k in ipairs(KEY) do
+				if string.find(n, k, 1, true) then return true end
+			end
+			return false
+		end
+		local bp = LP:FindFirstChildOfClass("Backpack")
+		for _, cont in ipairs({ char, bp }) do
+			if cont then
+				for _, c in ipairs(cont:GetChildren()) do
+					if c:IsA("Tool") and nameMatch(c) then return c end
+				end
+			end
+		end
+		-- alat apa pun yang sedang dipegang (biasanya dagger)
+		if char then
+			for _, c in ipairs(char:GetChildren()) do
+				if c:IsA("Tool") then return c end
+			end
+		end
+		-- satu-satunya tool di tas
+		if bp then
+			local only = nil
+			for _, c in ipairs(bp:GetChildren()) do
+				if c:IsA("Tool") then
+					if only ~= nil then only = false; break end
+					only = c
+				end
+			end
+			if only then return only end
+		end
+		return nil
+	end
+
+	-- Nama atribut gendong BELUM diketahui; isi dari log "[Parry][attr]", mis. { "NamaAtribut" }
+	local CARRY_ATTRIBUTES = {}
+	local lastCarriedAt = -math.huge
+
+	local function isCarried()
+		local char = LP.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not root then return false end
+		for _, name in ipairs(CARRY_ATTRIBUTES) do
+			local v = char:GetAttribute(name)
+			if v == nil then v = LP:GetAttribute(name) end
+			if v == true then return true end
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum and (hum.PlatformStand or hum.Sit) then return true end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local k = plr ~= LP and plr.Character
+			if k and isKillerChar(plr, k) then
+				if char:IsDescendantOf(k) then return true end
+				local asm = root.AssemblyRootPart
+				if asm and asm:IsDescendantOf(k) then return true end
+				local kRoot = k:FindFirstChild("HumanoidRootPart")
+				if kRoot then
+					local d = root.Position - kRoot.Position
+					if d.Y >= TUNE.CarryLift and Vector3.new(d.X, 0, d.Z).Magnitude <= TUNE.CarryRadius then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	local function carryBlocked()
+		local ok, carried = pcall(isCarried)
+		if ok and carried then lastCarriedAt = os.clock() end
+		return (os.clock() - lastCarriedAt) < TUNE.CarryGraceSec
+	end
+	-- pantau tiap frame supaya waktu lepas tercatat walau tidak ada serangan
+	track(RunService.Heartbeat:Connect(function()
+		if API.Enabled then carryBlocked() end
+	end))
+
+
 	local function ExecuteLegitParry(killerRoot)
+		if carryBlocked() then DBG.LastErr = "digendong / baru lepas"; return false end
 		if busy or not API.Enabled or not LP.Character then return false end
 		local now = os.clock()
-		if (now - lastTry) < 0.03 then return false end
-		if (now - lastParryAttempt) < 0.18 then return false end
+		if (now - lastTry) < 0.012 then return false end
+		if (now - lastParryAttempt) < TUNE.RelockSec then return false end
 		lastTry = now
 		busy = true
 		local didParry = false
 
-		pcall(function()
+		local okRun, runErr = pcall(function()
 			local char = LP.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if not hum or hum.Health <= 0 then return end
-			local bp = LP:FindFirstChildOfClass("Backpack")
-			local dagger = char:FindFirstChild("Parrying Dagger") or (bp and bp:FindFirstChild("Parrying Dagger"))
-			if not dagger then return end
+			if not hum or hum.Health <= 0 then DBG.LastErr = "darah 0"; return end
+			local dagger = findParryTool(char)
 
-			if dagger.Parent ~= char then
-				hum:EquipTool(dagger)
-				local t0 = os.clock()
-				repeat
-					RunService.Heartbeat:Wait()
-					pruneClients()
-				until (dagger.Parent == char and #cachedParryControllers > 0) or (os.clock() - t0) > 0.25
+			if dagger and dagger:IsA("Tool") and dagger.Parent ~= char then
+				pcall(function() hum:EquipTool(dagger) end)
+				RunService.Heartbeat:Wait()
+				pruneClients()
 			end
 			if #cachedParryControllers == 0 then refreshParryControllers(true) end
 
 			faceKiller(char:FindFirstChild("HumanoidRootPart"), killerRoot)
 
-			local success = false
-			for _, ctrl in ipairs(cachedParryControllers) do
-				if tryClientParry(ctrl, char) then success = true; break end
-			end
-
-			if not success and (os.clock() - lastScan) > 0.4 then
-				refreshParryControllers(true)
+			local success, blocked = false, false
+			local function tryAll()
 				for _, ctrl in ipairs(cachedParryControllers) do
-					if tryClientParry(ctrl, char) then success = true; break end
+					local good, wait = tryClientParry(ctrl, char)
+					blocked = blocked or wait
+					if good then success = true; return end
 				end
 			end
+			tryAll()
+			if not success and not blocked and (os.clock() - lastScan) > 0.2 then
+				refreshParryControllers(true)
+				tryAll()
+			end
 
-			if not success then
+			if not success and not blocked then
+				DBG.LastErr = (DBG.LastErr or "?") .. " | fb"
 				success = fallbackParry(char, dagger)
 			end
 
 			if success then
 				didParry = true
 				lastParryAttempt = os.clock()
+				DBG.LastSuccessAt = lastParryAttempt
 				holdFace(killerRoot)
 			end
 		end)
+		if not okRun then DBG.LastErr = "exec: " .. tostring(runErr) end
 		busy = false
 		return didParry
 	end
 
-	local firedAt = setmetatable({}, { __mode = "k" })
-	local function tryParryTrack(trk, killerRoot)
-		local c = curCfg()
-		if not c then return false end
-		local now = os.clock()
-		local last = firedAt[trk]
-		if last and now - last < 0.5 then return false end
-		local fireAt = math.max(0, ((c.TimingMs or 150) / 1000) - pingEff())
-		if trk.TimePosition < fireAt then return false end
-		if ExecuteLegitParry(killerRoot) then
-			firedAt[trk] = now
-			return true
+	-- ===== TRIGGER: tunggu momen pukulan (cek tiap frame) =====
+	local pendingTracks = setmetatable({}, { __mode = "k" })
+	local handledTracks = setmetatable({}, { __mode = "k" }) -- sudah diparry pada putaran anim ini
+	local watchedChars = setmetatable({}, { __mode = "k" })
+
+	local function readTrack(t)
+		local ok, playing, tp, len = pcall(function()
+			return t.IsPlaying == true, tonumber(t.TimePosition) or 0, tonumber(t.Length) or 0
+		end)
+		if not ok then return false, 0, 0 end
+		return playing, tp, len
+	end
+
+	local function isSafeKillerAttack(track, char)
+		local id, name, prio = "", "", nil
+		pcall(function()
+			id = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
+			name = string.lower(tostring(track.Name or "") .. " " .. tostring(track.Animation and track.Animation.Name or ""))
+			prio = track.Priority
+		end)
+		if id == "" or SKIP_IDS[id] or SPECIAL_NAMES[id] then return false, id end
+		for _, bad in ipairs({ "idle", "walk", "run", "sprint", "strafe", "jump", "fall", "land", "swim", "climb", "sit", "crouch", "emote", "dance", "stun", "carry", "hook", "generator", "repair", "vault", "pallet", "spear", "throw" }) do
+			if string.find(name, bad, 1, true) then return false, id end
 		end
-		return false
-	end
-
-	local trackedAnimators = setmetatable({}, { __mode = "k" })
-
-	local function evaluateKillerTrack(track_, char)
-		if not API.Enabled or not LP.Character or not track_ or not track_.Animation then return end
-		local animId = tostring(track_.Animation.AnimationId or "")
-		local numericId = string.match(animId, "%d+")
-		if not numericId or not ALL_ATTACK_ANIMS[numericId] then return end
-
-		local myRoot = LP.Character:FindFirstChild("HumanoidRootPart")
-		local killerRoot = char:FindFirstChild("HumanoidRootPart")
-		if not (myRoot and killerRoot) then return end
-		if threatInRange(myRoot, killerRoot, char) then
-			tryParryTrack(track_, killerRoot)
+		for _, kw in ipairs({ "attack", "slash", "swing", "hit", "lunge", "strike", "stab", "cleave", "chop", "bite", "claw" }) do
+			if string.find(name, kw, 1, true) then return true, id end
 		end
+		if TUNE.LearnByPriority and (prio == Enum.AnimationPriority.Action or prio == Enum.AnimationPriority.Action2
+			or prio == Enum.AnimationPriority.Action3 or prio == Enum.AnimationPriority.Action4) then
+			return true, id
+		end
+		return false, id
 	end
 
-	local function WatchCharacter(char, player)
-		local hum = char:WaitForChild("Humanoid", 5)
-		local anim = hum and hum:WaitForChild("Animator", 5)
-		if not anim then return end
-		trackedAnimators[player] = { animator = anim, char = char }
-
-		track(anim.AnimationPlayed:Connect(function(t)
-			if not player.Team or player.Team.Name ~= "Killer" then return end
-			evaluateKillerTrack(t, char)
-		end))
+	-- PURE: posisi anim (detik) saat parry harus dikirim
+	local function computeFireTp(hitTp, rttSec, leadSec, speed)
+		return math.max(0.02, hitTp - (rttSec + leadSec) * speed)
 	end
 
-	local v1HeartbeatAt = 0
-	track(RunService.Heartbeat:Connect(function()
-		if not API.Enabled or not LP.Character then return end
-		-- [PRESISI] Polling parry V1 harus tiap frame: TimingMs dihitung dari TimePosition
-		-- animasi, jadi jeda polling langsung membuat parry telat/meleset.
-		-- 0.012 dtk praktis = tiap frame (60 fps = 0.016 dtk), hanya melewatkan frame ganda.
-		local nowHb = os.clock()
-		if (nowHb - v1HeartbeatAt) < 0.012 then return end
-		v1HeartbeatAt = nowHb
-		local myRoot = LP.Character:FindFirstChild("HumanoidRootPart")
+	local function trackSpeed(t)
+		local ok, sp = pcall(function() return t.Speed end)
+		if ok and type(sp) == "number" and sp > 0.05 and sp < 10 then return sp end
+		return 1
+	end
+
+	-- PURE: apakah serangan akan sampai ke badan kita
+	local function attackReachesMe(gap, aimDot, closing, horizon, reach, tune)
+		local predicted = gap - rangeBonus(closing, horizon, tune.MaxRangeBonus)
+		if predicted > reach then return false end
+		return (gap <= tune.PointBlank and aimDot >= tune.PointBlankMinDot) or aimDot >= tune.MinAimDot
+	end
+
+	-- jarak root killer ke bagian badan kita yang terdekat, plus arah hadapnya
+	local function bodyThreat(myChar, myRoot, kRoot)
+		local best, target = math.huge, myRoot.Position
+		for _, name in ipairs(BODY_BOX_PARTS) do
+			local part = myChar:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				local d = (part.Position - kRoot.Position).Magnitude
+				if d < best then best, target = d, part.Position end
+			end
+		end
+		if best == math.huge then best = (myRoot.Position - kRoot.Position).Magnitude end
+		local to = target - kRoot.Position
+		local look = kRoot.CFrame.LookVector
+		local toFlat, lookFlat = Vector3.new(to.X, 0, to.Z), Vector3.new(look.X, 0, look.Z)
+		local aimDot = 1
+		if toFlat.Magnitude > 0.1 and lookFlat.Magnitude > 0.05 then
+			aimDot = lookFlat.Unit:Dot(toFlat.Unit)
+		end
+		return best, aimDot, toFlat
+	end
+
+	-- anim yang sedang di-fade-out = serangan dibatalkan
+	local function isCancelled(t)
+		local ok, weight = pcall(function() return t.WeightTarget end)
+		return ok and type(weight) == "number" and weight <= 0.01
+	end
+
+	local function median(list, key)
+		local v = {}
+		for i = 1, #list do v[i] = list[i][key] end
+		table.sort(v)
+		return v[math.floor((#v + 1) / 2)]
+	end
+
+	-- Darah berkurang: cari satu anim serangan yang sedang jalan di dekat kita
+	local function learnFromHit()
+		local myChar = LP.Character
+		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
 		if not myRoot then return end
-
-		for player, info in pairs(trackedAnimators) do
-			if player and player.Parent and player.Team and player.Team.Name == "Killer" then
-				local char, anim = info.char, info.animator
-				if char and char.Parent and anim and anim.Parent then
-					local killerRoot = char:FindFirstChild("HumanoidRootPart")
-					if killerRoot and threatInRange(myRoot, killerRoot, char) then
-						for _, t in ipairs(anim:GetPlayingAnimationTracks()) do
-							if t.IsPlaying then
-								local animId = tostring((t.Animation and t.Animation.AnimationId) or "")
-								local numericId = string.match(animId, "%d+")
-								if numericId and ALL_ATTACK_ANIMS[numericId] then
-									tryParryTrack(t, killerRoot)
-									break
-								end
-							end
+		local found, count = nil, 0
+		for char in pairs(watchedChars) do
+			local hum = char.Parent and char:FindFirstChildOfClass("Humanoid")
+			local anim = hum and hum:FindFirstChildOfClass("Animator")
+			if anim then
+				local dist = killerDistance(myRoot, char)
+				if dist <= 20 then
+					for _, t in ipairs(anim:GetPlayingAnimationTracks()) do
+						local isPlay, tp = readTrack(t)
+						local id = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
+						if isPlay and tp > 0.02 and tp <= 2.5 and IsAttackAnim(id) then
+							count = count + 1
+							found = { id = id, tp = tp, reach = dist }
 						end
 					end
 				end
 			end
 		end
-	end))
+		if count ~= 1 then
+			return
+		end
+		local list = hitSamples[found.id] or {}
+		hitSamples[found.id] = list
+		list[#list + 1] = found
+		if #list > TUNE.MaxSamples then table.remove(list, 1) end
+		HIT_DATA[found.id] = { tp = median(list, "tp"), reach = median(list, "reach"), n = #list }
+	end
+
+	local healthConn = nil
+	local function watchHealth(char)
+		task.spawn(function()
+			local hum = char:WaitForChild("Humanoid", 5)
+			if not hum or not API.Alive or LP.Character ~= char then return end
+			if healthConn then healthConn:Disconnect() end
+			local last = hum.Health
+			healthConn = track(hum.HealthChanged:Connect(function(h)
+				local dropped = h < last
+				last = h
+				if dropped and API.Alive then pcall(learnFromHit) end
+			end))
+		end)
+	end
+	if LP.Character then watchHealth(LP.Character) end
+	track(LP.CharacterAdded:Connect(watchHealth))
+
+	local function monitorAttack(char, track)
+		if not API.Enabled or not char or not char.Parent then return end
+		if pendingTracks[track] or handledTracks[track] then return end
+		if not curCfg() then return end
+		local playing = select(1, readTrack(track))
+		if not playing then return end
+		pendingTracks[track] = true
+		local startT = os.clock()
+		local trackAnimId = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
+		if trackAnimId ~= "" then
+			DBG.LastAnimId = trackAnimId
+			DBG.LastAnimAt = os.clock()
+			DBG.SeenAnims[trackAnimId] = true
+		end
+		task.spawn(function()
+			local lastPos, lastT, velEst = nil, 0, nil
+			local aimedEarly = false
+			local frameDt = 1 / 60
+			while API.Alive and API.Enabled do
+				local cfg = curCfg()
+				if not cfg then break end
+				local isPlay, tp, len = readTrack(track)
+				if not isPlay then break end
+				local rule = VIP_MODES[T.vip.Mode]
+				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
+				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
+				local maxTp = data and math.max(1.25, data.tp + 0.1) or 1.25
+				if (os.clock() - startT) > maxTp + 0.35 then break end
+				if tp > maxTp or (len > 0.1 and tp >= len - 0.01) then break end
+				local myChar = LP.Character
+				local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+				local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+				if not (myChar and myHRP and myHum and myHum.Health > 0) then break end
+				local kHRP = char:FindFirstChild("HumanoidRootPart")
+				if not (kHRP and kHRP.Parent) then break end
+				local now = os.clock()
+				local pos = kHRP.Position
+				if lastPos and now > lastT then
+					local v = (pos - lastPos) / (now - lastT)
+					velEst = velEst and (velEst * 0.35 + v * 0.65) or v
+				else
+					velEst = kHRP.AssemblyLinearVelocity
+				end
+				lastPos, lastT = pos, now
+
+				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
+				if not aimedEarly then
+					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
+					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
+					if early and (startDot >= rule.MinAimDot or (startGap <= rule.PointBlank and startDot >= rule.PointBlankMinDot)) then
+						aimedEarly = true
+					elseif not early then
+						handledTracks[track] = true -- dibuka lagi saat anim diputar ulang
+						DBG.LastErr = "fake: tidak mengarah saat mulai"
+						break
+					end
+				end
+
+				local ping = pingEff()
+				local speed = trackSpeed(track)
+				local targetTp
+				if data then
+					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
+				else
+					-- anim belum dipelajari: pakai slider Timing
+					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
+				end
+				-- bulatkan ke frame terdekat
+				if tp + frameDt * speed * 0.5 >= targetTp then
+					local gap, aimDot, toFlat = bodyThreat(myChar, myHRP, kHRP)
+					local closing = 0
+					if toFlat.Magnitude > 0.1 and velEst then
+						closing = (velEst - myHRP.AssemblyLinearVelocity):Dot(toFlat.Unit)
+					end
+					local pingAdd = cfg.RangeAuto and autoRange(ping, rule.AutoRangeSpeed, rule.AutoRangeMax) or 0
+					local horizon, reach = ping + rule.SwingSec, cfg.Range + pingAdd
+					local lastTp = rule.MaxFireTp
+					if data then
+						horizon = math.max(0, data.tp - tp) / speed + ping
+						reach = math.max(cfg.Range, data.reach + rule.ReachPad) + pingAdd
+						lastTp = data.tp + 0.1
+					end
+					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus)
+					local connects = aimedEarly and tp <= lastTp
+						and (os.clock() - startT) >= rule.FakeConfirmSec
+						and not isCancelled(track)
+						and (attackReachesMe(gap, aimDot, closing, horizon, reach, rule)
+							or (cfg.Hitbox and aimDot >= rule.MinAimDot and threatInRange(myHRP, kHRP, char)))
+					if connects then
+						DBG.Attempts = DBG.Attempts + 1
+						DBG.LastAttemptAt = os.clock()
+						if ExecuteLegitParry(kHRP) then
+							handledTracks[track] = true
+							DBG.LastSuccessAnim = trackAnimId
+							DBG.LastSuccessTp = tp
+							break
+						end
+					end
+				end
+				frameDt = RunService.Heartbeat:Wait()
+			end
+			pendingTracks[track] = nil
+		end)
+	end
+
+	local hookedAnimators = setmetatable({}, { __mode = "k" })
+	local function hookAnimator(anim, char)
+		if not anim or hookedAnimators[anim] then return end
+		hookedAnimators[anim] = true
+		pcall(function()
+			track(anim.AnimationPlayed:Connect(function(t)
+				handledTracks[t] = nil
+				if not API.Enabled then return end
+				pcall(function()
+					local id = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
+					if id == "" then return end
+					if TUNE.StrictAttackIds and not IsAttackAnim(id) then
+						return
+					end
+					if not IsAttackAnim(id) then
+						-- pelajari anim serangan killer baru
+						local safe, sid = isSafeKillerAttack(t, char)
+						if safe and sid ~= "" then DISCOVERED_ATTACK_IDS[sid] = true end
+						if not IsAttackAnim(id) then return end
+					end
+					DBG.LastAnimId = id
+					DBG.LastAnimAt = os.clock()
+					DBG.SeenAnims[id] = true
+					local myChar = LP.Character
+					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+					local kRoot = char:FindFirstChild("HumanoidRootPart")
+					if myRoot and kRoot then
+						monitorAttack(char, t)
+					end
+				end)
+			end))
+		end)
+	end
+
+	local function addKillerChar(char, plr)
+		if not char or not char.Parent or watchedChars[char] then return end
+		if not isKillerChar(plr, char) then return end
+		watchedChars[char] = true
+		task.spawn(function()
+			local hum = char:WaitForChild("Humanoid", 5)
+			if not hum then return end
+			local anim = hum:FindFirstChildOfClass("Animator") or hum:WaitForChild("Animator", 5)
+			if anim then hookAnimator(anim, char) end
+		end)
+	end
 
 	local function CheckPlayerParry(plr)
 		if plr == LP then return end
-		if plr.Character then task.spawn(WatchCharacter, plr.Character, plr) end
-		track(plr.CharacterAdded:Connect(function(char)
-			WatchCharacter(char, plr)
-		end))
+		local function bind(char) task.spawn(addKillerChar, char, plr) end
+		if plr.Character then bind(plr.Character) end
+		track(plr.CharacterAdded:Connect(bind))
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do CheckPlayerParry(plr) end
 	track(Players.PlayerAdded:Connect(CheckPlayerParry))
 
-	-- ===== RING VISUAL (FREE: cincin polos, VIP: ring modern) =====
-	local ringModel, ringRoot, ringTier, ringBuiltR = nil, nil, nil, 0
-	local ringBaseSegs, ringGlowSegs, ringSpinArcs, ringSpinDots = {}, {}, {}, {}
-	local ringT = 0
-	local ringColorAt = 0
-
-	local function ringColor(h, sat, val)
-		return Color3.fromHSV((h % 1 + 1) % 1, sat or 0.65, val or 1)
-	end
-
-	local function newRingPart(anchorOn, parent)
-		local pt = Instance.new("Part")
-		pt.Anchored = (anchorOn == true)
-		pt.CanCollide = false
-		pt.CanQuery = false
-		pt.CanTouch = false
-		pt.Massless = true
-		pt.CastShadow = false
-		pt.Material = Enum.Material.Neon
-		pt.TopSurface = Enum.SurfaceType.Smooth
-		pt.BottomSurface = Enum.SurfaceType.Smooth
-		pt.Size = Vector3.new(0.1, 0.08, 0.1)
-		pt.Parent = parent
-		return pt
-	end
-
-	local function segLocalCF(angle, radius, height)
-		local pos = Vector3.new(math.cos(angle) * radius, height or 0, math.sin(angle) * radius)
-		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
-		return CFrame.new(pos, pos + tangent)
-	end
-
-	local function addRingSeg(store, rootCF, parent, angle, radius, width, height, segLen, color, transparency, doWeld)
-		local pt = newRingPart(not doWeld, parent)
-		pt.Color = color
-		pt.Transparency = transparency
-		pt.Size = Vector3.new(width, height, segLen)
-		pt.CFrame = rootCF * segLocalCF(angle, radius, 0)
-		if doWeld then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = ringRoot
-			weld.Part1 = pt
-			weld.Parent = pt
+	-- pemindai ringan: kenali killer yang baru masuk / peran yang baru di-set,
+	-- dan tangkap serangan yang sudah berjalan
+	task.spawn(function()
+		while API.Alive do
+			if API.Enabled then
+				pcall(function()
+					local plrs = Players:GetPlayers()
+					for i = 1, #plrs do
+						local plr = plrs[i]
+						if plr ~= LP and plr.Character then addKillerChar(plr.Character, plr) end
+					end
+					local kf = workspace:FindFirstChild("Killers")
+					if kf then
+						for _, d in ipairs(kf:GetChildren()) do
+							if d:IsA("Model") then addKillerChar(d, nil) end
+						end
+					end
+					local myChar = LP.Character
+					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+					if myRoot then
+						for char in pairs(watchedChars) do
+							if char.Parent then
+								local kRoot = char:FindFirstChild("HumanoidRootPart")
+								if kRoot then
+									local hum = char:FindFirstChildOfClass("Humanoid")
+									local anim = hum and hum:FindFirstChildOfClass("Animator")
+									if anim then
+										for _, t in ipairs(anim:GetPlayingAnimationTracks()) do
+											local isPlay, tp = readTrack(t)
+											if isPlay and tp < 0.3 then
+												local id = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
+												if IsAttackAnim(id) then
+													DBG.LastAnimId = id
+													DBG.LastAnimAt = os.clock()
+													DBG.SeenAnims[id] = true
+													monitorAttack(char, t)
+												end
+											end
+										end
+									end
+								end
+							end
+						end
+					end
+				end)
+			end
+			task.wait(0.15)
 		end
-		store[#store + 1] = { part = pt, angle = angle, radius = radius, width = width, height = height, len = segLen, index = #store + 1 }
-		return pt
-	end
+	end)
+
+	-- pre-equip dagger selama Auto Parry ON supaya parry tidak telat karena equip
+	task.spawn(function()
+		while API.Alive do
+			if API.Enabled then
+				pcall(function()
+					local char = LP.Character
+					local hum = char and char:FindFirstChildOfClass("Humanoid")
+					if char and hum and hum.Health > 0 then
+						local dagger = findParryTool(char)
+						if dagger and dagger:IsA("Tool") and dagger.Parent ~= char then
+							pcall(function() hum:EquipTool(dagger) end)
+							if dagger.Parent ~= char then
+								pcall(function() dagger.Parent = char end)
+							end
+						end
+					end
+				end)
+			end
+			task.wait(0.25)
+		end
+	end)
+
+	-- ===== RING VISUAL: adornment tipis, tanpa Part, cukup ubah CFrame per frame =====
+	local RING_NAME = "HanxAutoParryRing"
+	local RING_Y = -2.55
+	local RING_WIDTH = 0.12
+	local ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
+	local ringT = 0
 
 	local function hideRing()
-		if ringModel then
-			pcall(function() ringModel:Destroy() end)
+		if ringFolder then
+			pcall(function() ringFolder:Destroy() end)
 		end
-		ringModel, ringRoot, ringTier, ringBuiltR = nil, nil, nil, 0
-		ringBaseSegs, ringGlowSegs, ringSpinArcs, ringSpinDots = {}, {}, {}, {}
+		ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
 	end
 
-	local function buildRing(tier, radius)
+	local function newRing(name, color, transparency, angle)
+		local ad = Instance.new("CylinderHandleAdornment")
+		ad.Name = name
+		ad.Adornee = workspace.Terrain
+		ad.Color3 = color
+		ad.Transparency = transparency
+		ad.Angle = angle
+		ad.Height = 0.04
+		ad.ZIndex = 1
+		ad.Parent = ringFolder
+		return ad
+	end
+
+	local function buildRing()
 		hideRing()
-		local model = Instance.new("Model")
-		model.Name = "HanxAutoParryRing"
-		model.Parent = workspace
-		local root = Instance.new("Part")
-		root.Name = "RingRoot"
-		root.Anchored = true
-		root.CanCollide = false
-		root.CanQuery = false
-		root.CanTouch = false
-		root.Transparency = 1
-		root.Size = Vector3.new(0.2, 0.2, 0.2)
-		root.Parent = model
-		model.PrimaryPart = root
-		ringModel, ringRoot, ringTier, ringBuiltR = model, root, tier, radius
-		local rootCF = CFrame.new(0, 0, 0)
+		ringFolder = Instance.new("Folder")
+		ringFolder.Name = RING_NAME
+		ringFolder.Parent = workspace.CurrentCamera
+		ringBase = newRing("Base", Color3.fromRGB(150, 240, 255), 0.6, 360)
+		ringArc = newRing("Arc", Color3.fromRGB(90, 240, 255), 0, 85)
+		ringArc2 = newRing("Arc2", Color3.fromRGB(180, 130, 255), 0, 85)
+		ringGlow = newRing("Glow", Color3.fromRGB(120, 180, 255), 0.82, 360)
+	end
 
-		if tier == "free" then
-			-- [RING ENTENG] FREE: cincin polos tipis, 16 potong saja (dulu 28).
-			local n = 16
-			local len = 2 * radius * math.sin(math.pi / n) * 1.08
-			for i = 1, n do
-				local a = (i - 0.5) * (2 * math.pi / n)
-				addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.13, 0.07, len, Color3.fromRGB(185, 155, 255), 0.32, true)
-			end
-			return
-		end
-
-		-- [RING ENTENG] VIP: ring berlapis + animasi berputar, tapi jumlah part
-		-- dipangkas jauh (dulu 92 part, sekarang 20 + 10 + 9 + 4 = 43 part).
-		-- Tampilan VIP tetap beda dari FREE: warna gradient jalan, glow berdenyut,
-		-- dua busur berputar berlawanan arah, dan titik cahaya mengorbit.
-		local nBase = 20
-		local lenBase = 2 * radius * math.sin(math.pi / nBase) * 1.07
-		for i = 1, nBase do
-			local a = (i - 0.5) * (2 * math.pi / nBase)
-			addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.22, 0.10, lenBase, ringColor(i / nBase), 0.05, true)
-		end
-
-		local rGlow = radius * 0.92
-		local nGlow = 10
-		local lenGlow = 2 * rGlow * math.sin(math.pi / nGlow) * 1.12
-		for i = 1, nGlow do
-			local a = (i - 0.5) * (2 * math.pi / nGlow)
-			addRingSeg(ringGlowSegs, rootCF, model, a, rGlow, 0.10, 0.07, lenGlow, Color3.fromRGB(220, 190, 255), 0.45, true)
-		end
-
-		-- dua busur berputar (anchored, di-update per frame; tiap busur 4-5 potong)
-		local arcDefs = {
-			{ arcs = 1, segs = 5, radius = radius * 1.09, span = 1.05, width = 0.26, len = radius * 0.20, speed = 1.6, color = Color3.fromRGB(150, 240, 255), transparency = 0.05 },
-			{ arcs = 1, segs = 4, radius = radius * 1.18, span = 0.85, width = 0.16, len = radius * 0.18, speed = -1.1, color = Color3.fromRGB(255, 140, 220), transparency = 0.15 },
-		}
-		for adIdx, ad in ipairs(arcDefs) do
-			local arcStart = (adIdx - 1) * math.pi
-			for j = 1, ad.segs do
-				local pt = newRingPart(true, model)
-				pt.Color = ad.color
-				pt.Transparency = ad.transparency
-				pt.Size = Vector3.new(ad.width, 0.09, ad.len)
-				ringSpinArcs[#ringSpinArcs + 1] = {
-					part = pt,
-					base = arcStart + (j - 1) * ad.span / ad.segs,
-					radius = ad.radius,
-					speed = ad.speed,
-				}
-			end
-		end
-
-		-- titik cahaya berputar arah berlawanan (4 titik)
-		local rDot = radius * 0.86
-		for k = 1, 4 do
-			local pt = newRingPart(true, model)
-			pt.Color = Color3.fromRGB(255, 255, 255)
-			pt.Transparency = 0.1
-			pt.Size = Vector3.new(0.18, 0.18, 0.18)
-			ringSpinDots[#ringSpinDots + 1] = { part = pt, base = (k - 1) * (2 * math.pi / 4), radius = rDot, speed = 2.2 }
-		end
+	local function setRing(ad, cf, radius, width)
+		ad.Radius = radius
+		ad.InnerRadius = math.max(0, radius - (width or RING_WIDTH))
+		ad.CFrame = cf
 	end
 
 	local function updateRingVisual(dt)
 		local tier = activeTier()
-		if not tier or not API.Enabled then
-			if ringModel then hideRing() end
-			return
-		end
 		local char = LP.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (hrp and hum and hum.Health > 0) then
-			if ringModel then hideRing() end
+		if not (tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0) then
+			if ringFolder then hideRing() end
 			return
 		end
-		local cfgTier = T[tier]
-		local wantR = math.clamp((cfgTier and cfgTier.Range or 5) + pingBonus(), 2, 34)
-		if ringTier ~= tier or not ringModel or not ringModel.Parent or math.abs(wantR - ringBuiltR) > 0.6 then
-			buildRing(tier, wantR)
-		end
-		if not ringModel or not ringRoot then return end
-		local center = hrp.Position + Vector3.new(0, -2.55, 0)
-		local centerCF = CFrame.new(center)
-		ringRoot.CFrame = centerCF
-
-		if tier == "vip" then
-			ringT = ringT + dt
-			-- warna gradient berjalan
-			if os.clock() - ringColorAt > 0.12 then
-				ringColorAt = os.clock()
-				local n = #ringBaseSegs
-				for i = 1, n do
-					local seg = ringBaseSegs[i]
-					if seg and seg.part and seg.part.Parent then
-						seg.part.Color = ringColor((i / n) + ringT * 0.12, 0.62, 1)
-					end
-				end
-				local pulse = 0.42 + 0.18 * math.sin(ringT * 3.2)
-				for i = 1, #ringGlowSegs do
-					local seg = ringGlowSegs[i]
-					if seg and seg.part and seg.part.Parent then
-						seg.part.Transparency = pulse
-					end
-				end
-			end
-			-- arc berputar
-			for _, arc in ipairs(ringSpinArcs) do
-				local pt = arc.part
-				if pt and pt.Parent then
-					local a = arc.base + ringT * arc.speed
-					pt.CFrame = centerCF * segLocalCF(a, arc.radius, 0.02)
-				end
-			end
-			for _, dot in ipairs(ringSpinDots) do
-				local pt = dot.part
-				if pt and pt.Parent then
-					local a = dot.base - ringT * dot.speed
-					local pos = Vector3.new(math.cos(a) * dot.radius, 0.06, math.sin(a) * dot.radius)
-					pt.CFrame = centerCF * CFrame.new(pos)
-				end
-			end
+		if not (ringFolder and ringFolder.Parent) then buildRing() end
+		local radius = math.clamp(T[tier].Range, 2, 34)
+		local center = CFrame.new(hrp.Position + Vector3.new(0, RING_Y, 0))
+		-- sumbu silinder adornment = Z, diputar supaya rebah di lantai
+		local flat = CFrame.Angles(math.rad(90), 0, 0)
+		setRing(ringBase, center * flat, radius)
+		local vip = tier == "vip"
+		ringArc.Visible, ringArc2.Visible, ringGlow.Visible = vip, vip, vip
+		if vip then
+			ringT = (ringT + dt) % (math.pi * 20)
+			local spin = ringT * 1.6
+			setRing(ringArc, center * CFrame.Angles(0, spin, 0) * flat, radius + 0.02, 0.22)
+			setRing(ringArc2, center * CFrame.Angles(0, spin + math.pi, 0) * flat, radius + 0.02, 0.22)
+			setRing(ringGlow, center * flat, radius - 0.15, 0.7)
+			ringGlow.Transparency = 0.83 + 0.07 * math.sin(ringT * 2.4)
 		end
 	end
 
-	local ringVisAcc, ringVisAt = 0, 0
 	track(RunService.RenderStepped:Connect(function(dt)
 		if not API.Alive then return end
-		-- [FIX LAG] Visual ring cukup 30 fps (15 fps saat SlowMode), gerak tetap mulus.
-		local nowVis = os.clock()
-		ringVisAcc += (dt or 0.016)
-		local minVisStep = FeatureState.SlowMode and 0.09 or 0.033
-		if (nowVis - ringVisAt) < minVisStep then return end
-		ringVisAt = nowVis
-		local stepDt = math.min(ringVisAcc, 0.1)
-		ringVisAcc = 0
-		local ok = pcall(updateRingVisual, stepDt)
+		local ok, err = pcall(updateRingVisual, dt or 0.016)
 		if not ok then
+			DBG.LastErr = "ring: " .. tostring(err)
 			pcall(hideRing)
 		end
 	end))
@@ -14223,17 +18147,92 @@ HanxAutoParry = (function()
 		API.VipOn = (v == true)
 		API.Refresh()
 	end
-	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 5, 1, 15) end
+	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 9, 1, 30) end
 	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetRing(v) API.RingOn = (v == true) end
+	function API.SetFreeRangeAuto(v) T.free.RangeAuto = (v == true) end
+	function API.SetFreeTimingAuto(v) T.free.TimingAuto = (v == true) end
+	function API.SetVipRangeAuto(v) T.vip.RangeAuto = (v == true) end
+	function API.SetVipTimingAuto(v) T.vip.TimingAuto = (v == true) end
+	function API.SetVipMode(m) if VIP_MODES[m] then T.vip.Mode = m end end
 	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
 	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
-	function API.SetVipHitbox(v) T.vip.Hitbox = (v == true) end
+	function API.SetVipHitbox(v) T.vip.Hitbox = (v == true); T.free.Hitbox = T.vip.Hitbox end
 	function API.SetVipPing(ms) T.vip.PingExtraMs = math.clamp(tonumber(ms) or 0, 0, 150) end
 	function API.GetClientCount()
 		return #cachedParryControllers
 	end
 	function API.GetTier()
 		return activeTier()
+	end
+	function API.GetFreeConfig()
+		return T.free.Range, T.free.TimingMs
+	end
+	function API.GetVipMode() return T.vip.Mode end
+	function API.NextVipMode()
+		local at = table.find(VIP_MODE_ORDER, T.vip.Mode) or 1
+		T.vip.Mode = VIP_MODE_ORDER[at % #VIP_MODE_ORDER + 1]
+		return T.vip.Mode
+	end
+	function API.GetVipConfig()
+		return T.vip.Range, T.vip.TimingMs, T.vip.Hitbox, T.vip.PingExtraMs
+	end
+	function API.GetDebug()
+		local pending = 0
+		for _ in pairs(pendingTracks) do pending = pending + 1 end
+		local watched = 0
+		for ch in pairs(watchedChars) do
+			if ch.Parent then watched = watched + 1 end
+		end
+		local daggerOn = false
+		local char = LP.Character
+		if char then
+			local d = findParryTool(char)
+			daggerOn = (d ~= nil and d.Parent == char)
+		end
+		local now = os.clock()
+		return {
+			enabled = API.Enabled,
+			tier = activeTier(),
+			pingMs = net.srtt * 1000,
+			jitterMs = net.jitter * 1000,
+			compMs = pingEff() * 1000,
+			rangeBonus = DBG.RangeBonus or 0,
+			signal = signalState(net.srtt, net.jitter),
+			clients = #cachedParryControllers,
+			watched = watched,
+			pending = pending,
+			dagger = daggerOn,
+			lastAnim = DBG.LastAnimId,
+			lastAnimAgo = (DBG.LastAnimAt > 0) and (now - DBG.LastAnimAt) or -1,
+			lastSuccessAgo = (DBG.LastSuccessAt > 0) and (now - DBG.LastSuccessAt) or -1,
+			lastSuccessAnim = DBG.LastSuccessAnim,
+			lastSuccessTp = DBG.LastSuccessTp,
+			attempts = DBG.Attempts,
+			lastAttemptAgo = (DBG.LastAttemptAt > 0) and (now - DBG.LastAttemptAt) or -1,
+			lastErr = DBG.LastErr,
+			ctrlInfo = (function()
+				local c = cachedParryControllers[1]
+				if not c then return "none" end
+				local parts = {}
+				local function add(k, v) parts[#parts + 1] = k .. "=" .. tostring(v) end
+				pcall(function() add("Parry", type(c.Parry)) end)
+				pcall(function() add("CanUse", type(c.CanUse)) end)
+				pcall(function() add("cd", c.isParryOnCooldown) end)
+				pcall(function() add("res", c.isParryResolving) end)
+				pcall(function() add("tool", rawget(c, "tool") ~= nil) end)
+				pcall(function() add("char", rawget(c, "character") == LP.Character) end)
+				pcall(function() add("pe", rawget(c, "parryEvent") and rawget(c, "parryEvent").Name or "nil") end)
+				pcall(function() add("eq", tostring(LP:GetAttribute("EquippedItem"))) end)
+				return table.concat(parts, " ")
+			end)(),
+			animIds = (function()
+				local list = {}
+				for id in pairs(DBG.SeenAnims) do if not string.find(id, "skip", 1, true) then list[#list + 1] = id end end
+				table.sort(list)
+				return table.concat(list, ", ")
+			end)(),
+		}
 	end
 	function API.Destroy()
 		API.Alive = false
@@ -14552,13 +18551,23 @@ HanxFakePerks = (function()
 				API.WasFalling = false
 				API.FallStart = 0
 				API.FallY = 0
+				local landingStates = {
+					[Enum.HumanoidStateType.Landed] = true,
+					[Enum.HumanoidStateType.Running] = true,
+				}
+				local fallCancelStates = {
+					[Enum.HumanoidStateType.Swimming] = true,
+					[Enum.HumanoidStateType.Climbing] = true,
+					[Enum.HumanoidStateType.Physics] = true,
+					[Enum.HumanoidStateType.Seated] = true,
+				}
 				addConn(name, hum.StateChanged:Connect(function(_, new)
 					if not API.On.PerfectLanding then return end
 					if new == Enum.HumanoidStateType.Freefall then
 						API.WasFalling = true
 						API.FallStart = tick()
 						API.FallY = root and root.Position.Y or 0
-					elseif API.WasFalling and (new == Enum.HumanoidStateType.Landed or new == Enum.HumanoidStateType.Running) then
+					elseif API.WasFalling and landingStates[new] then
 						API.WasFalling = false
 						if API.IsVaultNow() then return end
 						if tick() - (API.FallStart or 0) < (API.MinFallTime or 0.25) then return end
@@ -14567,7 +18576,7 @@ HanxFakePerks = (function()
 							if drop < (API.MinFallDrop or 3) then return end
 						end
 						tryBuff("PerfectLanding", 5.6, 3)
-					elseif API.WasFalling and (new == Enum.HumanoidStateType.Swimming or new == Enum.HumanoidStateType.Climbing or new == Enum.HumanoidStateType.Physics or new == Enum.HumanoidStateType.Seated) then
+					elseif API.WasFalling and fallCancelStates[new] then
 						API.WasFalling = false
 					end
 				end))
@@ -15537,7 +19546,7 @@ HanxKillerTools = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, 0, 0, 20)
 				lbl.LayoutOrder = order
-				lbl.Text = "Tidak ada survivor."
+				lbl.Text = "No survivors."
 				lbl.TextColor3 = Color3.fromRGB(160, 162, 170)
 				lbl.TextSize = 11
 				lbl.Font = Enum.Font.Gotham
@@ -17204,6 +21213,1052 @@ HanxAutoDodge = (function()
 end)()
 
 -- ============================================================================
+-- -- INVISIBLE GHOST (VIP) — sembunyi bawah tanah + ghost clone, tanpa floating GUI --
+-- ============================================================================
+HanxInvisible = (function()
+	local genv = (typeof(getgenv) == "function" and getgenv()) or _G
+	if genv.HanxInvisible and genv.HanxInvisible.Destroy then
+		pcall(genv.HanxInvisible.Destroy)
+	end
+	local S = {
+		Master = false,
+		Active = false,
+		Under = false,
+		Busy = false,
+		Depth = 2.4,
+		StandH = 3,
+		Ghost = true,
+		Lock = false,
+		CloneAlpha = 0.55,
+		OutlineColor = Color3.fromRGB(130, 228, 255),
+		FillColor = Color3.fromRGB(36, 160, 255),
+		CloneSpeed = 1.1,
+	}
+	local API = {}
+	genv.HanxInvisible = API
+	SharedEnv.HanxInvisible = API
+
+	local conns = {}
+	local CAM_PRE, CAM_POST = "HanxInvPre", "HanxInvPost"
+	local ANIMS = {
+		R15 = { idle = "rbxassetid://507766388", walk = "rbxassetid://507777826" },
+		R6 = { idle = "rbxassetid://180435571", walk = "rbxassetid://180426354" },
+	}
+	local cloneModel
+	local realChar, saved
+	local surfPos, surfYaw, surfY = Vector3.zero, 0, 0
+	local noclipConn, frameConn
+	local tracks, animName, animSpeed, controls
+	local idleTime = 0
+	local SINK_DEPTH = 2.4
+	local ANIM_DELAY = 0.1
+	local FLOW_ANIM = "rbxassetid://126526181422628"
+	local CORE_PARTS = { HumanoidRootPart = true, Torso = true, UpperTorso = true, LowerTorso = true, Head = true }
+	local animTrack, lockConn
+	local savedHipHeight, savedMovement, lockedCFrame
+	local bodyLocked, diveToken, baseSpeed = false, 0, 16
+	local cloneOrig = setmetatable({}, { __mode = "k" })
+
+	local function uiRefresh()
+		if API.OnChange then pcall(API.OnChange, S.Master) end
+	end
+
+	local function fillExclusions(list)
+		table.clear(list)
+		if realChar then list[#list + 1] = realChar end
+		if cloneModel then list[#list + 1] = cloneModel end
+		for _, pl in ipairs(Players:GetPlayers()) do
+			if pl.Character then list[#list + 1] = pl.Character end
+		end
+		return list
+	end
+
+	local function groundAt(x, z, fromY, rp, ex)
+		rp.FilterDescendantsInstances = fillExclusions(ex)
+		for _ = 1, 5 do
+			local hit = workspace:Raycast(Vector3.new(x, fromY, z), Vector3.new(0, -16, 0), rp)
+			if not hit then return nil end
+			if hit.Instance.CanCollide and hit.Normal.Y > 0.3 then return hit.Position.Y end
+			ex[#ex + 1] = hit.Instance
+			rp.FilterDescendantsInstances = ex
+		end
+		return nil
+	end
+
+	local function wallFilter(pos, vel, rp, ex)
+		local flat = Vector3.new(vel.X, 0, vel.Z)
+		local mag = flat.Magnitude
+		if mag < 0.05 then return vel end
+		local reach = 1.6 + mag * 0.08
+		local out = flat
+		for _ = 1, 2 do
+			local blocked = false
+			local d = out.Magnitude > 0.05 and out.Unit or flat.Unit
+			local sd = Vector3.new(-d.Z, 0, d.X)
+			for _, h in ipairs({ -0.5, 1.5 }) do
+				for _, o in ipairs({ 0, 0.9, -0.9 }) do
+					local origin = pos + Vector3.new(0, h, 0) + sd * o
+					local list = {}
+					for _, obj in ipairs(fillExclusions(ex)) do list[#list + 1] = obj end
+					rp.FilterDescendantsInstances = list
+					local hit
+					for _ = 1, 4 do
+						hit = workspace:Raycast(origin, d * reach, rp)
+						if hit and not hit.Instance.CanCollide then
+							list[#list + 1] = hit.Instance
+							rp.FilterDescendantsInstances = list
+							hit = nil
+						else
+							break
+						end
+					end
+					if hit and math.abs(hit.Normal.Y) < 0.7 then
+						local n = Vector3.new(hit.Normal.X, 0, hit.Normal.Z)
+						if n.Magnitude > 0.01 then
+							n = n.Unit
+							local into = out:Dot(n)
+							if into < 0 then out = out - n * into end
+							blocked = true
+						end
+					end
+				end
+			end
+			if not blocked then break end
+		end
+		return Vector3.new(out.X, vel.Y, out.Z)
+	end
+
+	local function flatDir(v)
+		local f = Vector3.new(v.X, 0, v.Z)
+		if f.Magnitude > 0.001 then return f.Unit end
+		return nil
+	end
+
+	local function moveDirection(humanoid)
+		local md = humanoid and humanoid.MoveDirection
+		if typeof(md) == "Vector3" then
+			local flat = Vector3.new(md.X, 0, md.Z)
+			if flat.Magnitude > 0.05 then return flat.Unit end
+		end
+		if not controls then
+			local scripts = LocalPlayer:FindFirstChild("PlayerScripts")
+			local ms = scripts and scripts:FindFirstChild("PlayerModule")
+			if ms then
+				local ok, module = pcall(require, ms)
+				if ok and type(module) == "table" and type(module.GetControls) == "function" then
+					local ok2, c = pcall(module.GetControls, module)
+					if ok2 then controls = c end
+				end
+			end
+		end
+		local cam = workspace.CurrentCamera
+		local look = cam and flatDir(cam.CFrame.LookVector) or Vector3.new(0, 0, -1)
+		local right = cam and flatDir(cam.CFrame.RightVector) or Vector3.new(1, 0, 0)
+		local raw
+		if controls then pcall(function() raw = controls:GetMoveVector() end) end
+		if typeof(raw) == "Vector3" and raw.Magnitude > 0.05 then
+			local w = right * raw.X - look * raw.Z
+			if w.Magnitude > 1 then w = w.Unit end
+			return w
+		end
+		local m = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then m = m + look end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then m = m - look end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then m = m + right end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then m = m - right end
+		if m.Magnitude > 1 then return m.Unit end
+		return m
+	end
+
+	local function unbindCamera()
+		pcall(function() RunService:UnbindFromRenderStep(CAM_PRE) end)
+		pcall(function() RunService:UnbindFromRenderStep(CAM_POST) end)
+	end
+
+	local function lockCamera(clone)
+		unbindCamera()
+		local part = clone:FindFirstChild("Head") or clone:FindFirstChild("HumanoidRootPart")
+		if not part then return end
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = part
+		end
+		local function keep()
+			if not S.Under or not part.Parent then return end
+			local c = workspace.CurrentCamera
+			if c and c.CameraSubject ~= part then
+				c.CameraType = Enum.CameraType.Custom
+				c.CameraSubject = part
+			end
+		end
+		RunService:BindToRenderStep(CAM_PRE, Enum.RenderPriority.Camera.Value - 1, keep)
+		RunService:BindToRenderStep(CAM_POST, Enum.RenderPriority.Camera.Value + 50, keep)
+	end
+
+	local function restoreCamera(char)
+		unbindCamera()
+		local function apply()
+			local cam = workspace.CurrentCamera
+			if not cam then return end
+			local c = (char and char.Parent) and char or LocalPlayer.Character
+			local hum = c and c:FindFirstChildOfClass("Humanoid")
+			if hum then
+				cam.CameraType = Enum.CameraType.Custom
+				cam.CameraSubject = hum
+			end
+		end
+		apply()
+		task.defer(apply)
+		task.delay(0.12, apply)
+	end
+
+	local function destroyModels()
+		local c = cloneModel
+		cloneModel = nil
+		if c then pcall(function() c:Destroy() end) end
+		for _, o in ipairs(workspace:GetChildren()) do
+			if o:IsA("Model") and o.Name == LocalPlayer.Name .. "_InvClone" then
+				pcall(function() o:Destroy() end)
+			end
+		end
+	end
+
+	local function copyModel(char, name)
+		local prev = char.Archivable
+		char.Archivable = true
+		local m = char:Clone()
+		char.Archivable = prev
+		if not m then return nil end
+		m.Name = name
+		local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") or d:IsA("BillboardGui") or d:IsA("SurfaceGui")
+					or d:IsA("Sound") or d:IsA("ForceField") or d:IsA("Highlight") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = (d == root)
+				d.CanCollide = false
+				d.CanTouch = false
+				d.CanQuery = false
+				if d ~= root then d.Massless = true end
+				if d.Name == "HumanoidRootPart" then
+					d.Transparency = 1
+				end
+			end
+		end
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			hum.PlatformStand = true
+		end
+		m.Parent = workspace
+		return m
+	end
+
+	local function loadAnims(model)
+		local hum = model and model:FindFirstChildOfClass("Humanoid")
+		if not hum then return nil end
+		local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+		local ids = ANIMS[hum.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15"]
+		local t = {}
+		for k, id in pairs(ids) do
+			local a = Instance.new("Animation")
+			a.AnimationId = id
+			local ok, tr = pcall(function() return animator:LoadAnimation(a) end)
+			if ok and tr then
+				tr.Looped = true
+				tr.Priority = Enum.AnimationPriority.Action
+				t[k] = tr
+			end
+		end
+		return t
+	end
+
+	local function play(name, speed)
+		if not tracks then return end
+		if animName ~= name then
+			for k, t in pairs(tracks) do
+				if k ~= name and t.IsPlaying then pcall(function() t:Stop(0.18) end) end
+			end
+			if tracks[name] then pcall(function() tracks[name]:Play(0.18) end) end
+			animName = name
+			animSpeed = nil
+		end
+		if speed and tracks[name] and (animSpeed == nil or math.abs(animSpeed - speed) > 0.03) then
+			animSpeed = speed
+			pcall(function() tracks[name]:AdjustSpeed(speed) end)
+		end
+	end
+
+	local function setNoclip(char, on)
+		if noclipConn then pcall(function() noclipConn:Disconnect() end) noclipConn = nil end
+		if on then
+			noclipConn = RunService.Stepped:Connect(function()
+				if not char or not char.Parent then return end
+				for _, p in ipairs(char:GetDescendants()) do
+					if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+				end
+			end)
+		elseif char and char.Parent then
+			for _, p in ipairs(char:GetDescendants()) do
+				if p:IsA("BasePart") and CORE_PARTS[p.Name] then p.CanCollide = true end
+			end
+		end
+	end
+
+	local function releaseBody()
+		bodyLocked = false
+		if frameConn then pcall(function() frameConn:Disconnect() end) frameConn = nil end
+		if lockConn then pcall(function() lockConn:Disconnect() end) lockConn = nil end
+		if animTrack then
+			pcall(function() animTrack:Stop(0.15) animTrack:Destroy() end)
+			animTrack = nil
+		end
+		if tracks then for _, t in pairs(tracks) do pcall(function() t:Stop(0) end) end end
+		tracks, animName, animSpeed = nil, nil, nil
+	end
+
+	local function restoreBody(char, hum, hrp)
+		if hrp and hrp.Parent then
+			hrp.Anchored = false
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+		end
+		if hum and hum.Parent and savedMovement then
+			hum.WalkSpeed = savedMovement.WalkSpeed
+			hum.JumpPower = savedMovement.JumpPower
+			hum.JumpHeight = savedMovement.JumpHeight
+			hum.AutoRotate = savedMovement.AutoRotate
+		end
+		savedMovement = nil
+		setNoclip(char, false)
+		local base = lockedCFrame
+		lockedCFrame = nil
+		if hum and hum.Parent and savedHipHeight ~= nil then hum.HipHeight = savedHipHeight end
+		savedHipHeight = nil
+		if hrp and hrp.Parent then
+			local origin = base or hrp.CFrame
+			hrp.CFrame = origin * CFrame.new(0, SINK_DEPTH + 0.3, 0)
+			local vel = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(vel.X, 0, vel.Z)
+		end
+	end
+
+	local function guardFall(char, cf)
+		task.spawn(function()
+			local t0 = os.clock()
+			while os.clock() - t0 < 1.0 do
+				RunService.Heartbeat:Wait()
+				if not char.Parent or S.Under then return end
+				local root = char:FindFirstChild("HumanoidRootPart")
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if not root then return end
+				if root.Anchored then root.Anchored = false end
+				if hum and hum.PlatformStand then hum.PlatformStand = false end
+				if root.Position.Y < cf.Position.Y - 2.5 and root.AssemblyLinearVelocity.Y < -6 then
+					root.CFrame = cf
+					root.AssemblyLinearVelocity = Vector3.zero
+				end
+			end
+		end)
+	end
+
+	-- Tampilan ghost: transparan biru + garis nyala, tanpa billboard/ikon melayang.
+	local function styleClone()
+		local m = cloneModel
+		if not m or not m.Parent then return end
+		local alpha = math.clamp(S.CloneAlpha, 0, 0.95)
+		for _, d in ipairs(m:GetDescendants()) do
+			local isPart = d:IsA("BasePart") and d.Name ~= "HumanoidRootPart"
+			if isPart or d:IsA("Decal") or d:IsA("Texture") then
+				if cloneOrig[d] == nil then cloneOrig[d] = d.Transparency end
+				local o = cloneOrig[d]
+				d.Transparency = S.Ghost and math.min(1, o + (1 - o) * alpha) or o
+			end
+		end
+		local hl = m:FindFirstChild("HanxGhostAura")
+		if S.Ghost then
+			if not hl then
+				hl = Instance.new("Highlight")
+				hl.Name = "HanxGhostAura"
+				hl.Adornee = m
+				hl.Parent = m
+			end
+			hl.FillColor = S.FillColor
+			hl.FillTransparency = math.clamp(0.5 + alpha * 0.3, 0.5, 0.9)
+			hl.OutlineColor = S.OutlineColor
+			hl.OutlineTransparency = 0.15
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		elseif hl then
+			hl:Destroy()
+		end
+	end
+
+	local dive, surface
+	dive = function()
+		if S.Under or S.Busy then return end
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or not hum or hum.Health <= 0 then return end
+		S.Busy = true
+		realChar = char
+		local rpG = RaycastParams.new()
+		rpG.FilterType = Enum.RaycastFilterType.Exclude
+		rpG.IgnoreWater = true
+		local rpW = RaycastParams.new()
+		rpW.FilterType = Enum.RaycastFilterType.Exclude
+		rpW.IgnoreWater = true
+		local ex = {}
+		local startCF = hrp.CFrame
+		local look = startCF.LookVector
+		surfYaw = math.atan2(-look.X, -look.Z)
+		local g0 = groundAt(startCF.Position.X, startCF.Position.Z, startCF.Position.Y + 1, rpG, ex)
+		S.StandH = g0 and math.clamp(startCF.Position.Y - g0, 2, 5) or 3
+		surfY = startCF.Position.Y
+		surfPos = Vector3.new(startCF.Position.X, surfY, startCF.Position.Z)
+		cloneModel = copyModel(char, LocalPlayer.Name .. "_InvClone")
+		if not cloneModel then
+			S.Busy = false
+			destroyModels()
+			return
+		end
+		styleClone()
+		local cr = cloneModel:FindFirstChild("HumanoidRootPart") or cloneModel.PrimaryPart
+		if cr then cr.CFrame = CFrame.new(surfPos) * CFrame.Angles(0, surfYaw, 0) end
+		tracks = loadAnims(cloneModel)
+		play("idle", 1)
+		S.Under = true
+		lockCamera(cloneModel)
+		diveToken = diveToken + 1
+		local myToken = diveToken
+		saved = { Tool = char:FindFirstChildOfClass("Tool") }
+		savedHipHeight = hum.HipHeight
+		savedMovement = {
+			WalkSpeed = hum.WalkSpeed,
+			JumpPower = hum.JumpPower,
+			JumpHeight = hum.JumpHeight,
+			AutoRotate = hum.AutoRotate,
+		}
+		baseSpeed = hum.WalkSpeed
+		pcall(function()
+			local animator = hum:FindFirstChildOfClass("Animator")
+			if animator then
+				local a = Instance.new("Animation")
+				a.AnimationId = FLOW_ANIM
+				animTrack = animator:LoadAnimation(a)
+				animTrack.Priority = Enum.AnimationPriority.Action4
+				animTrack.Looped = true
+			end
+		end)
+		setNoclip(char, true)
+		hum.HipHeight = savedHipHeight - SINK_DEPTH
+		hrp.CFrame = hrp.CFrame * CFrame.new(0, -SINK_DEPTH, 0)
+		do
+			local v = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+		end
+		local vel = Vector3.zero
+		local yaw = surfYaw
+		local scanAcc = 0
+		local groundTargetY = nil
+		local function lockCF()
+			return CFrame.new(surfPos.X, surfPos.Y - SINK_DEPTH, surfPos.Z) * CFrame.Angles(0, yaw, 0)
+		end
+		task.spawn(function()
+			task.wait(ANIM_DELAY)
+			if not S.Under or myToken ~= diveToken or not char.Parent or not hrp.Parent then return end
+			if animTrack then animTrack:Play(0.15) end
+			hum.WalkSpeed = 0
+			hum.JumpPower = 0
+			hum.JumpHeight = 0
+			hum.AutoRotate = false
+			lockedCFrame = lockCF()
+			hrp.CFrame = lockedCFrame
+			hrp.Anchored = false
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			bodyLocked = true
+			lockConn = RunService.Heartbeat:Connect(function()
+				if not S.Under or not char.Parent then return end
+				if hum.Parent then
+					hum.WalkSpeed = 0
+					hum.JumpPower = 0
+					hum.JumpHeight = 0
+					hum.AutoRotate = false
+				end
+				if hrp.Parent and lockedCFrame then
+					hrp.Anchored = false
+					hrp.CFrame = lockedCFrame
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					hrp.AssemblyAngularVelocity = Vector3.zero
+				end
+			end)
+		end)
+		frameConn = RunService.RenderStepped:Connect(function(dt)
+			if not S.Under or not char.Parent then return end
+			local cr2 = cloneModel and cloneModel.Parent and (cloneModel:FindFirstChild("HumanoidRootPart") or cloneModel.PrimaryPart)
+			if not cr2 then return end
+			local md = S.Lock and Vector3.zero or moveDirection(hum)
+			local speed = math.clamp(baseSpeed * S.CloneSpeed, 4, 90)
+			local moving = md.Magnitude > 0.1
+			local target = moving and (md * speed) or Vector3.zero
+			vel = vel:Lerp(target, 1 - math.exp(-dt * 16))
+			scanAcc = scanAcc + dt
+			if scanAcc >= 0.05 then
+				scanAcc = 0
+				if vel.Magnitude > 0.05 then
+					vel = wallFilter(Vector3.new(surfPos.X, surfY, surfPos.Z), vel, rpW, ex)
+				end
+				local gx, gz = surfPos.X + vel.X * 0.05, surfPos.Z + vel.Z * 0.05
+				local g = (not S.Lock) and groundAt(gx, gz, surfY + 1, rpG, ex) or nil
+				if moving and g then
+					local f = md.Unit
+					local gf = groundAt(gx + f.X * 1.5, gz + f.Z * 1.5, surfY + 1, rpG, ex)
+					if gf and gf > g and gf - g <= 2.5 then g = gf end
+				end
+				if g then groundTargetY = g + S.StandH end
+			end
+			local nx, nz = surfPos.X + vel.X * dt, surfPos.Z + vel.Z * dt
+			if groundTargetY and not S.Lock then
+				local diff = groundTargetY - surfY
+				local rate = diff > 0 and 18 or 40
+				surfY = surfY + math.clamp(diff * (1 - math.exp(-dt * 24)), -rate * dt, rate * dt)
+			end
+			surfPos = Vector3.new(nx, surfY, nz)
+			if moving then
+				local wanted = math.atan2(-md.X, -md.Z)
+				local delta = (wanted - yaw + math.pi) % (2 * math.pi) - math.pi
+				yaw = yaw + delta * (1 - math.exp(-dt * 12))
+			end
+			cr2.CFrame = CFrame.new(surfPos) * CFrame.Angles(0, yaw, 0)
+			local wantAnim = moving and "walk" or "idle"
+			local wantSpeed = moving and math.clamp(speed / 16, 0.7, 2.4) or 1
+			play(wantAnim, wantSpeed)
+			if bodyLocked and hrp.Parent then
+				lockedCFrame = lockCF()
+				hrp.CFrame = lockedCFrame
+			end
+		end)
+		S.Busy = false
+		uiRefresh()
+	end
+
+	surface = function()
+		if not S.Under then return end
+		local char = realChar
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		S.Under = false
+		S.Busy = true
+		local sv = saved
+		releaseBody()
+		if char and char.Parent and hrp and hrp.Parent then
+			restoreBody(char, hum, hrp)
+			guardFall(char, hrp.CFrame)
+			local tool = sv and sv.Tool
+			if tool and tool.Parent == char and hum and hum.Parent then
+				task.delay(0.12, function()
+					if S.Under or not char.Parent or tool.Parent ~= char then return end
+					pcall(function() hum:UnequipTools() end)
+					task.wait(0.05)
+					if not S.Under and char.Parent and hum.Parent then
+						pcall(function() hum:EquipTool(tool) end)
+					end
+				end)
+			end
+		else
+			lockedCFrame, savedMovement, savedHipHeight = nil, nil, nil
+			setNoclip(nil, false)
+		end
+		S.Busy = false
+		destroyModels()
+		restoreCamera(char)
+		saved = nil
+		realChar = nil
+		uiRefresh()
+	end
+
+	local floatLastKey, updateFloatVisual
+
+	local function setMaster(on)
+		on = (on == true) and isVipUnlocked()
+		if S.Master == on then return end
+		S.Master = on
+		S.Active = false
+		idleTime = 0
+		if not on and S.Under then surface() end
+		FeatureState.InvisVipEnable = on
+		if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+		floatLastKey = nil
+		if updateFloatVisual then pcall(updateFloatVisual) end
+		uiRefresh()
+	end
+
+	local function setActive(on)
+		on = (on == true) and S.Master and isVipUnlocked()
+		if S.Active == on then return end
+		S.Active = on
+		idleTime = 0
+		if not on and S.Under then surface() end
+		floatLastKey = nil
+		if updateFloatVisual then pcall(updateFloatVisual) end
+		uiRefresh()
+	end
+
+	-- ===== FLOATING BUTTON MODERN (tap ON/OFF, drag sentuh + mouse, snap kiri/kanan) =====
+	local floatBtn, floatChip, floatStateLbl, floatDot, floatStroke, floatGrad, floatGlow
+	local floatConns = {}
+	local floatPos = nil
+	local FLOAT_W, FLOAT_H = 114, 46
+
+	local function viewportSize()
+		local cam = workspace.CurrentCamera
+		return (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+	end
+
+	local function clampFloatXY(x, y)
+		local vp = viewportSize()
+		local w = (floatBtn and floatBtn.AbsoluteSize.X > 0) and floatBtn.AbsoluteSize.X or FLOAT_W
+		local h = (floatBtn and floatBtn.AbsoluteSize.Y > 0) and floatBtn.AbsoluteSize.Y or FLOAT_H
+		local mx, top, mb = 8, 52, 8
+		local nx = math.clamp(x, mx, math.max(mx, vp.X - mx - w))
+		local ny = math.clamp(y, top, math.max(top, vp.Y - mb - h))
+		return nx, ny
+	end
+
+	updateFloatVisual = function()
+		if not floatBtn or not floatBtn.Parent then return end
+		local armed = (S.Master == true) and isVipUnlocked() and isTokenValid()
+		local active = (S.Active == true) or (S.Under == true)
+		local canShow = armed and (FeatureState.InvisFloat ~= false)
+		local key = tostring(canShow) .. "|" .. tostring(active)
+		if key == floatLastKey then return end
+		floatLastKey = key
+		floatBtn.Visible = canShow
+		if not canShow then return end
+		local vp = viewportSize()
+		if not floatPos then
+			local nx, ny = clampFloatXY(vp.X - 8 - FLOAT_W, math.floor(vp.Y * 0.62))
+			floatPos = Vector2.new(nx, ny)
+		end
+		local px, py = clampFloatXY(floatPos.X, floatPos.Y)
+		floatPos = Vector2.new(px, py)
+		floatBtn.Position = UDim2.fromOffset(math.floor(px + 0.5), math.floor(py + 0.5))
+		if active then
+			floatStateLbl.Text = "ON"
+			floatStateLbl.TextColor3 = Color3.fromRGB(120, 255, 205)
+			floatDot.BackgroundColor3 = Color3.fromRGB(70, 255, 175)
+			floatStroke.Color = Color3.fromRGB(70, 255, 185)
+			floatStroke.Transparency = 0.12
+			floatGlow.Color = Color3.fromRGB(40, 255, 180)
+			floatGlow.Transparency = 0.7
+			floatGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(13, 44, 44)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 28, 58)),
+			})
+			if floatChip then floatChip.BackgroundColor3 = Color3.fromRGB(22, 70, 66) end
+		else
+			floatStateLbl.Text = "OFF"
+			floatStateLbl.TextColor3 = Color3.fromRGB(190, 186, 220)
+			floatDot.BackgroundColor3 = Color3.fromRGB(110, 108, 140)
+			floatStroke.Color = Color3.fromRGB(150, 140, 220)
+			floatStroke.Transparency = 0.28
+			floatGlow.Color = Color3.fromRGB(140, 120, 230)
+			floatGlow.Transparency = 0.86
+			floatGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 22, 46)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 16, 34)),
+			})
+			if floatChip then floatChip.BackgroundColor3 = Color3.fromRGB(34, 30, 64) end
+		end
+	end
+
+	local function buildFloat()
+		local parentGui = GUIRefs and GUIRefs.ScreenGui
+		if not parentGui then return end
+		if floatBtn and floatBtn.Parent then return end
+
+		floatBtn = Instance.new("TextButton")
+		floatBtn.Name = "HanxInvisFloat"
+		floatBtn.AutoButtonColor = false
+		floatBtn.Text = ""
+		floatBtn.AnchorPoint = Vector2.new(0, 0)
+		floatBtn.Size = UDim2.fromOffset(FLOAT_W, FLOAT_H)
+		floatBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		floatBtn.BorderSizePixel = 0
+		floatBtn.Visible = false
+		floatBtn.ZIndex = 72
+		floatBtn.Parent = parentGui
+
+		local btnCorner = Instance.new("UICorner")
+		btnCorner.CornerRadius = UDim.new(1, 0)
+		btnCorner.Parent = floatBtn
+
+		floatGrad = Instance.new("UIGradient")
+		floatGrad.Rotation = 18
+		floatGrad.Color = ColorSequence.new(Color3.fromRGB(24, 22, 46))
+		floatGrad.Parent = floatBtn
+
+		floatStroke = Instance.new("UIStroke")
+		floatStroke.Color = Color3.fromRGB(150, 140, 220)
+		floatStroke.Thickness = 1.4
+		floatStroke.Transparency = 0.25
+		floatStroke.Parent = floatBtn
+
+		local glow = Instance.new("Frame")
+		glow.Name = "Glow"
+		glow.BackgroundTransparency = 1
+		glow.BorderSizePixel = 0
+		glow.AnchorPoint = Vector2.new(0, 0)
+		glow.Position = UDim2.fromOffset(-4, -4)
+		glow.Size = UDim2.new(1, 8, 1, 8)
+		glow.ZIndex = 71
+		glow.Parent = floatBtn
+		local glowCorner = Instance.new("UICorner")
+		glowCorner.CornerRadius = UDim.new(1, 0)
+		glowCorner.Parent = glow
+		floatGlow = Instance.new("UIStroke")
+		floatGlow.Color = Color3.fromRGB(140, 120, 230)
+		floatGlow.Thickness = 2.5
+		floatGlow.Transparency = 0.86
+		floatGlow.Parent = glow
+
+		local chip = Instance.new("Frame")
+		chip.Name = "IconChip"
+		chip.BackgroundColor3 = Color3.fromRGB(34, 30, 64)
+		chip.BorderSizePixel = 0
+		chip.Position = UDim2.fromOffset(6, 6)
+		chip.Size = UDim2.fromOffset(34, 34)
+		chip.ZIndex = 73
+		chip.Parent = floatBtn
+		local chipCorner = Instance.new("UICorner")
+		chipCorner.CornerRadius = UDim.new(0, 12)
+		chipCorner.Parent = chip
+		local chipStroke = Instance.new("UIStroke")
+		chipStroke.Color = Color3.fromRGB(140, 130, 210)
+		chipStroke.Thickness = 1
+		chipStroke.Transparency = 0.5
+		chipStroke.Parent = chip
+		floatChip = chip
+		if type(addIcon) == "function" then
+			local ic = addIcon(chip, "ghost", 19, Color3.fromRGB(240, 245, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			if ic then pcall(function() ic.ZIndex = 74 end) end
+		end
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Name = "Title"
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Position = UDim2.fromOffset(46, 6)
+		titleLbl.Size = UDim2.fromOffset(60, 12)
+		titleLbl.Text = "INVIS"
+		titleLbl.TextColor3 = Color3.fromRGB(214, 222, 244)
+		titleLbl.TextSize = fsz(8.5)
+		titleLbl.Font = Enum.Font.GothamBold
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.ZIndex = 73
+		titleLbl.Parent = floatBtn
+
+		floatStateLbl = Instance.new("TextLabel")
+		floatStateLbl.Name = "State"
+		floatStateLbl.BackgroundTransparency = 1
+		floatStateLbl.Position = UDim2.fromOffset(46, 19)
+		floatStateLbl.Size = UDim2.fromOffset(60, 16)
+		floatStateLbl.Text = "OFF"
+		floatStateLbl.TextColor3 = Color3.fromRGB(190, 186, 220)
+		floatStateLbl.TextSize = fsz(11)
+		floatStateLbl.Font = Enum.Font.GothamBlack
+		floatStateLbl.TextXAlignment = Enum.TextXAlignment.Left
+		floatStateLbl.ZIndex = 73
+		floatStateLbl.Parent = floatBtn
+
+		floatDot = Instance.new("Frame")
+		floatDot.Name = "Dot"
+		floatDot.AnchorPoint = Vector2.new(1, 0)
+		floatDot.Position = UDim2.new(1, -9, 0, 8)
+		floatDot.Size = UDim2.fromOffset(8, 8)
+		floatDot.BackgroundColor3 = Color3.fromRGB(110, 108, 140)
+		floatDot.BorderSizePixel = 0
+		floatDot.ZIndex = 74
+		floatDot.Parent = floatBtn
+		local dotCorner = Instance.new("UICorner")
+		dotCorner.CornerRadius = UDim.new(1, 0)
+		dotCorner.Parent = floatDot
+
+		local dragging, moved, startInput, startPos = false, false, Vector2.zero, Vector2.zero
+
+		floatConns[#floatConns + 1] = floatBtn.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				moved = false
+				startInput = Vector2.new(input.Position.X, input.Position.Y)
+				startPos = Vector2.new(floatBtn.Position.X.Offset, floatBtn.Position.Y.Offset)
+			end
+		end)
+
+		floatConns[#floatConns + 1] = UserInputService.InputChanged:Connect(function(input)
+			if not dragging then return end
+			if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			local cur = Vector2.new(input.Position.X, input.Position.Y)
+			local delta = cur - startInput
+			if not moved and delta.Magnitude > 8 then moved = true end
+			if moved then
+				local nx, ny = clampFloatXY(startPos.X + delta.X, startPos.Y + delta.Y)
+				floatPos = Vector2.new(nx, ny)
+				floatBtn.Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5))
+			end
+		end)
+
+		floatConns[#floatConns + 1] = UserInputService.InputEnded:Connect(function(input)
+			if not dragging then return end
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			local wasMoved = moved
+			dragging, moved = false, false
+			if wasMoved then
+				-- Snap ke kolom kiri/kanan terdekat (enak di HP).
+				local vp = viewportSize()
+				local w = (floatBtn.AbsoluteSize.X > 0) and floatBtn.AbsoluteSize.X or FLOAT_W
+				local margin = 8
+				local curX = floatBtn.Position.X.Offset
+				local curY = floatBtn.Position.Y.Offset
+				local tx = (curX + w * 0.5 < vp.X * 0.5) and margin or math.max(margin, vp.X - margin - w)
+				local nx, ny = clampFloatXY(tx, curY)
+				floatPos = Vector2.new(nx, ny)
+				pcall(function()
+					local tw = TweenService:Create(floatBtn, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5)),
+					})
+					tw:Play()
+				end)
+			else
+				if S.Master and isVipUnlocked() then
+					setActive(not S.Active)
+				end
+			end
+		end)
+
+		local cam = workspace.CurrentCamera
+		if cam then
+			floatConns[#floatConns + 1] = cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+				if not floatBtn or not floatBtn.Parent then return end
+				local vp = viewportSize()
+				local base = floatPos or Vector2.new(vp.X - 8 - FLOAT_W, math.floor(vp.Y * 0.62))
+				local nx, ny = clampFloatXY(base.X, base.Y)
+				floatPos = Vector2.new(nx, ny)
+				floatBtn.Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5))
+				floatLastKey = nil
+				updateFloatVisual()
+			end)
+		end
+	end
+
+	buildFloat()
+	conns[#conns + 1] = RunService.Heartbeat:Connect(function()
+		updateFloatVisual()
+	end)
+
+	conns[#conns + 1] = RunService.Heartbeat:Connect(function(dt)
+		local c = LocalPlayer.Character
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if S.Under and (not h or h.Health <= 0 or not realChar or not realChar.Parent) then
+			releaseBody()
+			S.Under = false
+			S.Busy = false
+			lockedCFrame, savedMovement, savedHipHeight = nil, nil, nil
+			setNoclip(nil, false)
+			destroyModels()
+			restoreCamera(LocalPlayer.Character)
+			saved, realChar = nil, nil
+			uiRefresh()
+			return
+		end
+		if not S.Active or S.Under or S.Busy then idleTime = 0 return end
+		local r = c and c:FindFirstChild("HumanoidRootPart")
+		if not h or not r or h.Health <= 0 then idleTime = 0 return end
+		local airborne = h.FloorMaterial == Enum.Material.Air or h.Sit
+		if not airborne then dive() end
+	end)
+
+	API.Destroy = function()
+		S.Master = false
+		API.OnChange = nil
+		pcall(function() if S.Under then surface() end end)
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+		table.clear(conns)
+		for _, c in ipairs(floatConns) do pcall(function() c:Disconnect() end) end
+		table.clear(floatConns)
+		if floatBtn then pcall(function() floatBtn:Destroy() end) floatBtn = nil end
+		unbindCamera()
+		destroyModels()
+		restoreCamera(LocalPlayer.Character)
+		genv.HanxInvisible = nil
+		if SharedEnv.HanxInvisible == API then SharedEnv.HanxInvisible = nil end
+	end
+	API.RefreshFloat = function()
+		floatLastKey = nil
+		pcall(updateFloatVisual)
+	end
+	API.Set = function(v) setMaster(v == true) end
+	API.SetActive = function(v) setActive(v == true) end
+	-- [SATU WARNA] Fill + outline diambil dari satu warna yang sama (outline lebih terang).
+	API.SetColor = function(c)
+		if typeof(c) == "Color3" then
+			S.FillColor = c
+			S.OutlineColor = Color3.new(
+				math.clamp(c.R + (1 - c.R) * 0.45, 0, 1),
+				math.clamp(c.G + (1 - c.G) * 0.45, 0, 1),
+				math.clamp(c.B + (1 - c.B) * 0.45, 0, 1)
+			)
+			pcall(styleClone)
+		end
+	end
+	API.SetFillColor = function(c)
+		if typeof(c) == "Color3" then
+			S.FillColor = c
+			pcall(styleClone)
+		end
+	end
+	API.SetOutlineColor = function(c)
+		if typeof(c) == "Color3" then
+			S.OutlineColor = c
+			pcall(styleClone)
+		end
+	end
+	API.SetGhost = function(v)
+		S.Ghost = (v == true)
+		pcall(styleClone)
+	end
+	API.SetAlpha = function(v)
+		S.CloneAlpha = math.clamp(tonumber(v) or 0.55, 0, 0.95)
+		pcall(styleClone)
+	end
+	API.SetSpeed = function(v)
+		S.CloneSpeed = math.clamp(tonumber(v) or 1.1, 1.0, 2.0)
+	end
+	API.SetLock = function(v)
+		S.Lock = (v == true)
+	end
+	API.State = S
+	API.ApplyLook = function() pcall(styleClone) end
+	genv.HanxInvisible = API
+	return API
+end)()
+
+Callbacks["Survivor / InvisVip"] = function(v)
+	FeatureState.InvisVipEnable = (v == true) and isVipUnlocked()
+	if HanxInvisible then HanxInvisible.Set(FeatureState.InvisVipEnable == true) end
+end
+Callbacks["Survivor / InvisGhost"] = function(v)
+	FeatureState.InvisGhost = (v == true)
+	if HanxInvisible then HanxInvisible.SetGhost(FeatureState.InvisGhost) end
+end
+Callbacks["Survivor / InvisAlpha"] = function(v)
+	FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(v) or 55) + 0.5), 0, 90)
+	if HanxInvisible then HanxInvisible.SetAlpha(FeatureState.InvisAlpha / 100) end
+end
+Callbacks["Survivor / InvisSpeed"] = function(v)
+	FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(v) or 110) + 0.5), 100, 200)
+	if HanxInvisible then HanxInvisible.SetSpeed(FeatureState.InvisSpeed / 100) end
+end
+Callbacks["Survivor / InvisColor"] = function(c)
+	if typeof(c) == "Color3" and HanxInvisible then
+		if HanxInvisible.SetColor then HanxInvisible.SetColor(c) end
+	end
+end
+Callbacks["Survivor / InvisLock"] = function(v)
+	FeatureState.InvisLock = (v == true)
+	if HanxInvisible then HanxInvisible.SetLock(FeatureState.InvisLock) end
+end
+
+table.insert(TOFDowngradeHooks, function()
+	FeatureState.InvisVipEnable = false
+	if HanxInvisible then pcall(HanxInvisible.Set, false) end
+end)
+table.insert(TOFCleanupHooks, function()
+	pcall(function()
+		if HanxInvisible then HanxInvisible.Destroy() end
+	end)
+end)
+
+Callbacks["Survivor / InvisFloat"] = function(v)
+	FeatureState.InvisFloat = (v == true)
+	if HanxInvisible and HanxInvisible.RefreshFloat then HanxInvisible.RefreshFloat() end
+end
+
+-- Kartu Invisible Ghost (VIP) dipakai di kolom kiri dan kanan.
+function HanxBuildInvisCard(parentCol)
+	local sec = sectionCard(parentCol, "INVISIBLE GHOST (VIP)")
+	addFeatureRow(sec, {
+		Title = "Invisible Ghost (VIP)",
+		Subtitle = "Hide underground + clean ghost clone • VIP",
+		Icon = "ghost",
+		Key = "Survivor / InvisVip",
+		Vip = true,
+		SyncKey = "InvisVipEnable",
+		GetState = function() return isVipUnlocked() and FeatureState.InvisVipEnable == true end,
+		OnToggle = function(v)
+			if HanxInvisible then HanxInvisible.Set((v == true) and isVipUnlocked()) end
+		end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Ghost Clone",
+				Default = true,
+				Key = "Survivor / InvisGhost",
+				GetState = function() return FeatureState.InvisGhost ~= false end,
+			},
+			{
+				Type = "slider",
+				Label = "Ghost Transparency",
+				Min = 0,
+				Max = 90,
+				Default = 55,
+				Suffix = " %",
+				Key = "Survivor / InvisAlpha",
+				GetState = function() return FeatureState.InvisAlpha or 55 end,
+			},
+			{
+				Type = "slider",
+				Label = "Clone Speed",
+				Min = 100,
+				Max = 200,
+				Default = 110,
+				Suffix = " %",
+				Key = "Survivor / InvisSpeed",
+				GetState = function() return FeatureState.InvisSpeed or 110 end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Lock (Diam)",
+				Default = false,
+				Key = "Survivor / InvisLock",
+				GetState = function() return FeatureState.InvisLock == true end,
+			},
+			{
+				Type = "toggle",
+				Label = "Floating Button (HP)",
+				Default = true,
+				Key = "Survivor / InvisFloat",
+				GetState = function() return FeatureState.InvisFloat ~= false end,
+			},
+			{
+				Type = "color",
+				Label = "Ghost Color",
+				Default = Color3.fromRGB(36, 160, 255),
+				Key = "Survivor / InvisColor",
+				GetState = function()
+					local st = HanxInvisible and HanxInvisible.State
+					return (st and st.FillColor) or Color3.fromRGB(36, 160, 255)
+				end,
+			},
+		},
+	})
+	return sec
+end
+
+-- ============================================================================
 -- -- SURVIVOR (TWIST OF FATE — FREE FOV-BOUND AIM & VIP 360° OMNI-AIM) --
 -- ============================================================================
 
@@ -17272,37 +22327,57 @@ local function buildSurvivor()
 		if HanxMoonwalk then HanxMoonwalk.SetV1Intensity(v) end
 	end
 
+	Callbacks["Survivor / AutoParryFreeRing"] = function(v)
+		FeatureState.AutoParryFreeRing = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetRing(FeatureState.AutoParryFreeRing) end
+	end
+	Callbacks["Survivor / AutoParryFreeRange"] = function(v)
+		FeatureState.AutoParryFreeRange = safeClamp(tonumber(v) or 9, 1, 30)
+		if HanxAutoParry then HanxAutoParry.SetFreeRange(FeatureState.AutoParryFreeRange) end
+	end
+	Callbacks["Survivor / AutoParryFreeRangeAuto"] = function(v)
+		FeatureState.AutoParryFreeRangeAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFreeRangeAuto(FeatureState.AutoParryFreeRangeAuto) end
+	end
+	Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
+		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(v) or 0, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetFreeTiming(FeatureState.AutoParryFreeTiming) end
+	end
+	Callbacks["Survivor / AutoParryFreeTimingAuto"] = function(v)
+		FeatureState.AutoParryFreeTimingAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(FeatureState.AutoParryFreeTimingAuto) end
+	end
 	Callbacks["Survivor / AutoParryFree"] = function(v)
 		FeatureState.AutoParryFreeEnable = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
 	end
-	Callbacks["Survivor / AutoParryFreeRange"] = function(v)
-		FeatureState.AutoParryFreeRange = safeClamp(tonumber(v) or 5, 1, 15)
-		if HanxAutoParry then HanxAutoParry.SetFreeRange(FeatureState.AutoParryFreeRange) end
-	end
-	Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
-		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(v) or 150, 0, 400)
-		if HanxAutoParry then HanxAutoParry.SetFreeTiming(FeatureState.AutoParryFreeTiming) end
-	end
 	Callbacks["Survivor / AutoParryVip"] = function(v)
-		FeatureState.AutoParryVipEnable = (v == true) and isVipUnlocked()
+		FeatureState.AutoParryVipEnable = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
 	end
 	Callbacks["Survivor / AutoParryVipRange"] = function(v)
-		FeatureState.AutoParryVipRange = safeClamp(tonumber(v) or 5, 1, 30)
+		FeatureState.AutoParryVipRange = safeClamp(tonumber(v) or 9, 1, 30)
 		if HanxAutoParry then HanxAutoParry.SetVipRange(FeatureState.AutoParryVipRange) end
 	end
+	Callbacks["Survivor / AutoParryVipRangeAuto"] = function(v)
+		FeatureState.AutoParryVipRangeAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipRangeAuto(FeatureState.AutoParryVipRangeAuto) end
+	end
 	Callbacks["Survivor / AutoParryVipTiming"] = function(v)
-		FeatureState.AutoParryVipTiming = safeClamp(tonumber(v) or 150, 0, 400)
+		FeatureState.AutoParryVipTiming = safeClamp(tonumber(v) or 0, 0, 400)
 		if HanxAutoParry then HanxAutoParry.SetVipTiming(FeatureState.AutoParryVipTiming) end
+	end
+	Callbacks["Survivor / AutoParryVipTimingAuto"] = function(v)
+		FeatureState.AutoParryVipTimingAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipTimingAuto(FeatureState.AutoParryVipTimingAuto) end
 	end
 	Callbacks["Survivor / AutoParryVipHitbox"] = function(v)
 		FeatureState.AutoParryVipHitbox = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetVipHitbox(FeatureState.AutoParryVipHitbox) end
 	end
-	Callbacks["Survivor / AutoParryVipPing"] = function(v)
-		FeatureState.AutoParryVipPing = safeClamp(tonumber(v) or 0, 0, 150)
-		if HanxAutoParry then HanxAutoParry.SetVipPing(FeatureState.AutoParryVipPing) end
+	Callbacks["Survivor / AutoParryVipMode"] = function(v)
+		FeatureState.AutoParryVipMode = tostring(v or "Seimbang")
+		if HanxAutoParry then HanxAutoParry.SetVipMode(FeatureState.AutoParryVipMode) end
 	end
 	Callbacks["Survivor / AutoRun"] = function(v)
 		FeatureState.AutoRun = (v == true)
@@ -17984,9 +23059,13 @@ local function buildSurvivor()
 				lbl.TextStrokeColor3 = Color3.fromRGB(20, 8, 35)
 				lbl.Parent = bb
 
-				local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+				local parent = GUIParent or LP:FindFirstChildOfClass("PlayerGui") or CoreGui
 				if not parent then bb:Destroy(); return end
-				bb.Parent = parent
+				local okParent = pcall(function() bb.Parent = parent end)
+				if not okParent then
+					local fb = LP:FindFirstChildOfClass("PlayerGui")
+					if not (fb and pcall(function() bb.Parent = fb end)) then bb:Destroy(); return end
+				end
 				entry = { gui = bb, label = lbl, seq = 0 }
 				hitCache[kc] = entry
 			end
@@ -18035,7 +23114,7 @@ local function buildSurvivor()
 	local boxGui, boxFrame, boxCorners
 	local function ensureBoxGui()
 		if boxGui and boxGui.Parent then return true end
-		local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+		local parent = GUIParent or LP:FindFirstChildOfClass("PlayerGui") or CoreGui
 		if not parent then return false end
 
 		local sg = Instance.new("ScreenGui")
@@ -18153,7 +23232,7 @@ local function buildSurvivor()
 	local fovGui, fovCircle
 	local function ensureFovGui()
 		if fovGui and fovGui.Parent then return true end
-		local parent = (type(gethui) == "function" and gethui()) or CoreGui or LP:FindFirstChildOfClass("PlayerGui")
+		local parent = GUIParent or LP:FindFirstChildOfClass("PlayerGui") or CoreGui
 		if not parent then return false end
 
 		local sg = Instance.new("ScreenGui")
@@ -18882,7 +23961,7 @@ local function buildSurvivor()
 								end
 							end
 							end)
-							if getgenv().HANX_TOF_DEBUG then
+							if SharedEnv and SharedEnv.HANX_TOF_DEBUG then
 								pcall(function()
 									print("[HANX TOF] remote:", self:GetFullName())
 									print("[HANX TOF] muzzle:", dbgFmt(aimOrigin), "aimPos:", dbgFmt(aimPos), "dir:", dbgFmt(dir))
@@ -19210,6 +24289,67 @@ local function buildSurvivor()
 
 
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
+	local apVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
+	addFeatureRow(apVipSec, {
+		Title = "Auto Parry (VIP)",
+		Subtitle = "Learned timing • hitbox detect • VIP only",
+		Icon = "shield",
+		Key = "Survivor / AutoParryVip",
+		Vip = true,
+		SyncKey = "AutoParryVipEnable",
+		GetState = function() return isVipUnlocked() and FeatureState.AutoParryVipEnable == true end,
+		OnToggle = function(v)
+			FeatureState.AutoParryVipEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
+		end,
+		Controls = {
+			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
+			  Key = "Survivor / AutoParryVipRange", GetState = function() return FeatureState.AutoParryVipRange or 9 end },
+			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
+			  GetState = function() return FeatureState.AutoParryVipRangeAuto ~= false end },
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return FeatureState.AutoParryVipTiming or 0 end },
+			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
+			  GetState = function() return FeatureState.AutoParryVipTimingAuto ~= false end },
+			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
+			  GetState = function() return FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
+			  Options = {
+				{ Label = "Safe", Value = "Aman" },
+				{ Label = "Balanced", Value = "Seimbang" },
+				{ Label = "Aggressive", Value = "Agresif" },
+			  },
+			  GetState = function() return FeatureState.AutoParryVipMode or "Seimbang" end },
+		},
+	})
+
+	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
+	addFeatureRow(apFreeSec, {
+		Title = "Auto Parry (Free)",
+		Subtitle = "Auto parry when killer attacks • animation scanner",
+		Icon = "shield",
+		Key = "Survivor / AutoParryFree",
+		Vip = false,
+		SyncKey = "AutoParryFreeEnable",
+		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
+		OnToggle = function(v)
+			FeatureState.AutoParryFreeEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+		end,
+		Controls = {
+			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
+			  GetState = function() return FeatureState.AutoParryFreeRing ~= false end },
+			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
+			  Key = "Survivor / AutoParryFreeRange", GetState = function() return FeatureState.AutoParryFreeRange or 9 end },
+			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
+			  GetState = function() return FeatureState.AutoParryFreeRangeAuto ~= false end },
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
+			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return FeatureState.AutoParryFreeTiming or 0 end },
+			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
+			  GetState = function() return FeatureState.AutoParryFreeTimingAuto ~= false end },
+		},
+	})
+
 	local freeSec = sectionCard(GUIRefs.LeftColumn, "TWIST OF FATE (FREE)")
 	addFeatureRow(freeSec, {
 		Title = "TOF FOV Aim",
@@ -19250,42 +24390,6 @@ local function buildSurvivor()
 				Default = false,
 				Key = "TOF / FreeShowLaser",
 				GetState = function() return isOn(FeatureState.TofFreeShowLaser) end,
-			},
-		},
-	})
-
-	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
-	addFeatureRow(apFreeSec, {
-		Title = "Auto Parry (Free)",
-		Subtitle = "Auto parry when killer attacks • animation scanner",
-		Icon = "shield",
-		Key = "Survivor / AutoParryFree",
-		Vip = false,
-		SyncKey = "AutoParryFreeEnable",
-		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
-		OnToggle = function(v)
-			if HanxAutoParry then HanxAutoParry.SetFree(v == true) end
-		end,
-		Controls = {
-			{
-				Type = "slider",
-				Label = "Parry Range",
-				Min = 1,
-				Max = 15,
-				Default = 5,
-				Suffix = " studs",
-				Key = "Survivor / AutoParryFreeRange",
-				GetState = function() return FeatureState.AutoParryFreeRange or 5 end,
-			},
-			{
-				Type = "slider",
-				Label = "Parry Timing",
-				Min = 0,
-				Max = 400,
-				Default = 150,
-				Suffix = " ms",
-				Key = "Survivor / AutoParryFreeTiming",
-				GetState = function() return FeatureState.AutoParryFreeTiming or 150 end,
 			},
 		},
 	})
@@ -19375,7 +24479,7 @@ local function buildSurvivor()
 	local fakePerkSec = sectionCard(GUIRefs.LeftColumn, "FAKE PERKS")
 	addFeatureRow(fakePerkSec, {
 		Title = "Fake Perks",
-		Subtitle = "Simulasi efek perk (cooldown + buff speed) • FREE",
+		Subtitle = "Simulate perk effects (cooldown + speed buff) • FREE",
 		Icon = "zap",
 		Key = "Survivor / FakePerks",
 		Vip = false,
@@ -19444,7 +24548,7 @@ local function buildSurvivor()
 	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
 	addFeatureRow(genFreeSec, {
 		Title = "Auto SkillCheck Generator",
-		Subtitle = "Legit • Instant • FREE",
+		Subtitle = "Normal • Perfect • Instant • FREE",
 		Icon = "wrench",
 		Key = "Survivor / GenSkill",
 		Vip = false,
@@ -19453,10 +24557,17 @@ local function buildSurvivor()
 		Controls = {
 			{
 				Type = "toggle",
-				Label = "Mode Legit",
+				Label = "Mode Normal",
 				Default = true,
-				Key = "Survivor / GenLegit",
-				GetState = function() return (FeatureState.GenSkillMode or "Legit") == "Legit" end,
+				Key = "Survivor / GenNormal",
+				GetState = function() return (FeatureState.GenSkillMode or "Normal") == "Normal" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Perfect",
+				Default = false,
+				Key = "Survivor / GenPerfect",
+				GetState = function() return FeatureState.GenSkillMode == "Perfect" end,
 			},
 			{
 				Type = "toggle",
@@ -19475,13 +24586,24 @@ local function buildSurvivor()
 				Key = "Survivor / GenSkillSpeed",
 				GetState = function() return FeatureState.GenSkillSpeed or 1 end,
 			},
+			{
+				Type = "choice",
+				Label = "Suara Skillcheck",
+				Default = "DBD",
+				Key = "Survivor / GenSoundMode",
+				Options = {
+					{ Label = "Normal", Value = "Normal" },
+					{ Label = "DBD", Value = "DBD" },
+				},
+				GetState = function() return FeatureState.GenSoundMode == "Normal" and "Normal" or "DBD" end,
+			},
 		},
 	})
 
 	local palletSec = sectionCard(GUIRefs.LeftColumn, "AUTO PALLET")
 	addFeatureRow(palletSec, {
 		Title = "Auto Pallet",
-		Subtitle = "Drop instan saat killer masuk area pallet • FREE",
+		Subtitle = "Drop instantly when killer enters pallet area • FREE",
 		Icon = "shield",
 		Key = "Survivor / AutoPallet",
 		Vip = false,
@@ -19671,67 +24793,18 @@ local function buildSurvivor()
 	})
 
 
-	local apVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
-	addFeatureRow(apVipSec, {
-		Title = "Auto Parry (VIP)",
-		Subtitle = "Longer range • hitbox detect • extra ping offset",
-		Icon = "shield",
-		Key = "Survivor / AutoParryVip",
-		Vip = true,
-		SyncKey = "AutoParryVipEnable",
-		GetState = function() return isVipUnlocked() and FeatureState.AutoParryVipEnable == true end,
-		OnToggle = function(v)
-			if HanxAutoParry then HanxAutoParry.SetVip(v == true) end
-		end,
-		Controls = {
-			{
-				Type = "slider",
-				Label = "Parry Range",
-				Min = 1,
-				Max = 30,
-				Default = 5,
-				Suffix = " studs",
-				Key = "Survivor / AutoParryVipRange",
-				GetState = function() return FeatureState.AutoParryVipRange or 5 end,
-			},
-			{
-				Type = "toggle",
-				Label = "Hitbox Detect",
-				Default = false,
-				Key = "Survivor / AutoParryVipHitbox",
-				GetState = function() return FeatureState.AutoParryVipHitbox == true end,
-			},
-			{
-				Type = "slider",
-				Label = "Parry Timing",
-				Min = 0,
-				Max = 400,
-				Default = 150,
-				Suffix = " ms",
-				Key = "Survivor / AutoParryVipTiming",
-				GetState = function() return FeatureState.AutoParryVipTiming or 150 end,
-			},
-			{
-				Type = "slider",
-				Label = "Extra Ping Offset",
-				Min = 0,
-				Max = 150,
-				Default = 0,
-				Suffix = " ms",
-				Key = "Survivor / AutoParryVipPing",
-				GetState = function() return FeatureState.AutoParryVipPing or 0 end,
-			},
-		},
-	})
+	local invisSecR = HanxBuildInvisCard(GUIRefs.RightColumn)
 
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
-	addModuleRow({ freeSec }, { vipSec })
 	addModuleRow({ apFreeSec }, { apVipSec })
+	addModuleRow({ freeSec }, { vipSec })
 	addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
 	addModuleRow({ antiSlowSec }, { vaultSec })
+	addModuleRow({}, { invisSecR }) -- Invis hanya di kolom kanan, di atas FAKE PERKS
 	addModuleRow({ noFallSec }, { fakePerkSec })
 	addModuleRow({ genFreeSec }, { palletSec })
-	addModuleRow({ moveSec }, { trapSec })
+	addModuleRow({}, { trapSec })
+	addModuleRow({ moveSec }, {})
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
@@ -19746,6 +24819,7 @@ GUIRefs.Pages = {
 	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(104, 144, 172), Build = buildVisuals },
 	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(168, 128, 132), Build = buildKiller },
 	{ Name = "Misc",     Subtitle = "Server settings, FPS booster & anti AFK",        Icon = "layers",   Color = Color3.fromRGB(160, 148, 122), Build = buildMisc },
+	{ Name = "Music",    Subtitle = "Asset ID music player & playlist", Icon = "music", Color = Color3.fromRGB(186, 156, 130), Build = HanxTrendingMusic.BuildMusicPage },
 	{ Name = "Config",   Subtitle = "Save presets, multi load & auto load",          Icon = "settings", Color = Color3.fromRGB(118, 160, 142), Build = buildConfig },
 }
 
@@ -19754,6 +24828,35 @@ local NAV_TEXT = Color3.fromRGB(234, 236, 242)
 GUIRefs.navButtons = {}
 GUIRefs.activePageName = nil
 
+local function playPageTransition(layout)
+	if not layout then return end
+	local targets = {}
+	for _, t in ipairs({ layout.scroll, layout.stage, layout.leftScroll, layout.rightScroll, layout.left, layout.right }) do
+		if t and t.Parent then table.insert(targets, t) end
+	end
+	for _, t in ipairs(targets) do
+		local basePos = t.Position
+		t.Position = basePos + UDim2.fromOffset(16, 0)
+		tween(t, { Position = basePos }, 0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	end
+	local oldVeil = GUIRefs.Columns:FindFirstChild("HanxPageFade")
+	if oldVeil then pcall(function() oldVeil:Destroy() end) end
+	local veil = make("Frame", {
+		Name = "HanxPageFade",
+		BackgroundColor3 = Color3.fromRGB(10, 7, 22),
+		BackgroundTransparency = 0.62,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(0, 0, 0, 0),
+		ZIndex = 40,
+	}, GUIRefs.Columns)
+	corner(veil, 16)
+	tween(veil, { BackgroundTransparency = 1 }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay(0.34, function()
+		if veil and veil.Parent then pcall(function() veil:Destroy() end) end
+	end)
+end
+
 local function selectPage(page)
 	if not page or GUIRefs.activePageName == page.Name then return end
 	GUIRefs.activePageName = page.Name
@@ -19761,7 +24864,7 @@ local function selectPage(page)
 	GUIRefs.PageSubTitle.Text = page.Subtitle
 	GUIRefs.pageColor = page.Color or Color3.fromRGB(234, 236, 242)
 	clearColumns()
-	setupPageLayout(page.Name)
+	local layout = setupPageLayout(page.Name)
 	local ok, err = pcall(page.Build)
 	if not ok then
 		warn("Page build failed [" .. safeToString(page.Name, "?") .. "]:", safeToString(err, "unknown"))
@@ -19771,6 +24874,7 @@ local function selectPage(page)
 		pcall(fn)
 	end
 	tickVipState()
+	pcall(playPageTransition, layout)
 
 	for name, entry in pairs(GUIRefs.navButtons) do
 		local selected = (name == page.Name)
@@ -19804,6 +24908,7 @@ local function buildNavButton(page, idx, rowHeight)
 	}, GUIRefs.NavScroll)
 	corner(navBtn, 12)
 	local nStroke = stroke(navBtn, WHITE, 1.15, 0.92)
+	local navScale = make("UIScale", { Scale = 1 }, navBtn)
 
 	local icon = addIcon(navBtn, page.Icon, 15, NAV_TEXT, UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
 	local label = make("TextLabel", {
@@ -19835,8 +24940,20 @@ local function buildNavButton(page, idx, rowHeight)
 		if GUIRefs.activePageName ~= page.Name then
 			tween(navBtn, { BackgroundColor3 = WHITE, BackgroundTransparency = 1 }, 0.2)
 		end
+		pcall(function() tween(navScale, { Scale = 1 }, 0.16) end)
+	end))
+	trackConn(navBtn.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(navScale, { Scale = 0.96 }, 0.06) end)
+		end
+	end))
+	trackConn(navBtn.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			pcall(function() tween(navScale, { Scale = 1 }, 0.16) end)
+		end
 	end))
 	trackConn(navBtn.MouseButton1Click:Connect(function()
+		if GUIRefs.playNavClick then GUIRefs.playNavClick() end
 		selectPage(page)
 	end))
 end
@@ -19903,6 +25020,20 @@ local function applySearchFilter(rawQuery)
 			pair.rightSlot.Visible = (not hr) or ar
 		end
 		scheduleSyncLayout(layout)
+	elseif layout and layout.mode == "single" and layout.scroll then
+		for _, slot in ipairs(layout.scroll:GetChildren()) do
+			if slot:IsA("Frame") and string.sub(slot.Name, 1, 5) == "MRow_" then
+				local hasSec = false
+				local anyVisible = false
+				for _, d in ipairs(slot:GetDescendants()) do
+					if d:IsA("Frame") and string.sub(d.Name, 1, 8) == "Section_" then
+						hasSec = true
+						if d.Visible then anyVisible = true end
+					end
+				end
+				slot.Visible = (not hasSec) or anyVisible
+			end
+		end
 	end
 end
 
@@ -20320,8 +25451,7 @@ end))
 -- Ikon diunduh setelah GUI tampil, jadi layar tidak menunggu unduhan.
 task.spawn(function()
 	-- Pastikan GUI tetap tampil walau ada bagian inisialisasi yang error.
-	if GUIRefs.ScreenGui and not GUIRefs.ScreenGui.Enabled then GUIRefs.ScreenGui.Enabled = true end
-	if HanxSplashGui then pcall(function() HanxSplashGui:Destroy() end); HanxSplashGui = nil end
+	-- GUI dibuka lewat alur loading di bawah, splash ditutup di sana.
 	task.wait(3) -- beri napas dulu: game selesai load sebelum unduh ikon
 	loadLucideLibrary()
 	refreshAllIcons()
@@ -20333,9 +25463,17 @@ end)
 lockRootInsideScreen()
 lockFloatInsideScreen()
 selectPage(GUIRefs.Pages[1])
--- GUI baru ditampilkan setelah halaman pertama siap, baru splash loading ditutup.
-if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = true end
-if HanxSplashGui then pcall(function() HanxSplashGui:Destroy() end); HanxSplashGui = nil end
+-- GUI hub tetap tersembunyi selama loading screen jalan, lalu splash fade out dan GUI muncul.
+if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = false end
+task.spawn(function()
+	task.wait(2.0)
+	if unloaded then
+		if HanxSplashCloseApi then pcall(HanxSplashCloseApi) end
+		return
+	end
+	if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = true end
+	if HanxSplashCloseApi then pcall(HanxSplashCloseApi) end
+end)
 
 local autoLoadSlot
 GUIRefs.autoLoadOn, autoLoadSlot = ConfigManager.ReadAutoLoadState()
@@ -20370,6 +25508,257 @@ task.spawn(function()
 	runAutoActivate()
 end)
 tickVipState()
+
+-- ===== [WELCOME TOAST] Notifikasi modern saat hub dibuka (tidak menutup layar) =====
+local function showWelcomeToast(isVip)
+	if unloaded then return end
+	local pg = LP:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+	local host = GUIParent or pg
+	for _, c in ipairs({ host, pg }) do
+		local old = c:FindFirstChild("HanxWelcomeToast")
+		if old then pcall(function() old:Destroy() end) end
+	end
+
+	local TweenService = game:GetService("TweenService")
+	local cam = workspace.CurrentCamera
+	local vps = cam and cam.ViewportSize or Vector2.new(360, 640)
+	local toastW = math.clamp(math.floor(vps.X * 0.92), 270, 380)
+	local toastH = 66
+
+	local accent1 = isVip and Color3.fromRGB(95, 240, 190) or Color3.fromRGB(255, 195, 95)
+	local accent2 = isVip and Color3.fromRGB(95, 165, 255) or Color3.fromRGB(255, 135, 95)
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "HanxWelcomeToast"
+	sg.ResetOnSpawn = false
+	sg.DisplayOrder = 9999
+	sg.IgnoreGuiInset = true
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	sg.Parent = host
+
+	local holder = Instance.new("Frame")
+	holder.Size = UDim2.fromOffset(toastW, toastH)
+	holder.Position = UDim2.new(0.5, 0, 0, -toastH - 14)
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	holder.BackgroundTransparency = 1
+	holder.Parent = sg
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Color3.fromRGB(16, 19, 29)
+	card.BackgroundTransparency = 0.04
+	card.BorderSizePixel = 0
+	card.ClipsDescendants = true
+	card.Parent = holder
+	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 18); cc.Parent = card
+	local cs = Instance.new("UIStroke")
+	cs.Color = accent1
+	cs.Thickness = 1.4
+	cs.Transparency = 0.2
+	cs.Parent = card
+	local csg = Instance.new("UIGradient")
+	csg.Rotation = 25
+	csg.Color = ColorSequence.new(accent1, accent2)
+	csg.Parent = cs
+
+	local glow = Instance.new("Frame")
+	glow.Size = UDim2.new(0, 5, 1, -22)
+	glow.Position = UDim2.new(0, 10, 0, 11)
+	glow.BorderSizePixel = 0
+	glow.BackgroundColor3 = accent1
+	glow.Parent = card
+	local gr = Instance.new("UICorner"); gr.CornerRadius = UDim.new(1, 0); gr.Parent = glow
+	local gg2 = Instance.new("UIGradient")
+	gg2.Rotation = 90
+	gg2.Color = ColorSequence.new(accent1, accent2)
+	gg2.Parent = glow
+
+	local badge = Instance.new("Frame")
+	badge.Size = UDim2.fromOffset(42, 42)
+	badge.Position = UDim2.new(0, 26, 0.5, -21)
+	badge.BackgroundColor3 = Color3.fromRGB(24, 28, 44)
+	badge.BorderSizePixel = 0
+	badge.Parent = card
+	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 13); bc.Parent = badge
+	local bgd = Instance.new("UIGradient")
+	bgd.Rotation = 45
+	bgd.Color = isVip and ColorSequence.new(Color3.fromRGB(28, 62, 62), Color3.fromRGB(36, 46, 86))
+		or ColorSequence.new(Color3.fromRGB(64, 48, 30), Color3.fromRGB(70, 36, 34))
+	bgd.Parent = badge
+	local bs = Instance.new("UIStroke")
+	bs.Color = accent1
+	bs.Thickness = 1
+	bs.Transparency = 0.55
+	bs.Parent = badge
+
+	local badgeTxt = Instance.new("ImageLabel")
+	badgeTxt.Size = UDim2.fromScale(1, 1)
+	badgeTxt.BackgroundTransparency = 1
+	badgeTxt.Image = HANX_ASSETS.logo_id
+	badgeTxt.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	badgeTxt.ScaleType = Enum.ScaleType.Fit
+	badgeTxt.Parent = badge
+	local bpad2 = Instance.new("UIPadding")
+	bpad2.PaddingTop = UDim.new(0, 7); bpad2.PaddingBottom = UDim.new(0, 7)
+	bpad2.PaddingLeft = UDim.new(0, 7); bpad2.PaddingRight = UDim.new(0, 7)
+	bpad2.Parent = badge
+
+	local title = Instance.new("TextLabel")
+	title.Position = UDim2.fromOffset(78, 11)
+	title.Size = UDim2.new(1, -170, 0, 22)
+	title.BackgroundTransparency = 1
+	title.Text = isVip and "Welcome back, VIP!" or "Get VIP Access"
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 15
+	title.TextColor3 = Color3.fromRGB(244, 248, 255)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Parent = card
+
+	local sub = Instance.new("TextLabel")
+	sub.Position = UDim2.fromOffset(78, 35)
+	sub.Size = UDim2.new(1, -170, 0, 20)
+	sub.BackgroundTransparency = 1
+	sub.Text = isVip
+		and ("Hi " .. LocalPlayer.DisplayName .. " • all VIP features are active")
+		or "Key not active yet • get it on the official site"
+	sub.Font = Enum.Font.GothamMedium
+	sub.TextSize = 11
+	sub.TextColor3 = Color3.fromRGB(155, 168, 195)
+	sub.TextWrapped = true
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.Parent = card
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(78, 34)
+	btn.Position = UDim2.new(1, -92, 0.5, -17)
+	btn.BackgroundColor3 = accent1
+	btn.BorderSizePixel = 0
+	btn.Text = isVip and "OK" or "Copy Link"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.TextColor3 = isVip and Color3.fromRGB(8, 24, 20) or Color3.fromRGB(30, 18, 6)
+	btn.Parent = card
+	local btnc = Instance.new("UICorner"); btnc.CornerRadius = UDim.new(1, 0); btnc.Parent = btn
+
+	local dismissed = false
+	local shimmer = Instance.new("Frame")
+	shimmer.Size = UDim2.new(0, 64, 0, 2)
+	shimmer.Position = UDim2.new(0, -80, 0, 0)
+	shimmer.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	shimmer.BackgroundTransparency = 0.35
+	shimmer.BorderSizePixel = 0
+	shimmer.Parent = card
+	task.spawn(function()
+		while not dismissed and card and card.Parent do
+			shimmer.Position = UDim2.new(0, -80, 0, 0)
+			local tw = TweenService:Create(shimmer, TweenInfo.new(1.2, Enum.EasingStyle.Linear), { Position = UDim2.new(1, 20, 0, 0) })
+			tw:Play()
+			tw.Completed:Wait()
+			task.wait(0.45)
+		end
+	end)
+
+	local function dismiss()
+		if dismissed then return end
+		dismissed = true
+		pcall(function()
+			TweenService:Create(holder, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(0.5, 0, 0, -toastH - 18),
+			}):Play()
+		end)
+		task.delay(0.3, function()
+			if sg and sg.Parent then pcall(function() sg:Destroy() end) end
+		end)
+	end
+
+	btn.MouseButton1Click:Connect(function()
+		if not isVip then
+			pcall(function()
+				if setclipboard then setclipboard(HANX_ENDPOINTS.website) end
+			end)
+			btn.Text = "Copied"
+			task.delay(1.2, dismiss)
+		else
+			dismiss()
+		end
+	end)
+
+	-- Animasi masuk real-time: slide + fade dengan easing lembut, teks menyusul.
+	card.BackgroundTransparency = 1
+	cs.Transparency = 1
+	title.TextTransparency = 1
+	sub.TextTransparency = 1
+	badgeTxt.ImageTransparency = 1
+	btn.TextTransparency = 1
+	glow.BackgroundTransparency = 1
+	badge.BackgroundTransparency = 1
+	holder.Position = UDim2.new(0.5, 0, 0, -toastH - 10)
+	pcall(function()
+		TweenService:Create(holder, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 0, 14),
+		}):Play()
+		TweenService:Create(card, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.04 }):Play()
+		TweenService:Create(cs, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 0.2 }):Play()
+		TweenService:Create(glow, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
+		TweenService:Create(badge, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
+	end)
+	task.delay(0.06, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(badgeTxt, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0 }):Play()
+		end)
+	end)
+	task.delay(0.1, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(title, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end)
+	task.delay(0.16, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(sub, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end)
+	task.delay(0.22, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(btn, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end)
+	-- Denyut halus pada garis tepi dan garis aksen.
+	task.spawn(function()
+		while not dismissed and card and card.Parent do
+			pcall(function()
+				TweenService:Create(cs, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.5 }):Play()
+				TweenService:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0.3 }):Play()
+			end)
+			task.wait(1.2)
+			if dismissed then break end
+			pcall(function()
+				TweenService:Create(cs, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.2 }):Play()
+				TweenService:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0 }):Play()
+			end)
+			task.wait(1.2)
+		end
+	end)
+	task.delay(isVip and 6 or 9, dismiss)
+end
+
+-- Tunggu loading screen selesai + cek VIP (auto-activate), lalu tampilkan notifikasi.
+task.delay(2.6, function()
+	if unloaded then return end
+	if State.IsVip == true then
+		showWelcomeToast(true)
+	else
+		task.delay(2.0, function()
+			if unloaded then return end
+			showWelcomeToast(State.IsVip == true)
+		end)
+	end
+end)
 
 GUIRefs.lastStatsUpdate = 0
 GUIRefs.frameCount = 0
@@ -20414,17 +25803,268 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 
 		local pingMs = 0
 		pcall(function()
-			local netItem = Stats and Stats.Network and Stats.Network.ServerStatsItem and Stats.Network.ServerStatsItem["Data Ping"]
+			local statsNet = Stats and Stats.Network
+			local serverItem = statsNet and statsNet.ServerStatsItem
+			local netItem = serverItem and serverItem["Data Ping"]
 			if netItem and type(netItem.GetValue) == "function" then
-				pingMs = math.max(0, math.floor(netItem:GetValue() + 0.5))
+				local rawPing = netItem:GetValue()
+				local roundedPing = math.floor(rawPing + 0.5)
+				pingMs = math.max(0, roundedPing)
 			end
 		end)
-		GUIRefs.PingLabel.Text = "PING: " .. tostring(pingMs) .. "ms"
+		local pingText = tostring(pingMs)
+		GUIRefs.PingLabel.Text = "PING: " .. pingText .. "ms"
 
-		if uiVisible or (now - (GUIRefs.lastHiddenVipTick or 0)) >= 2 then
+		local lastHiddenVipTick = GUIRefs.lastHiddenVipTick or 0
+		local vipTickDue = (now - lastHiddenVipTick) >= 2
+		if uiVisible or vipTickDue then
 			GUIRefs.lastHiddenVipTick = now
 			tickVipState()
 		end
 	end
 end))
+end)()
+
+;(function()
+	-- garland lampu natal di atas panel. visual doang.
+	local root = GUIRefs and GUIRefs.Root
+	if not root then return end
+	local layer = make("Frame", {
+		Name = "XmasLayer",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ClipsDescendants = true,
+		ZIndex = 50,
+	}, root)
+	local bulbColors = { Color3.fromRGB(205, 55, 65), Color3.fromRGB(55, 165, 95), Color3.fromRGB(240, 190, 80) }
+	for i = 1, 14 do
+		local bulb = make("Frame", {
+			Name = "Bulb",
+			BackgroundColor3 = bulbColors[((i - 1) % #bulbColors) + 1],
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(7, 7),
+			Position = UDim2.new(i / 15, -3, 0, 3),
+			Active = false,
+			ZIndex = 51,
+		}, layer)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, bulb)
+	end
+end)()
+
+;(function()
+	-- salju kecil rapi jatuh dari titik yang dipencet. satu Heartbeat, tanpa Tween, tanpa instance baru tiap tap.
+	local screen = GUIRefs and GUIRefs.ScreenGui
+	local panel = GUIRefs and GUIRefs.Root
+	if not screen or not panel then return end
+	local UIS = game:GetService("UserInputService")
+	local RunService = game:GetService("RunService")
+
+	local layer = make("Frame", {
+		Name = "PressSnowLayer",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ZIndex = 200,
+	}, screen)
+
+	local POOL_SIZE = 30
+	local PER_TAP = 4
+	local pool = {}
+	for i = 1, POOL_SIZE do
+		local f = make("Frame", {
+			Name = "Flake",
+			BackgroundColor3 = Color3.fromRGB(245, 250, 255),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(4, 4),
+			Visible = false,
+			Active = false,
+			ZIndex = 200,
+		}, layer)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		pool[i] = f
+	end
+	local nextIdx = 1
+	local live = {}
+	local clock = 0
+	local stepConn = nil
+	local step
+
+	local function insidePanel(x, y)
+		if not panel.Parent or not panel.Visible or not screen.Enabled then return false end
+		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
+		return x >= p.X and x <= p.X + s.X and y >= p.Y and y <= p.Y + s.Y
+	end
+
+	local function burstAt(x, y)
+		local ox, oy = layer.AbsolutePosition.X, layer.AbsolutePosition.Y
+		local bx, by = x - ox, y - oy
+		for i = 1, PER_TAP do
+			local f = pool[nextIdx]
+			nextIdx = nextIdx % POOL_SIZE + 1
+			local size = (i % 2 == 0) and 4 or 5
+			local spread = (i - 1) * (math.pi * 2 / PER_TAP)
+			live[f] = {
+				bx = bx + math.cos(spread) * 10 - size / 2,
+				by = by + math.sin(spread) * 6 - size / 2,
+				drift = math.cos(spread) * 4,
+				fall = 38 + i * 3,
+				sway = i * 1.3,
+				t = 0,
+				dur = 0.6,
+			}
+			f.Size = UDim2.fromOffset(size, size)
+			f.BackgroundTransparency = 0.1
+			f.Visible = true
+		end
+		-- heartbeat hanya hidup selama ada partikel, jadi idle tidak makan frame
+		if not stepConn then stepConn = RunService.Heartbeat:Connect(step) end
+	end
+
+	step = function(dt)
+		if next(live) == nil then
+			if stepConn then stepConn:Disconnect(); stepConn = nil end
+			return
+		end
+		clock += dt
+		for f, p in pairs(live) do
+			p.t += dt
+			local k = p.t / p.dur
+			if k >= 1 then
+				f.Visible = false
+				live[f] = nil
+			else
+				local wobble = math.sin(clock * 4 + p.sway) * 2
+				f.Position = UDim2.fromOffset(p.bx + p.drift * k + wobble, p.by + p.fall * p.t)
+				f.BackgroundTransparency = 0.1 + 0.9 * (k * k)
+			end
+		end
+	end
+
+	UIS.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+		local pos = input.Position
+		if not insidePanel(pos.X, pos.Y) then return end
+		pcall(burstAt, pos.X, pos.Y)
+	end)
+
+	-- bunyi klik hanya untuk tab sidebar. pool suara supaya spam klik tetap kedengeran.
+	local SOUND_POOL = 6
+	local clicks = {}
+	for i = 1, SOUND_POOL do
+		local s = Instance.new("Sound")
+		s.Name = "HanxNavClick"
+		s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		s.Volume = 1
+		s.Parent = screen
+		clicks[i] = s
+	end
+	local clickIdx = 1
+	GUIRefs.playNavClick = function()
+		pcall(function()
+			local s = clicks[clickIdx]
+			clickIdx = clickIdx % SOUND_POOL + 1
+			s:Play()
+		end)
+	end
+end)()
+
+;(function()
+	-- salju turun pelan di panel + garland berkedip + pohon emoji nempel di luar panel. visual doang.
+	local root = GUIRefs and GUIRefs.Root
+	local screen = GUIRefs and GUIRefs.ScreenGui
+	if not root or not screen then return end
+	local TweenService = game:GetService("TweenService")
+	local RunService = game:GetService("RunService")
+
+	local snowLayer = make("Frame", {
+		Name = "AmbientSnow",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ClipsDescendants = true,
+		ZIndex = 48,
+	}, root)
+	local flakes = {}
+	for i = 1, 16 do
+		local size = math.random(2, 5)
+		local f = make("Frame", {
+			Name = "Flake",
+			BackgroundColor3 = Color3.fromRGB(245, 250, 255),
+			BackgroundTransparency = 0.25 + math.random() * 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(size, size),
+			Active = false,
+			ZIndex = 48,
+		}, snowLayer)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		flakes[i] = {
+			f = f,
+			x = math.random(),
+			y = math.random(),
+			speed = 0.03 + math.random() * 0.04,
+			sway = math.random() * 6.28,
+			amp = 0.008 + math.random() * 0.012,
+		}
+	end
+
+	local close = GUIRefs.Close
+	if not close then return end
+	root.ClipsDescendants = false
+	local anc = close.Parent
+	while anc and anc ~= screen do
+		if anc:IsA("GuiObject") then anc.ClipsDescendants = false end
+		anc = anc.Parent
+	end
+	local tree = make("TextLabel", {
+		Name = "XmasTreeOuter",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -2),
+		Size = UDim2.fromOffset(36, 36),
+		Text = "🎄",
+		TextSize = 30,
+		Font = Enum.Font.Gotham,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Active = false,
+		ZIndex = 60,
+	}, close)
+	pcall(function()
+		TweenService:Create(tree, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			Rotation = 6,
+		}):Play()
+	end)
+
+	task.spawn(function()
+		local last = os.clock()
+		while root.Parent do
+			local now = os.clock()
+			local dt = math.min(now - last, 0.1)
+			last = now
+			if root.Visible then
+				for _, fl in ipairs(flakes) do
+					fl.y = fl.y + fl.speed * dt
+					if fl.y > 1 then
+						fl.y = -0.02
+						fl.x = math.random()
+					end
+					fl.f.Position = UDim2.new(fl.x + math.sin(now * 0.8 + fl.sway) * fl.amp, 0, fl.y, 0)
+				end
+				local garland = root:FindFirstChild("XmasLayer")
+				if garland then
+					for i, bulb in ipairs(garland:GetChildren()) do
+						bulb.BackgroundTransparency = 0.1 + 0.5 * (0.5 + 0.5 * math.sin(now * 2.5 + i * 0.9))
+					end
+				end
+			end
+			task.wait(1 / 15)
+		end
+		if tree.Parent then pcall(function() tree:Destroy() end) end
+	end)
 end)()
