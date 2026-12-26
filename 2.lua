@@ -4512,6 +4512,11 @@ local function activateVipSession(cleanedKey, expClock, msg, totalDurationOverri
 	State.StatusMsg = safeToString(msg, "VIP saved • FREE & VIP unlocked")
 	refreshEsp()
 	tickVipState()
+	-- Auto load config bisa jalan sebelum VIP aktif: SetVip(true) ditolak engine, tapi FeatureState tetap true.
+	-- Nyalakan ulang di sini supaya engine dan ring ikut aktif begitu VIP terbuka.
+	if FeatureState.AutoParryVipEnable == true then
+		invokeCallback("Survivor / AutoParryVip", true)
+	end
 end
 
 local function restoreSavedVipIfValid()
