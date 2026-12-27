@@ -13271,37 +13271,12 @@ local function ensureObjectCache()
 	end
 end
 
--- OPSIONAL, default mati. Hipotesis: pallet asli punya PalletPoint / PalletPointSlide di induknya
--- (sama seperti definisi pallet di Auto Pallet), hiasan rak tidak. Belum dibuktikan di game.
--- Nyalakan dengan getgenv().HanxPalletNeedPoint = true sebelum menjalankan hub.
-local palletPointCache = setmetatable({}, { __mode = "k" })
-local function hasPalletPoint(obj)
-	local c = palletPointCache[obj]
-	local now = os.clock()
-	if c and (c.ok or now - c.t < 2) then return c.ok end
-	local ok = false
-	local a = obj.Parent
-	for _ = 1, 2 do
-		if not a or a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
-		if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then
-			ok = true
-			break
-		end
-		a = a.Parent
-	end
-	palletPointCache[obj] = { ok = ok, t = now }
-	return ok
-end
-
 local function updatePalletAndSCP(root)
 	if HanxFullVisuals.Pallet then
-		local needPoint = false
-		pcall(function() needPoint = getgenv().HanxPalletNeedPoint == true end)
 		for obj in pairs(HanxFullVisuals.CachedPallet) do
 			if obj and obj.Parent then
 				local pos = getObjectPosition(obj)
-				if pos and (pos - root.Position).Magnitude <= HanxFullVisuals.Distance
-					and (not needPoint or hasPalletPoint(obj)) then
+				if pos and (pos - root.Position).Magnitude <= HanxFullVisuals.Distance then
 					createESP(obj, HanxFullVisuals.Colors.Pallet)
 				else
 					removeESP(obj)
