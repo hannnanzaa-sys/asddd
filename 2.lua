@@ -17779,7 +17779,12 @@ HanxAutoParry = (function()
 						local id = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
 						if isPlay and tp > 0.02 and tp <= 2.5 and IsAttackAnim(id) then
 							count = count + 1
-							found = { id = id, tp = tp, reach = dist }
+							-- tp dibaca pas HealthChanged (sudah telat ~setengah RTT dari pukulan asli):
+							-- dimajuin balik supaya HIT_DATA nyimpen titik pukulan yang sebenernya
+							local sp = tonumber(t.Speed) or 1
+							if sp <= 0.05 or sp > 10 then sp = 1 end
+							local lag = pingEff() * 0.5 * sp
+							found = { id = id, tp = math.max(0.02, tp - lag), reach = dist }
 						end
 					end
 				end
@@ -17842,9 +17847,13 @@ HanxAutoParry = (function()
 		local pingMs = (tonumber(pingEff()) or 0) * 1000
 		local step = math.clamp(math.ceil(pingMs * 0.25), 1, 60)
 		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
-		local new = math.clamp(old + step, 0, 400)
-		setTimingUi(tierName, new, "+" .. step)
-		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new .. " | cooldown " .. MISS_COOLDOWN .. " dtk")
+		-- dua arah: parry sempat sukses lalu tetap kena = fire kecepetan (turunin timing)
+		-- tidak ada parry sukses sebelum kena = fire telat / ga kepicu (naikin timing)
+		local parriedRecently = (now - (DBG.LastSuccessAt or 0)) <= 1.5
+		local dir = parriedRecently and -1 or 1
+		local new = math.clamp(old + dir * step, 0, 400)
+		setTimingUi(tierName, new, (dir > 0 and "+" or "-") .. step)
+		adaptNotify((dir > 0 and "+" or "-") .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new .. " | cooldown " .. MISS_COOLDOWN .. " dtk")
 	end
 
 	local healthConn = nil
