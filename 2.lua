@@ -600,6 +600,8 @@ HV.FeatureState = {
 	CamDBDV2FOV        = 70,
 	HDMode             = false,
 	TofFreeEnable      = false,
+	AutoParryChase     = false,
+	AutoParryAnyDir    = false,
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	GenSkill           = false,
@@ -4522,6 +4524,15 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	-- Nyalakan ulang di sini supaya engine dan ring ikut aktif begitu VIP terbuka.
 	if HV.FeatureState.AutoParryVipEnable == true then
 		invokeCallback("Survivor / AutoParryVip", true)
+	end
+	-- [HANX PATCH] lapor "Total Script Runs" / "Runs Today" di homepage web ke hanx_script_run.
+	-- Dipanggil tiap kali sesi VIP ke-aktifin (redeem baru, restore dari save, auto-activate) —
+	-- server sendiri yang dedup re-activate beruntun dalam 45 detik (lihat RPC-nya), jadi aman
+	-- dipanggil di sini tanpa logic tambahan dan gak bakal nge-dobel hitung restart cepat.
+	if HV.State.Key and HV.State.Key ~= "" then
+		task.spawn(function()
+			pcall(HV.supabaseRpc, "hanx_script_run", { p_script = "HANX HUB", p_key = HV.State.Key })
+		end)
 	end
 end
 
@@ -12258,7 +12269,7 @@ function HV.createESP(obj, color)
 	if h and h.Parent then
 		h.FillColor = color
 		h.OutlineColor = color
-		h.FillTransparency = HV.HanxFullVisuals.Transparency
+		h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 		return
 	end
 
@@ -12266,7 +12277,7 @@ function HV.createESP(obj, color)
 	hl.Name = "__HanxObjectESP__"
 	hl.FillColor = color
 	hl.OutlineColor = color
-	hl.FillTransparency = HV.HanxFullVisuals.Transparency
+	hl.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 	hl.OutlineTransparency = 0.3
 	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	hl.Parent = obj
@@ -12356,7 +12367,7 @@ function HV.handleWindowObject(child)
 	hl.Name = "HanxWindowHighlight"
 	hl.Adornee = model
 	hl.FillColor = HV.HanxFullVisuals.Colors.Window
-	hl.FillTransparency = HV.HanxFullVisuals.Transparency
+	hl.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 	hl.OutlineColor = HV.HanxFullVisuals.Colors.Window
 	hl.OutlineTransparency = 0.1
 	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -12417,7 +12428,7 @@ function HV.applyBearTrapESP(obj, root)
 	h.Adornee = obj
 	h.FillColor = HV.HanxFullVisuals.Colors.BearTrap
 	h.OutlineColor = HV.HanxFullVisuals.Colors.BearTrap
-	h.FillTransparency = HV.HanxFullVisuals.Transparency
+	h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 	h.Enabled = true
 end
 
@@ -12840,7 +12851,7 @@ function HV.updateGeneratorESP(root, now)
 				h.Adornee = genObj
 				h.FillColor = col
 				h.OutlineColor = col
-				h.FillTransparency = HV.HanxFullVisuals.Transparency
+				h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 				h.Enabled = true
 
 				if HV.HanxFullVisuals.ShowGenProgress then
@@ -17779,12 +17790,7 @@ HanxAutoParry = (function()
 						local id = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
 						if isPlay and tp > 0.02 and tp <= 2.5 and IsAttackAnim(id) then
 							count = count + 1
-							-- tp dibaca pas HealthChanged (sudah telat ~setengah RTT dari pukulan asli):
-							-- dimajuin balik supaya HIT_DATA nyimpen titik pukulan yang sebenernya
-							local sp = tonumber(t.Speed) or 1
-							if sp <= 0.05 or sp > 10 then sp = 1 end
-							local lag = pingEff() * 0.5 * sp
-							found = { id = id, tp = math.max(0.02, tp - lag), reach = dist }
+							found = { id = id, tp = tp, reach = dist }
 						end
 					end
 				end
@@ -17847,13 +17853,9 @@ HanxAutoParry = (function()
 		local pingMs = (tonumber(pingEff()) or 0) * 1000
 		local step = math.clamp(math.ceil(pingMs * 0.25), 1, 60)
 		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
-		-- dua arah: parry sempat sukses lalu tetap kena = fire kecepetan (turunin timing)
-		-- tidak ada parry sukses sebelum kena = fire telat / ga kepicu (naikin timing)
-		local parriedRecently = (now - (DBG.LastSuccessAt or 0)) <= 1.5
-		local dir = parriedRecently and -1 or 1
-		local new = math.clamp(old + dir * step, 0, 400)
-		setTimingUi(tierName, new, (dir > 0 and "+" or "-") .. step)
-		adaptNotify((dir > 0 and "+" or "-") .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new .. " | cooldown " .. MISS_COOLDOWN .. " dtk")
+		local new = math.clamp(old + step, 0, 400)
+		setTimingUi(tierName, new, "+" .. step)
+		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new .. " | cooldown " .. MISS_COOLDOWN .. " dtk")
 	end
 
 	local healthConn = nil
@@ -17918,6 +17920,7 @@ HanxAutoParry = (function()
 				local isPlay, tp, len = readTrack(track)
 				if not isPlay then break end
 				local rule = VIP_MODES[T.vip.Mode]
+				local anyDir = HV.FeatureState.AutoParryAnyDir == true
 				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
 				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
 				local maxTp = data and math.max(1.25, data.tp + 0.1) or 1.25
@@ -17940,6 +17943,7 @@ HanxAutoParry = (function()
 				lastPos, lastT = pos, now
 
 				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
+				if anyDir then aimedEarly = true end
 				if not aimedEarly then
 					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
 					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
@@ -17962,6 +17966,38 @@ HanxAutoParry = (function()
 					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
 				end
 				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
+				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
+				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
+				-- - dalam jangkauan: strafe melingkar kiri/kanan bergantian biar ga diem di garis pukulan
+				-- - killer nempel dari belakang (<= 6 stud): lari menjauh
+				if HV.FeatureState.AutoParryChase == true and tp < targetTp - 0.02 then
+					local fx = kHRP.Position - myHRP.Position
+					local flat = Vector3.new(fx.X, 0, fx.Z)
+					local dist = flat.Magnitude
+					local reachNow = cfg.Range or 9
+					local keep = reachNow * 0.6
+					if dist > 0.1 and dist <= 20 then
+						local toK = flat.Unit
+						local move, dir
+						if dist > reachNow + 0.5 then
+							move, dir = math.min(dist - keep, 24 * frameDt), toK
+						elseif dist <= 6 then
+							move, dir = 24 * frameDt, -toK
+						else
+							local side = (math.floor(os.clock() / 0.4) % 2 == 0) and 1 or -1
+							local perp = Vector3.new(-toK.Z, 0, toK.X) * side
+							local radial = (dist > keep) and toK * math.min(dist - keep, 4 * frameDt) or Vector3.zero
+							move = 12 * frameDt
+							dir = (perp * move + radial)
+							move, dir = dir.Magnitude, dir.Magnitude > 0 and dir.Unit or Vector3.zero
+						end
+						if move > 0.01 and dir.Magnitude > 0 then
+							local rot = myHRP.CFrame - myHRP.CFrame.Position
+							myHRP.CFrame = CFrame.new(myHRP.Position + dir * move) * rot
+							myHRP.AssemblyLinearVelocity = Vector3.zero
+						end
+					end
+				end
 				-- bulatkan ke frame terdekat
 				if tp + frameDt * speed * 0.5 >= targetTp then
 					local gap, aimDot, toFlat = bodyThreat(myChar, myHRP, kHRP)
@@ -17982,6 +18018,7 @@ HanxAutoParry = (function()
 						and (os.clock() - startT) >= rule.FakeConfirmSec
 						and not isCancelled(track)
 						and (attackReachesMe(gap, aimDot, closing, horizon, reach, rule)
+							or (anyDir and gap - rangeBonus(closing, horizon, rule.MaxRangeBonus) <= reach)
 							or (cfg.Hitbox and aimDot >= rule.MinAimDot and threatInRange(myHRP, kHRP, char)))
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
@@ -20766,6 +20803,45 @@ HV.Callbacks["Killer / AntiStun"] = function(v)
 		HanxKillerTools.SetAntiStun(HV.FeatureState.KillerAntiStun)
 	end
 end
+
+-- ===== SURVIVOR STUCK WATCHDOG =====
+-- survivor yang WalkSpeed-nya nyangkut 0 tanpa alasan (sisa TOF / stun ga kebersihin)
+-- dibalikin sendiri. Jalan terlepas dari toggle anti-stun (yang khusus killer).
+do
+	local lastWalk, lastJump, zeroSince = 16, 50, nil
+	RunService.Heartbeat:Connect(function()
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 then zeroSince = nil return end
+		local okR, role = pcall(function() return LocalPlayer:GetAttribute("Role") end)
+		if okR and type(role) == "string" and string.lower(role) == "killer" then zeroSince = nil return end
+		local inv = HV.SharedEnv.HanxInvisible
+		local under = inv and inv.State and inv.State.Under == true
+		if under or char:GetAttribute("IsCarried") == true or char:GetAttribute("Downed") == true or hum.Sit then
+			zeroSince = nil
+			return
+		end
+		if hum.WalkSpeed > 0.05 then
+			if hum.WalkSpeed <= 50 then lastWalk = hum.WalkSpeed end
+			if hum.JumpPower > 0.05 and hum.JumpPower <= 200 then lastJump = hum.JumpPower end
+			zeroSince = nil
+			return
+		end
+		zeroSince = zeroSince or os.clock()
+		-- habis nembak TOF: lepas lebih cepat (0,8 dtk), bukan nunggu 2,5 dtk
+		local tofRecent = (tonumber(HV.SharedEnv.TofShotAt) or 0) > os.clock() - 10
+		if os.clock() - zeroSince < (tofRecent and 0.8 or 2.5) then return end
+		zeroSince = nil
+		pcall(function()
+			hum.WalkSpeed = lastWalk
+			hum.JumpPower = lastJump
+			hum.AutoRotate = true
+			if hum.PlatformStand then hum.PlatformStand = false end
+			local r = char:FindFirstChild("HumanoidRootPart")
+			if r and r.Anchored then r.Anchored = false end
+		end)
+	end)
+end
 HV.Callbacks["Killer / AntiStunPallet"] = function(v)
 	HV.FeatureState.KillerAntiStunPallet = (v == true)
 	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Pallet", HV.FeatureState.KillerAntiStunPallet) end
@@ -22475,6 +22551,12 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryVipHitbox = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetVipHitbox(HV.FeatureState.AutoParryVipHitbox) end
 	end
+	HV.Callbacks["Survivor / AutoParryChase"] = function(v)
+		HV.FeatureState.AutoParryChase = (v == true)
+	end
+	HV.Callbacks["Survivor / AutoParryAnyDir"] = function(v)
+		HV.FeatureState.AutoParryAnyDir = (v == true)
+	end
 	HV.Callbacks["Survivor / AutoParryVipMode"] = function(v)
 		HV.FeatureState.AutoParryVipMode = tostring(v or "Seimbang")
 		if HanxAutoParry then HanxAutoParry.SetVipMode(HV.FeatureState.AutoParryVipMode) end
@@ -24007,6 +24089,10 @@ function HV.buildSurvivor()
 					if string.find(rn, "reload", 1, true) or string.find(fn, "reload", 1, true) then
 						return callOld(self, method, ...)
 					end
+					-- [HANX FIX] remote aim/konfirmasi TOF bukan tembakan: jangan diubah arahnya dan jangan dihitung sebagai shot
+					if rn == "aim" or rn == "aimhold" or rn == "jammed" or rn == "visualizebullet" then
+						return callOld(self, method, ...)
+					end
 					if isTofRemote(self)
 						or string.find(rn, "twistoffate", 1, true)
 						or string.find(rn, "castray", 1, true)
@@ -24071,6 +24157,7 @@ function HV.buildSurvivor()
 								end)
 							end
 							lastShotAt = os.clock()
+							HV.SharedEnv.TofShotAt = lastShotAt
 							-- [HANX FIX] tembakan berikutnya scan ulang target dari posisi terbaru,
 							-- jangan pakai cache lama (penyebab tembakan kedua meleset).
 							lastKillCache.at = 0
@@ -24413,6 +24500,10 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
 			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
+			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
+			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
+			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
 			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
 			  Options = {
 				{ Label = "Safe", Value = "Aman" },
