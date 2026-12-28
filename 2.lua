@@ -16,7 +16,11 @@ local LocalPlayer = Players.LocalPlayer
 local LP = LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-HV.LOCAL_TEST_ENABLED = false
+-- ===== MODE TES VIP =====
+-- Key tes bisa di-redeem berkali-kali (tidak cek server, tidak makan kuota key).
+-- Untuk mematikan mode tes: ubah LOCAL_TEST_ENABLED jadi false.
+-- Bisa juga ganti LOCAL_TEST_KEY / LOCAL_TEST_SEC sesuai kebutuhan tes.
+HV.LOCAL_TEST_ENABLED = true
 HV.LOCAL_TEST_KEY = "HANX-VIP-10S"
 HV.LOCAL_TEST_SEC = 10
 
@@ -163,22 +167,49 @@ HV.HanxSplashCloseApi = nil
 pcall(function()
 	if not HV.GUIParent then return end
 	local TweenService = game:GetService("TweenService")
-	local BG = Color3.fromRGB(4, 4, 9)
-	local TOP = Color3.fromRGB(34, 30, 60)
-	local BOT = Color3.fromRGB(12, 11, 22)
-	local CONTROL = Color3.fromRGB(52, 47, 88)
-	local TRACK = Color3.fromRGB(64, 58, 104)
-	local STROKE = Color3.fromRGB(150, 138, 230)
+	local BG = Color3.fromRGB(2, 2, 5)
+	local CARD_TOP = Color3.fromRGB(22, 20, 42)
+	local CARD_BOT = Color3.fromRGB(8, 7, 15)
+	local CONTROL = Color3.fromRGB(48, 44, 86)
+	local TRACK = Color3.fromRGB(27, 25, 50)
 	local ACCENT = Color3.fromRGB(128, 116, 220)
-	local ACCENT_HI = Color3.fromRGB(176, 158, 255)
+	local ACCENT_HI = Color3.fromRGB(186, 170, 255)
 	local ACCENT_DEEP = Color3.fromRGB(88, 76, 170)
-	local MUTED = Color3.fromRGB(200, 196, 235)
-	local DIM = Color3.fromRGB(150, 146, 196)
+	local MUTED = Color3.fromRGB(200, 196, 238)
+	local DIM = Color3.fromRGB(148, 144, 196)
 	local WHITE_C = Color3.fromRGB(255, 255, 255)
-	local CW, CH = 320, 232
+	local CW, CH = 360, 232
 
-	local function tw(obj, info, props)
-		return TweenService:Create(obj, info, props)
+	local function tw(obj, dur, style, dir, props)
+		local info = TweenInfo.new(dur or 0.25, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out)
+		local ok, t = pcall(function() return TweenService:Create(obj, info, props) end)
+		if ok and t then t:Play() end
+	end
+
+	local function addCorner(parent, radius)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		if type(radius) == "number" then c.CornerRadius = UDim.new(0, radius) end
+		c.Parent = parent
+		return c
+	end
+
+	local function addStroke(parent, color, thickness, transparency)
+		local st = Instance.new("UIStroke")
+		st.Color = color or STROKE
+		st.Thickness = thickness or 1
+		st.Transparency = transparency or 0.4
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		st.Parent = parent
+		return st
+	end
+
+	local function addGradient(parent, c1, c2, rotation)
+		local g = Instance.new("UIGradient")
+		g.Color = ColorSequence.new(c1, c2)
+		g.Rotation = rotation or 90
+		g.Parent = parent
+		return g
 	end
 
 	local sg = Instance.new("ScreenGui")
@@ -186,14 +217,32 @@ pcall(function()
 	sg.IgnoreGuiInset = true
 	sg.ResetOnSpawn = false
 	sg.DisplayOrder = 1000
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local root = Instance.new("CanvasGroup")
+	-- Pakai Frame biasa (bukan CanvasGroup) supaya teks dan logo tetap tajam, tidak blur.
+	local root = Instance.new("Frame")
 	root.Size = UDim2.fromScale(1, 1)
 	root.BackgroundColor3 = BG
-	root.BackgroundTransparency = 0.12
+	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
-	root.GroupTransparency = 1
 	root.Parent = sg
+
+	local function fadeAllOut(container)
+		for _, d in ipairs(container:GetDescendants()) do
+			if d:IsA("TextLabel") or d:IsA("TextButton") then
+				tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { TextTransparency = 1 })
+			elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
+				tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { ImageTransparency = 1 })
+			elseif d:IsA("Frame") then
+				if d.BackgroundTransparency < 1 then
+					tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { BackgroundTransparency = 1 })
+				end
+			elseif d:IsA("UIStroke") then
+				tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Transparency = 1 })
+			end
+		end
+	end
+
 
 	local holder = Instance.new("Frame")
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -205,269 +254,343 @@ pcall(function()
 	fitScale.Parent = holder
 	local function fitToScreen()
 		local cam = workspace.CurrentCamera
-		local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
-		local s = math.min(vp.X * 0.7 / CW, vp.Y * 0.5 / CH, 1)
-		fitScale.Scale = math.clamp(s, 0.6, 1)
+		local vp = (cam and cam.ViewportSize) or Vector2.new(900, 600)
+		local s = math.min((vp.X * 0.86) / CW, (vp.Y * 0.64) / CH, 1.05)
+		fitScale.Scale = math.clamp(s, 0.5, 1.05)
 	end
 	fitToScreen()
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
-	end
+	pcall(function()
+		if workspace.CurrentCamera then
+			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
+		end
+	end)
 
 	local card = Instance.new("Frame")
+	card.Name = "SplashCard"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	card.BackgroundColor3 = CARD_BOT
 	card.BorderSizePixel = 0
 	card.ClipsDescendants = true
 	card.Parent = holder
+	addCorner(card, 16)
+	local cardGrad = addGradient(card, CARD_TOP, CARD_BOT, 90)
+	local cardStroke = addStroke(card, ACCENT_HI, 1.2, 0.55)
 	local cardScale = Instance.new("UIScale")
 	cardScale.Scale = 0.94
 	cardScale.Parent = card
-	local cardCorner = Instance.new("UICorner"); cardCorner.CornerRadius = UDim.new(0, 22); cardCorner.Parent = card
-	local cardGrad = Instance.new("UIGradient")
-	cardGrad.Rotation = 90
-	cardGrad.Color = ColorSequence.new(TOP, BOT)
-	cardGrad.Parent = card
-	local cardStroke = Instance.new("UIStroke")
-	cardStroke.Color = STROKE
-	cardStroke.Transparency = 0.1
-	cardStroke.Thickness = 1.2
-	cardStroke.Parent = card
-	local strokeGrad = Instance.new("UIGradient")
-	strokeGrad.Rotation = 45
-	strokeGrad.Color = ColorSequence.new(ACCENT_HI, Color3.fromRGB(60, 54, 110), ACCENT_HI)
-	strokeGrad.Parent = cardStroke
 
-	-- glow ungu di pojok atas
-	local glow = Instance.new("Frame")
-	glow.AnchorPoint = Vector2.new(0.5, 0)
-	glow.Position = UDim2.new(0.5, 0, 0, 0)
-	glow.Size = UDim2.new(1, 0, 0, 130)
-	glow.BackgroundColor3 = ACCENT
-	glow.BackgroundTransparency = 0.7
-	glow.BorderSizePixel = 0
-	glow.Parent = card
-	local glowFade = Instance.new("UIGradient")
-	glowFade.Rotation = 90
-	glowFade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	glowFade.Parent = glow
-
-	-- badge versi di pojok kanan atas
-	local badge = Instance.new("TextLabel")
-	badge.AnchorPoint = Vector2.new(1, 0)
-	badge.Position = UDim2.new(1, -14, 0, 14)
-	badge.Size = UDim2.fromOffset(34, 18)
-	badge.BackgroundColor3 = CONTROL
-	badge.BackgroundTransparency = 0.2
-	badge.BorderSizePixel = 0
-	badge.Font = Enum.Font.GothamBold
-	badge.TextSize = 8
-	badge.TextColor3 = MUTED
-	badge.Text = "V4"
-	badge.Parent = card
-	local badgeCorner = Instance.new("UICorner"); badgeCorner.CornerRadius = UDim.new(1, 0); badgeCorner.Parent = badge
-
-	-- logo dengan kotak
+	-- Logo + nama brand.
 	local logoBox = Instance.new("Frame")
-	logoBox.AnchorPoint = Vector2.new(0.5, 0)
-	logoBox.Position = UDim2.new(0.5, 0, 0, 14)
-	logoBox.Size = UDim2.fromOffset(84, 84)
-	logoBox.BackgroundColor3 = Color3.fromRGB(26, 22, 48)
+	logoBox.Name = "SplashLogo"
+	logoBox.Position = UDim2.fromOffset(20, 18)
+	logoBox.Size = UDim2.fromOffset(54, 54)
+	logoBox.BackgroundColor3 = Color3.fromRGB(20, 18, 38)
 	logoBox.BorderSizePixel = 0
-	logoBox.ClipsDescendants = true
 	logoBox.Parent = card
-	local logoCorner = Instance.new("UICorner"); logoCorner.CornerRadius = UDim.new(0, 22); logoCorner.Parent = logoBox
-	local logoStroke = Instance.new("UIStroke")
-	logoStroke.Color = ACCENT_HI
-	logoStroke.Transparency = 0.35
-	logoStroke.Parent = logoBox
+	addCorner(logoBox, 16)
+	addStroke(logoBox, ACCENT_HI, 1.3, 0.35)
+	local logoScale = Instance.new("UIScale")
+	logoScale.Scale = 0.82
+	logoScale.Parent = logoBox
 
-	local logo = Instance.new("ImageLabel")
-	logo.AnchorPoint = Vector2.new(0.5, 0.5)
-	logo.Position = UDim2.fromScale(0.5, 0.5)
-	logo.Size = UDim2.fromScale(1, 1)
-	logo.BackgroundTransparency = 1
-	logo.Image = HV.HANX_ASSETS.logo_id
-	logo.ScaleType = Enum.ScaleType.Crop
-	logo.Parent = logoBox
-	local logoImgCorner = Instance.new("UICorner"); logoImgCorner.CornerRadius = UDim.new(0, 22); logoImgCorner.Parent = logo
+	local logoImg = Instance.new("ImageLabel")
+	logoImg.BackgroundTransparency = 1
+	logoImg.Size = UDim2.fromScale(1, 1)
+	logoImg.ScaleType = Enum.ScaleType.Crop
+	logoImg.Image = (HV.HANX_ASSETS and HV.HANX_ASSETS.logo_id) or "rbxassetid://122823093583910"
+	logoImg.Parent = logoBox
+	pcall(function()
+		local lc = Instance.new("UICorner")
+		lc.CornerRadius = UDim.new(0, 16)
+		lc.Parent = logoImg
+	end)
 
-	local title = Instance.new("TextLabel")
-	title.Position = UDim2.new(0, 0, 0, 108)
-	title.Size = UDim2.new(1, 0, 0, 22)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 17
-	title.TextColor3 = WHITE_C
-	title.TextTransparency = 1
-	title.Text = "HANX HUB"
-	title.Parent = card
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Position = UDim2.fromOffset(86, 21)
+	titleLbl.Size = UDim2.new(1, -150, 0, 24)
+	titleLbl.Text = "HANX HUB"
+	titleLbl.TextColor3 = WHITE_C
+	titleLbl.TextSize = 21
+	titleLbl.Font = Enum.Font.GothamBlack
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.TextTransparency = 1
+	titleLbl.Parent = card
 
-	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 0, 0, 130)
-	sub.Size = UDim2.new(1, 0, 0, 14)
-	sub.BackgroundTransparency = 1
-	sub.Font = Enum.Font.GothamMedium
-	sub.TextSize = 10
-	sub.TextColor3 = MUTED
-	sub.TextTransparency = 1
-	sub.Text = "Loading your toolkit"
-	sub.Parent = card
+	local subLbl = Instance.new("TextLabel")
+	subLbl.BackgroundTransparency = 1
+	subLbl.Position = UDim2.fromOffset(87, 46)
+	subLbl.Size = UDim2.new(1, -150, 0, 14)
+	subLbl.Text = "PREMIUM SUITE"
+	subLbl.TextColor3 = DIM
+	subLbl.TextSize = 9.5
+	subLbl.Font = Enum.Font.GothamBold
+	subLbl.TextXAlignment = Enum.TextXAlignment.Left
+	subLbl.TextTransparency = 1
+	subLbl.Parent = card
 
-	-- tiga chip tahap
-	local chipNames = { "CORE", "MODULES", "UI" }
+	local verPill = Instance.new("Frame")
+	verPill.AnchorPoint = Vector2.new(1, 0)
+	verPill.Position = UDim2.new(1, -20, 0, 22)
+	verPill.Size = UDim2.fromOffset(40, 20)
+	verPill.BackgroundColor3 = Color3.fromRGB(54, 48, 102)
+	verPill.BackgroundTransparency = 0.25
+	verPill.BorderSizePixel = 0
+	verPill.Parent = card
+	addCorner(verPill, 999)
+	addStroke(verPill, ACCENT_HI, 1, 0.62)
+	local verLbl = Instance.new("TextLabel")
+	verLbl.BackgroundTransparency = 1
+	verLbl.Size = UDim2.fromScale(1, 1)
+	verLbl.Text = "V4"
+	verLbl.TextColor3 = ACCENT_HI
+	verLbl.TextSize = 10
+	verLbl.Font = Enum.Font.GothamBold
+	verLbl.Parent = verPill
+
+	local divider = Instance.new("Frame")
+	divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	divider.BackgroundTransparency = 0.9
+	divider.BorderSizePixel = 0
+	divider.Position = UDim2.fromOffset(20, 84)
+	divider.Size = UDim2.new(1, -40, 0, 1)
+	divider.Parent = card
+
+	-- Baris status + persentase.
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.BackgroundTransparency = 1
+	statusLbl.Position = UDim2.fromOffset(20, 96)
+	statusLbl.Size = UDim2.new(1, -120, 0, 18)
+	statusLbl.Text = "Loading your toolkit"
+	statusLbl.TextColor3 = MUTED
+	statusLbl.TextSize = 11.5
+	statusLbl.Font = Enum.Font.GothamSemibold
+	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	statusLbl.TextTransparency = 1
+	statusLbl.Parent = card
+
+	local pctLbl = Instance.new("TextLabel")
+	pctLbl.AnchorPoint = Vector2.new(1, 0)
+	pctLbl.Position = UDim2.new(1, -20, 0, 91)
+	pctLbl.Size = UDim2.fromOffset(72, 24)
+	pctLbl.BackgroundTransparency = 1
+	pctLbl.Text = "0%"
+	pctLbl.TextColor3 = ACCENT_HI
+	pctLbl.TextSize = 20
+	pctLbl.Font = Enum.Font.GothamBold
+	pctLbl.TextXAlignment = Enum.TextXAlignment.Right
+	pctLbl.TextTransparency = 1
+	pctLbl.Parent = card
+
+	-- Progress bar modern.
+	local bar = Instance.new("Frame")
+	bar.Position = UDim2.fromOffset(20, 124)
+	bar.Size = UDim2.new(1, -40, 0, 9)
+	bar.BackgroundColor3 = TRACK
+	bar.BackgroundTransparency = 1
+	bar.BorderSizePixel = 0
+	bar.Parent = card
+	addCorner(bar, 999)
+	addStroke(bar, ACCENT_HI, 1, 0.86)
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = ACCENT
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.new(0, 0, 1, 0)
+	fill.Parent = bar
+	addCorner(fill, 999)
+	addGradient(fill, ACCENT_DEEP, ACCENT_HI, 0)
+
+	local tip = Instance.new("Frame")
+	tip.Name = "Tip"
+	tip.AnchorPoint = Vector2.new(0.5, 0.5)
+	tip.Position = UDim2.new(1, 0, 0.5, 0)
+	tip.Size = UDim2.fromOffset(13, 13)
+	tip.BackgroundColor3 = WHITE_C
+	tip.BorderSizePixel = 0
+	tip.Parent = fill
+	addCorner(tip, 999)
+	addStroke(tip, ACCENT_HI, 2, 0.1)
+	local tipScale = Instance.new("UIScale")
+	tipScale.Scale = 0.55
+	tipScale.Parent = tip
+
+	-- Chip tahap CORE / MODULES / UI.
+	local stages = {"CORE", "MODULES", "UI"}
+	local chipW = (CW - 40 - 16) / 3
 	local chips = {}
-	local chipW, chipGap = 82, 8
-	local chipStart = (CW - (#chipNames * chipW + (#chipNames - 1) * chipGap)) / 2
-	for i, name in ipairs(chipNames) do
+	for i, stageName in ipairs(stages) do
 		local chip = Instance.new("Frame")
-		chip.Position = UDim2.fromOffset(chipStart + (i - 1) * (chipW + chipGap), 156)
-		chip.Size = UDim2.fromOffset(chipW, 20)
+		chip.Name = "Chip_" .. stageName
+		chip.Position = UDim2.fromOffset(20 + (i - 1) * (chipW + 8), 148)
+		chip.Size = UDim2.fromOffset(chipW, 26)
 		chip.BackgroundColor3 = ACCENT_HI
 		chip.BackgroundTransparency = 1
 		chip.BorderSizePixel = 0
 		chip.Parent = card
-		local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(1, 0); cc.Parent = chip
-		local cstroke = Instance.new("UIStroke")
-		cstroke.Color = STROKE
-		cstroke.Transparency = 0.35
-		cstroke.Parent = chip
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.fromScale(1, 1)
-		lbl.BackgroundTransparency = 1
-		lbl.Font = Enum.Font.GothamBold
-		lbl.TextSize = 8
-		lbl.TextColor3 = DIM
-		lbl.TextTransparency = 1
-		lbl.Text = name
-		lbl.Parent = chip
-		chips[i] = { frame = chip, label = lbl, stroke = cstroke }
+		addCorner(chip, 999)
+		local cst = addStroke(chip, ACCENT_HI, 1, 0.68)
+		local clbl = Instance.new("TextLabel")
+		clbl.BackgroundTransparency = 1
+		clbl.Size = UDim2.fromScale(1, 1)
+		clbl.Text = stageName
+		clbl.TextColor3 = DIM
+		clbl.TextSize = 9.5
+		clbl.Font = Enum.Font.GothamBold
+		clbl.TextTransparency = 1
+		clbl.Parent = chip
+		chips[i] = { chip = chip, stroke = cst, label = clbl, on = false, textT = 1 }
 	end
-	local function setChip(idx)
-		for i, c in ipairs(chips) do
-			local on = i <= idx
-			tw(c.frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { BackgroundTransparency = on and 0 or 1 }):Play()
-			tw(c.stroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Transparency = on and 1 or 0.35 }):Play()
-			tw(c.label, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { TextColor3 = on and Color3.fromRGB(14, 12, 28) or DIM }):Play()
+
+	local footerDot = Instance.new("Frame")
+	footerDot.Position = UDim2.fromOffset(20, 194)
+	footerDot.Size = UDim2.fromOffset(6, 6)
+	footerDot.BackgroundColor3 = ACCENT_HI
+	footerDot.BorderSizePixel = 0
+	footerDot.Parent = card
+	addCorner(footerDot, 999)
+
+	local footerLbl = Instance.new("TextLabel")
+	footerLbl.BackgroundTransparency = 1
+	footerLbl.Position = UDim2.fromOffset(32, 189)
+	footerLbl.Size = UDim2.new(1, -52, 0, 16)
+	footerLbl.Text = "Fast  •  Lightweight  •  Mobile friendly"
+	footerLbl.TextColor3 = DIM
+	footerLbl.TextSize = 9.5
+	footerLbl.Font = Enum.Font.Gotham
+	footerLbl.TextXAlignment = Enum.TextXAlignment.Left
+	footerLbl.TextTransparency = 1
+	footerLbl.Parent = card
+
+	local function setChipVisual(entry, on, animate)
+		if entry.on == on then return end
+		entry.on = on
+		if animate then
+			tw(entry.chip, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = on and 0 or 1 })
+			tw(entry.label, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextColor3 = on and Color3.fromRGB(22, 18, 46) or DIM, TextTransparency = entry.textT })
+		else
+			entry.chip.BackgroundTransparency = on and 0 or 1
+			entry.label.TextColor3 = on and Color3.fromRGB(22, 18, 46) or DIM
+			entry.label.TextTransparency = entry.textT
 		end
+		entry.stroke.Transparency = on and 0 or 0.68
 	end
 
-	-- bar progres
-	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 24, 0, 192)
-	track.Size = UDim2.new(1, -48, 0, 5)
-	track.BackgroundColor3 = TRACK
-	track.BackgroundTransparency = 1
-	track.BorderSizePixel = 0
-	track.ClipsDescendants = true
-	track.Parent = card
-	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0.02, 1)
-	fill.BackgroundColor3 = ACCENT
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
-	local fg = Instance.new("UIGradient")
-	fg.Color = ColorSequence.new(ACCENT_DEEP, ACCENT_HI)
-	fg.Parent = fill
-	local tip = Instance.new("Frame")
-	tip.AnchorPoint = Vector2.new(0.5, 0.5)
-	tip.Position = UDim2.new(1, 0, 0.5, 0)
-	tip.Size = UDim2.fromOffset(7, 7)
-	tip.BackgroundColor3 = WHITE_C
-	tip.BorderSizePixel = 0
-	tip.Parent = fill
-	local tipCorner = Instance.new("UICorner"); tipCorner.CornerRadius = UDim.new(1, 0); tipCorner.Parent = tip
+	local DUR = 1.8
+	local started = os.clock()
+	local closed = false
+	local function setProgress(p, statusText, stageIdx, instantChips)
+		p = math.clamp(tonumber(p) or 0, 0, 1)
+		pcall(function()
+			tw(fill, 0.16, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, { Size = UDim2.new(p, 0, 1, 0) })
+			tipScale.Scale = p > 0.02 and 1 or 0.55
+			pctLbl.Text = tostring(math.floor(p * 100 + 0.5)) .. "%"
+			if statusText then statusLbl.Text = statusText end
+			for i, entry in ipairs(chips) do
+				setChipVisual(entry, i <= (stageIdx or 0), not instantChips)
+			end
+		end)
+	end
 
-	local statusLbl = Instance.new("TextLabel")
-	statusLbl.Position = UDim2.new(0, 24, 0, 206)
-	statusLbl.Size = UDim2.new(1, -90, 0, 12)
-	statusLbl.BackgroundTransparency = 1
-	statusLbl.Font = Enum.Font.GothamMedium
-	statusLbl.TextSize = 9
-	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-	statusLbl.TextColor3 = MUTED
-	statusLbl.TextTransparency = 1
-	statusLbl.Text = "Preparing interface"
-	statusLbl.Parent = card
+	local function closeSplash(instant)
+		if closed then return end
+		closed = true
+		pcall(function()
+			if HV.HanxSplashCloseApi == closeSplash then HV.HanxSplashCloseApi = nil end
+		end)
+		if instant then
+			pcall(function() sg:Destroy() end)
+			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
+			return
+		end
+		pcall(function()
+			tw(cardScale, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = 0.94 })
+			tw(root, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { BackgroundTransparency = 1 })
+			fadeAllOut(root)
+			tw(cardStroke, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Transparency = 1 })
+		end)
+		task.delay(0.3, function()
+			pcall(function() sg:Destroy() end)
+			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
+		end)
+	end
 
-	local pct = Instance.new("TextLabel")
-	pct.Position = UDim2.new(1, -64, 0, 206)
-	pct.Size = UDim2.fromOffset(40, 12)
-	pct.BackgroundTransparency = 1
-	pct.Font = Enum.Font.GothamBold
-	pct.TextSize = 9
-	pct.TextXAlignment = Enum.TextXAlignment.Right
-	pct.TextColor3 = WHITE_C
-	pct.TextTransparency = 1
-	pct.Text = "0%"
-	pct.Parent = card
-
-	sg.Parent = HV.GUIParent
 	HV.HanxSplashGui = sg
+	HV.HanxSplashCloseApi = closeSplash
+	sg.Parent = HV.GUIParent
 
-	-- masuk: kartu naik, lalu elemen muncul bertahap
-	pcall(function()
-		tw(root, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
-		tw(cardScale, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		tw(badge, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.1), { BackgroundTransparency = 0.2 }):Play()
-		tw(title, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.12), { TextTransparency = 0 }):Play()
-		tw(sub, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.2), { TextTransparency = 0 }):Play()
-		tw(track, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { BackgroundTransparency = 0 }):Play()
-		tw(statusLbl, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0 }):Play()
-		tw(pct, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0 }):Play()
-		for i, c in ipairs(chips) do
-			tw(c.stroke, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.06), { Transparency = 0.35 }):Play()
-			tw(c.label, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.06), { TextTransparency = 0 }):Play()
+	-- Animasi masuk: cepat, halus, tetap ringan di HP.
+	tw(root, 0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
+	tw(cardScale, 0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+	tw(logoScale, 0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+	task.delay(0.08, function()
+		pcall(function()
+			tw(titleLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(subLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(bar, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.04 })
+			tw(statusLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(pctLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(root, 0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
+		tw(footerDot, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
+			tw(footerLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			for i, entry in ipairs(chips) do
+				entry.textT = 0
+				entry.label.TextTransparency = 0
+			end
+		end)
+	end)
+
+	local lastStage = -1
+	local lastStatus = nil
+	task.spawn(function()
+		while not closed and sg.Parent do
+			local elapsed = os.clock() - started
+			local t = math.clamp(elapsed / DUR, 0, 1)
+			local eased = 1 - (1 - t) * (1 - t)
+			local stageIdx = 0
+			local statusText = "Loading your toolkit"
+			if t >= 0.99 then
+				stageIdx = 3
+				statusText = "Ready!"
+				eased = 1
+			elseif t >= 0.76 then
+				stageIdx = 2
+				statusText = "Almost ready"
+			elseif t >= 0.5 then
+				stageIdx = 2
+				statusText = "Building menu"
+			elseif t >= 0.22 then
+				stageIdx = 1
+				statusText = "Preparing interface"
+			end
+			if stageIdx ~= lastStage or statusText ~= lastStatus then
+				lastStage = stageIdx
+				lastStatus = statusText
+				setProgress(eased, statusText, stageIdx, false)
+			else
+				pcall(function()
+					fill.Size = UDim2.new(eased, 0, 1, 0)
+					tipScale.Scale = eased > 0.02 and 1 or 0.55
+					pctLbl.Text = tostring(math.floor(eased * 100 + 0.5)) .. "%"
+				end)
+			end
+			if t >= 1 then
+				fill.Size = UDim2.new(1, 0, 1, 0)
+				tipScale.Scale = 1
+				pctLbl.Text = "100%"
+				statusLbl.Text = "Ready!"
+				break
+			end
+			task.wait(0.03)
 		end
 	end)
 
-	local closed = false
-	local function closeSplash()
-		if closed then return end
-		closed = true
-		if not sg or not sg.Parent then return end
-		pcall(function()
-			tw(cardScale, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.95 }):Play()
-			tw(root, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
-		end)
-		task.delay(0.32, function()
-			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
-			pcall(function() sg:Destroy() end)
-		end)
-	end
-	HV.HanxSplashCloseApi = closeSplash
-
-	-- satu sumber waktu untuk bar, persen, status, dan chip: selalu sinkron
-	local DUR = 1.8
-	task.spawn(function()
-		local startT = os.clock()
-		local lastPct, lastStage = -1, 0
-		while not closed and sg.Parent do
-			local t = math.clamp((os.clock() - startT) / DUR, 0, 1)
-			local eased = 1 - (1 - t) ^ 4
-			fill.Size = UDim2.fromScale(math.max(0.02, eased), 1)
-			local pv = math.floor(eased * 100)
-			if pv ~= lastPct then
-				lastPct = pv
-				pct.Text = pv .. "%"
-			end
-			local stage = t < 0.4 and 1 or (t < 0.75 and 2 or 3)
-			if stage ~= lastStage then
-				lastStage = stage
-				setChip(stage)
-				statusLbl.Text = (stage == 1 and "Preparing interface") or (stage == 2 and "Building menu") or "Almost ready"
-			end
-			if t >= 1 then break end
-			task.wait(0.05)
-		end
-		if not closed and sg.Parent then
-			fill.Size = UDim2.fromScale(1, 1)
-			pct.Text = "100%"
-			statusLbl.Text = "Ready!"
-			setChip(3)
-		end
+	task.delay(DUR + 0.5, function()
+		closeSplash(false)
 	end)
 end)
 
@@ -1285,6 +1408,15 @@ do
 			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
 			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
+			AutoParryChase = HV.FeatureState.AutoParryChase == true,
+			AutoParryAnyDir = HV.FeatureState.AutoParryAnyDir == true,
+			InvisColor = (function()
+				local st = HV.SharedEnv.HanxInvisible and HV.SharedEnv.HanxInvisible.State
+				local c = st and st.FillColor
+				if typeof(c) == "Color3" then return { c.R, c.G, c.B } end
+				return nil
+			end)(),
+			Language = (HV.LangState and HV.LangState.Code) or "EN",
 			Visuals = (function()
 				local hv = HV.SharedEnv.HanxFullVisuals
 				if type(hv) ~= "table" then return nil end
@@ -1307,6 +1439,10 @@ do
 					BearTrap = hv.BearTrap == true,
 					GiftEsp = hv.GiftEsp == true,
 					GiftColor = col(hv.GiftColor),
+					TreeEsp = hv.TreeEsp == true,
+					TreeColor = col(hv.TreeColor),
+					ZombieEsp = hv.ZombieEsp == true,
+					ZombieColor = col(hv.ZombieColor),
 					Distance = tonumber(hv.Distance) or 500,
 					Transparency = tonumber(hv.Transparency) or 0.7,
 					SurvivorColor = col(hv.SurvivorColor),
@@ -1396,6 +1532,7 @@ do
 
 	function HV.ConfigManager.ApplySnapshot(data)
 		if type(data) ~= "table" then return false end
+		HV.SharedEnv.HanxHubV4_LastSnapshot = data
 		local vip = HV.isVipUnlocked()
 		-- Beri jeda kecil tiap 10 fitur supaya load/auto load tidak bikin lag spike.
 		local __rawInvoke = invokeCallback
@@ -1552,13 +1689,15 @@ do
 		HV.FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
 		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
 		HV.FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
-		HV.FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		HV.FeatureState.AutoParryVipEnable = vip and (data.AutoParryVipEnable == true) or false
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
 		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
 		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
+		HV.FeatureState.AutoParryChase = (data.AutoParryChase == true)
+		HV.FeatureState.AutoParryAnyDir = (data.AutoParryAnyDir == true)
 
 		invokeCallback("Survivor / AutoParryFreeRing", HV.FeatureState.AutoParryFreeRing)
 		invokeCallback("Survivor / AutoParryFreeRange", HV.FeatureState.AutoParryFreeRange)
@@ -1573,6 +1712,15 @@ do
 		invokeCallback("Survivor / AutoParryVipMode", HV.FeatureState.AutoParryVipMode)
 		invokeCallback("Survivor / AutoParryFree", HV.FeatureState.AutoParryFreeEnable)
 		invokeCallback("Survivor / AutoParryVip", HV.FeatureState.AutoParryVipEnable)
+		invokeCallback("Survivor / AutoParryChase", HV.FeatureState.AutoParryChase)
+		invokeCallback("Survivor / AutoParryAnyDir", HV.FeatureState.AutoParryAnyDir)
+		if type(data.InvisColor) == "table" and tonumber(data.InvisColor[1]) and tonumber(data.InvisColor[2]) and tonumber(data.InvisColor[3]) then
+			invokeCallback("Survivor / InvisColor", Color3.new(
+				HV.safeClamp(tonumber(data.InvisColor[1]), 0, 1),
+				HV.safeClamp(tonumber(data.InvisColor[2]), 0, 1),
+				HV.safeClamp(tonumber(data.InvisColor[3]), 0, 1)
+			))
+		end
 
 		invokeCallback("Visuals / ESP", HV.FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", HV.FeatureState.KillerOutline)
@@ -1747,6 +1895,10 @@ do
 			invokeCallback("Visuals / BearTrapESP", viz.BearTrap == true)
 			local c8 = toCol(viz.GiftColor); if c8 then invokeCallback("Visuals / C_Gift", c8) end
 			invokeCallback("Visuals / GiftESP", viz.GiftEsp == true)
+			local c9 = toCol(viz.TreeColor); if c9 then invokeCallback("Visuals / C_Tree", c9) end
+			invokeCallback("Visuals / TreeESP", viz.TreeEsp == true)
+			local c10 = toCol(viz.ZombieColor); if c10 then invokeCallback("Visuals / C_Zombie", c10) end
+			invokeCallback("Visuals / ZombieESP", viz.ZombieEsp == true)
 			invokeCallback("Visuals / SurvivorESP", viz.SurvivorEsp == true)
 			invokeCallback("Visuals / KillerESP", viz.KillerEsp == true)
 		else
@@ -1754,11 +1906,57 @@ do
 			invokeCallback("Visuals / SurvivorESP", data.PlayerESP == true)
 			invokeCallback("Visuals / KillerESP", data.KillerOutline == true)
 		end
+		if data.Language == "ID" or data.Language == "EN" then
+			if type(HV.setLanguage) == "function" then
+				pcall(HV.setLanguage, data.Language, true)
+			elseif HV.LangState then
+				HV.LangState.Code = data.Language
+			end
+		end
+		-- Auto load bisa berjalan bersamaan dengan pemulihan VIP. Kalau status VIP berubah
+		-- jadi aktif saat config ini sedang di-load, terapkan ulang fitur VIP dari snapshot
+		-- ini supaya tidak tertimpa nilai lama (false) dari awal load.
+		if (not vip) and HV.isVipUnlocked() then
+			pcall(HV.ConfigManager.ApplyVipSnapshot, data)
+		end
 		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
 			pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
 			task.delay(0.15, function()
 				if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(HV.SharedEnv.HanxRefreshToggleVisuals) end
 			end)
+		end
+		return true
+	end
+
+	-- Terapkan ulang fitur VIP dari snapshot terakhir setelah VIP aktif.
+	-- Auto load bisa berjalan sebelum sesi VIP pulih, jadi fitur VIP tidak boleh hilang.
+	function HV.ConfigManager.ApplyVipSnapshot(data)
+		if type(data) ~= "table" then return false end
+		if not HV.isVipUnlocked() then return false end
+		local function fire(k, v)
+			local ok, err = pcall(invokeCallback, k, v)
+			if not ok then
+				warn("[HANX] Auto Load VIP callback failed: " .. tostring(k) .. " -> " .. tostring(err))
+			end
+		end
+		HV.FeatureState.HDMode = (data.HDMode == true)
+		HV.FeatureState.KillerOutline = (data.KillerOutline == true)
+		HV.FeatureState.Tracker = (data.Tracker == true)
+		HV.FeatureState.ButcherVipEnabled = (data.ButcherVipEnabled == true)
+		HV.FeatureState.VeilVipEnabled = (data.VeilVipEnabled == true)
+		HV.FeatureState.TofVipEnable = (data.TofVipEnable == true)
+		HV.FeatureState.InvisVipEnable = (data.InvisVipEnable == true)
+		HV.FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		fire("Misc / HDMode", HV.FeatureState.HDMode)
+		fire("Killer / Tracker", HV.FeatureState.Tracker)
+		fire("Killer / ButcherVip", HV.FeatureState.ButcherVipEnabled)
+		fire("Killer / VeilVip", HV.FeatureState.VeilVipEnabled)
+		fire("TOF / VipEnable", HV.FeatureState.TofVipEnable)
+		fire("Survivor / InvisVip", HV.FeatureState.InvisVipEnable)
+		fire("Survivor / AutoParryVip", HV.FeatureState.AutoParryVipEnable)
+		fire("Visuals / KillerOutline", HV.FeatureState.KillerOutline)
+		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
+			pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
 		end
 		return true
 	end
@@ -3015,29 +3213,151 @@ HV.ID_DICT = {
 	["Mode Normal"] = "Mode Normal", ["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instant",
 }
 
+-- Kamus EN: teks dasar yang masih berbahasa Indonesia -> English.
+HV.EN_DICT = {
+	["Auto Load menerapkan semua fitur tersimpan saat inject."] = "Auto Load applies all saved features on inject.",
+	["KADO EVENT"] = "GIFT EVENT",
+	["POHON NATAL"] = "CHRISTMAS TREE",
+	["NPC / ZOMBIE"] = "NPC / ZOMBIE",
+	["Highlight survivor"] = "Highlight survivors",
+	["Highlight generator"] = "Highlight generators",
+	["Label persen di generator"] = "Show percentage label on generators",
+	["Highlight pallet"] = "Highlight pallets",
+	["Highlight vault"] = "Highlight vaults",
+	["Highlight SCP objects"] = "Highlight SCP objects",
+	["Highlight bear trap"] = "Highlight bear traps",
+	["ESP Kado"] = "Gift ESP",
+	["Highlight kado event"] = "Highlight event gifts",
+	["Kado Color"] = "Gift Color",
+	["ESP Pohon Natal"] = "Christmas Tree ESP",
+	["Highlight pohon Natal event"] = "Highlight event Christmas trees",
+	["Pohon Natal Color"] = "Christmas Tree Color",
+	["ESP NPC / Zombie"] = "NPC / Zombie ESP",
+	["Highlight NPC dan zombie"] = "Highlight NPCs and zombies",
+	["NPC / Zombie Color"] = "NPC / Zombie Color",
+	["Mode Lock (Diam)"] = "Lock Mode (Stay Still)",
+	["Masuk lagi ke server ini • FREE"] = "Rejoin this server • FREE",
+	["Pindah ke server lain • FREE"] = "Move to another server • FREE",
+	["Pindah ke server paling sepi • FREE"] = "Move to the lowest-player server • FREE",
+	["Terkunci"] = "Locked",
+	["Belum ada survivor"] = "No survivors yet",
+	["Daftar target gagal dimuat"] = "Failed to load target list",
+	["Mode: terdekat"] = "Mode: nearest",
+	["Mode: otomatis"] = "Mode: automatic",
+	["GAGAL"] = "FAILED",
+	["AUTO - Target Terdekat"] = "AUTO - Nearest Target",
+	[" (jauh)"] = " (far)",
+	[" (jauh - tidak lock)"] = " (too far - not locked)",
+	["Lock: - (tidak ada target dalam jarak)"] = "Lock: - (no target in range)",
+	["Cari lagu atau genre..."] = "Search song or genre...",
+	["Lagu"] = "Song",
+	["Tidak publik"] = "Not public",
+	["Tidak ditemukan"] = "Not found",
+	["Siap."] = "Ready.",
+	["Pilih tab YouTube lalu Refresh. Butuh API key resmi YouTube Data API v3."] = "Pick the YouTube tab then Refresh. Requires an official YouTube Data API v3 key.",
+	["TikTok tidak menyediakan API trending publik resmi. Tidak ada data yang diambil."] = "TikTok does not provide an official public trending API. No data is fetched.",
+	["Playback: executor mendukung getcustomasset + file IO. Audio preview diputar dari cache lokal; dukungan tetap tergantung executor."] = "Playback: executor supports getcustomasset + file IO. Audio previews play from local cache; support still depends on the executor.",
+	["Playback nonaktif: getcustomasset tidak tersedia di executor ini. Metadata, pencarian & playlist tetap jalan."] = "Playback off: getcustomasset is not available in this executor. Metadata, search & playlist still work.",
+	["Playback & cache nonaktif: file IO executor tidak tersedia. Metadata tetap bisa dilihat."] = "Playback & cache off: executor file IO is not available. Metadata is still visible.",
+	["TikTok tidak punya API trending publik resmi. Tidak ada data yang diambil/di-scrape, jadi tidak ada lagu TikTok yang ditampilkan."] = "TikTok has no official public trending API. No data is fetched/scraped, so no TikTok songs are shown.",
+	["Memuat chart trending Deezer..."] = "Loading Deezer trending chart...",
+	["Butuh API key resmi YouTube Data API v3. Set SharedEnv.HanxHub_TrendingYouTubeKey. Tanpa key, data tidak diambil dan tidak ada scraping."] = "Requires an official YouTube Data API v3 key. Set SharedEnv.HanxHub_TrendingYouTubeKey. Without a key, no data is fetched and nothing is scraped.",
+	["Memuat YouTube trending..."] = "Loading YouTube trending...",
+	["Ketik nama lagu untuk mencari."] = "Type a song name to search.",
+	["Tidak ada lagu dengan preview resmi yang cocok."] = "No songs match with an official preview.",
+	["getcustomasset/file IO tidak tersedia di executor ini"] = "getcustomasset/file IO is not available in this executor",
+	["Tidak ada preview audio resmi untuk lagu ini"] = "No official audio preview for this song",
+	["Data preview bukan file MP3 yang valid"] = "Preview data is not a valid MP3 file",
+	["Gagal menyimpan cache audio"] = "Failed to save audio cache",
+	["getcustomasset gagal membuat asset audio"] = "getcustomasset failed to create audio asset",
+	["Track tidak valid."] = "Invalid track.",
+	["Metadata saja: lagu ini tidak punya audio preview resmi yang bisa diputar."] = "Metadata only: this song has no playable official audio preview.",
+	["Playback nonaktif: executor tidak mendukung getcustomasset/file IO. Metadata tetap ditampilkan."] = "Playback off: executor does not support getcustomasset/file IO. Metadata is still shown.",
+	["Playback nonaktif: executor tidak mendukung getcustomasset/file IO."] = "Playback off: executor does not support getcustomasset/file IO.",
+	["Audio tidak tersedia"] = "Audio not available",
+	["SoundService tidak bisa membuat audio player"] = "SoundService cannot create an audio player",
+	["SoundId/Play gagal diterapkan"] = "SoundId/Play failed to apply",
+	["Executor tidak dapat memutar file audio ini"] = "Executor cannot play this audio file",
+	["Audio gagal diputar (format/asset tidak didukung executor)."] = "Audio failed to play (format/asset is not supported by the executor).",
+	["Belum ada daftar lagu. Muat trending atau cari dulu."] = "No song list yet. Load trending or search first.",
+	["Audio tidak bisa dilanjutkan"] = "Audio cannot resume",
+	["Audio gagal dilanjutkan."] = "Audio failed to resume.",
+	["Belum ada lagu. Muat trending atau cari lagu dulu."] = "No songs yet. Load trending or search for songs first.",
+	["Shuffle aktif."] = "Shuffle on.",
+	["Shuffle nonaktif."] = "Shuffle off.",
+	["Playlist dikosongkan."] = "Playlist cleared.",
+	["TikTok: tidak ada API trending resmi."] = "TikTok: no official trending API.",
+	["Belum ada lagu."] = "No songs yet.",
+	["Belum ada hasil. Cari lagu dengan preview resmi Deezer."] = "No results. Search for songs with official Deezer previews.",
+	["Playlist kosong. Tambah lagu dengan tombol +."] = "Playlist empty. Add songs with the + button.",
+	["Selesai memutar."] = "Finished playing.",
+	["Trending Music berhenti: Music Player lama mulai memutar."] = "Trending Music stopped: the old Music Player started playing.",
+}
+
+for k, v in pairs({
+	["Load"] = "Muat",
+	["SURVIVORS IN SERVER"] = "SURVIVOR DI SERVER",
+	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
+	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
+	["Auto Parry (Free)"] = "Auto Parry (Gratis)",
+	["Gen Progress %"] = "Progress Gen %",
+	["Legit • Instant • FREE"] = "Legit • Instant • GRATIS",
+}) do HV.ID_DICT[k] = v end
+
 function HV.langTranslate(text)
-	if HV.LangState.Code ~= "ID" then return text end
-	local t = HV.ID_DICT[text]
-	if t then return t end
-	-- Pola pesan dinamis (slot, VIP, dll)
+	if type(text) ~= "string" then return text end
+	local code = HV.LangState and HV.LangState.Code or "EN"
 	local s = text
-	s = string.gsub(s, "^Saved slot '(.+)' %(file%)$", "Tersimpan slot '%1' (file)")
-	s = string.gsub(s, "^Saved slot '(.+)' %(session%)$", "Tersimpan slot '%1' (sesi)")
-	s = string.gsub(s, "^Loaded slot '(.+)'$", "Dimuat slot '%1'")
-	s = string.gsub(s, "^Slot '(.+)' not found$", "Slot '%1' tidak ada")
-	s = string.gsub(s, "^Auto Load ON • Slot '(.+)'$", "Auto Load NYALA • Slot '%1'")
-	s = string.gsub(s, "^Auto Load OFF$", "Auto Load MATI")
-	s = string.gsub(s, "^Active slot: (.+)$", "Slot aktif: %1")
-	s = string.gsub(s, "^Active slot: (.-) • Auto Load: (ON)$", "Slot aktif: %1 • Auto Load: NYALA")
-	s = string.gsub(s, "^Active slot: (.-) • Auto Load: (OFF)$", "Slot aktif: %1 • Auto Load: MATI")
-	s = string.gsub(s, "^VIP SAVED • EXP: ", "VIP TERSIMPAN • EXP: ")
-	s = string.gsub(s, "^EXPIRING IN ", "HABIS DALAM ")
-	s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
-	s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
-	s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
-	s = string.gsub(s, "^(%d+) songs$", "%1 lagu")
-	s = string.gsub(s, "^(%d+) / (%d+) songs$", "%1 / %2 lagu")
-	s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
+	if code == "ID" then
+		local t = HV.ID_DICT[text]
+		if t then return t end
+		-- Pola pesan dinamis (slot, VIP, dll)
+		s = string.gsub(s, "^Saved slot '(.+)' %(file%)$", "Tersimpan slot '%1' (file)")
+		s = string.gsub(s, "^Saved slot '(.+)' %(session%)$", "Tersimpan slot '%1' (sesi)")
+		s = string.gsub(s, "^Loaded slot '(.+)'$", "Dimuat slot '%1'")
+		s = string.gsub(s, "^Slot '(.+)' not found$", "Slot '%1' tidak ada")
+		s = string.gsub(s, "^Auto Load ON • Slot '(.+)'$", "Auto Load NYALA • Slot '%1'")
+		s = string.gsub(s, "^Auto Load OFF$", "Auto Load MATI")
+		s = string.gsub(s, "^Active slot: (.+)$", "Slot aktif: %1")
+		s = string.gsub(s, "^Active slot: (.-) • Auto Load: (ON)$", "Slot aktif: %1 • Auto Load: NYALA")
+		s = string.gsub(s, "^Active slot: (.-) • Auto Load: (OFF)$", "Slot aktif: %1 • Auto Load: MATI")
+		s = string.gsub(s, "^VIP SAVED • EXP: ", "VIP TERSIMPAN • EXP: ")
+		s = string.gsub(s, "^EXPIRING IN ", "HABIS DALAM ")
+		s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
+		s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
+		s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
+		s = string.gsub(s, "^(%d+) songs$", "%1 lagu")
+		s = string.gsub(s, "^(%d+) / (%d+) songs$", "%1 / %2 lagu")
+		s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
+		return s
+	end
+	local t = HV.EN_DICT[text]
+	if t then return t end
+	-- Pola pesan dinamis berbahasa Indonesia -> English
+	s = string.gsub(s, "^Cache chart Deezer • (%d+) lagu • preview resmi 30 detik$", "Deezer chart cache • %1 songs • official 30s previews")
+	s = string.gsub(s, "^(%d+) lagu trending • preview resmi 30 detik(.*)$", "%1 trending songs • official 30s previews%2")
+	s = string.gsub(s, " disaring tanpa preview", " filtered without preview")
+	s = string.gsub(s, "^API Deezer gagal %(HTTP (%d+)%) • memakai cache lama (%d+) lagu%.$", "Deezer API failed (HTTP %1) • using old cache (%2) songs.")
+	s = string.gsub(s, "^Gagal memuat chart Deezer %(HTTP (%d+)%)%. Coba Refresh%.$", "Failed to load Deezer chart (HTTP %1). Try Refresh.")
+	s = string.gsub(s, "^(%d+) video trending resmi YouTube • metadata saja %(tanpa audio preview%)$", "%1 official YouTube trending videos • metadata only (no audio preview)")
+	s = string.gsub(s, "^Gagal memuat YouTube trending %(HTTP (%d+)%)%. Periksa API key / kuota%.$", "Failed to load YouTube trending (HTTP %1). Check API key / quota.")
+	s = string.gsub(s, '^Mencari "(.*)"%.%.%.$', 'Searching "%1"...')
+	s = string.gsub(s, "^Hasil pencarian %(cache%): (.*)$", "Search results (cache): %1")
+	s = string.gsub(s, "^Ditemukan (%d+) lagu%.$", "Found %1 songs.")
+	s = string.gsub(s, "^Pencarian gagal %(HTTP (%d+)%)%. Coba lagi%.$", "Search failed (HTTP %1). Try again.")
+	s = string.gsub(s, "^Gagal mengunduh preview %(HTTP (%d+)%)$", "Failed to download preview (HTTP %1)")
+	s = string.gsub(s, "^Memuat audio preview: (.*)$", "Loading audio preview: %1")
+	s = string.gsub(s, "^Gagal memutar: (.*)$", "Failed to play: %1")
+	s = string.gsub(s, "^Memutar: (.*) — (.*)$", "Playing: %1 — %2")
+	s = string.gsub(s, "^Dijeda: (.*)$", "Paused: %1")
+	s = string.gsub(s, "^Sudah ada di playlist: (.*)$", "Already in playlist: %1")
+	s = string.gsub(s, "^Playlist penuh %(maks (%d+) lagu%)%.$", "Playlist full (max %1 songs).")
+	s = string.gsub(s, "^Ditambah ke playlist: (.*)$", "Added to playlist: %1")
+	s = string.gsub(s, "^Dihapus dari playlist: (.*)$", "Removed from playlist: %1")
+	s = string.gsub(s, "^(%d+) tersimpan$", "%1 saved")
+	s = string.gsub(s, "^(%d+) lagu$", "%1 songs")
+	s = string.gsub(s, "^(%d+) / (%d+) lagu$", "%1 / %2 songs")
+	s = string.gsub(s, "^%[Fake Perks%] (.*) Aktif! %+(%d+)%% Speed %((%d+)s%)$", "[Fake Perks] %1 Active! +%2%% Speed (%3s)")
 	return s
 end
 HV.SharedEnv.HanxLangTranslate = HV.langTranslate
@@ -3050,8 +3370,7 @@ function HV.langApplyLabel(inst)
 		base = inst.Text
 		inst:SetAttribute("HanxBase", base)
 	end
-	local target = base
-	if HV.LangState.Code == "ID" then target = HV.langTranslate(base) end
+	local target = HV.langTranslate(base)
 	if inst.Text ~= target then
 		inst.Text = target
 		inst:SetAttribute("HanxShown", target)
@@ -3065,12 +3384,56 @@ function HV.langApplyAll()
 	end
 end
 
-HV.GUIRefs.LangBtn.MouseButton1Click:Connect(function()
-	HV.LangState.Code = (HV.LangState.Code == "ID") and "EN" or "ID"
+local function __langPrefPath()
+	return HV.VIP_FOLDER_NAME .. "/lang_" .. tostring(LocalPlayer.UserId) .. ".json"
+end
+local function __readLangPref()
+	local ok, raw = pcall(function()
+		if type(isfile) == "function" and type(readfile) == "function" then
+			local path = __langPrefPath()
+			if isfile(path) then return readfile(path) end
+		end
+		return nil
+	end)
+	if ok and type(raw) == "string" and #raw > 0 then
+		local decOk, data = pcall(function() return HV.HttpService:JSONDecode(raw) end)
+		if decOk and type(data) == "table" and (data.code == "ID" or data.code == "EN") then
+			return data.code
+		end
+	end
+	return nil
+end
+local function __writeLangPref(code)
+	pcall(function()
+		if type(isfile) == "function" and type(writefile) == "function" and type(isfolder) == "function" and type(makefolder) == "function" then
+			if not isfolder(HV.VIP_FOLDER_NAME) then makefolder(HV.VIP_FOLDER_NAME) end
+			writefile(__langPrefPath(), HV.HttpService:JSONEncode({ code = code }))
+		end
+	end)
+end
+
+function HV.setLanguage(code, persist)
+	if code ~= "ID" and code ~= "EN" then code = "EN" end
+	HV.LangState.Code = code
+	if HV.GUIRefs and HV.GUIRefs.LangBtn then
+		HV.GUIRefs.LangBtn.Text = code
+		HV.GUIRefs.LangBtn:SetAttribute("HanxBase", code)
+		HV.GUIRefs.LangBtn:SetAttribute("HanxShown", code)
+	end
+	if persist then __writeLangPref(code) end
+	pcall(HV.langApplyAll)
+end
+
+local __savedLang = __readLangPref()
+if __savedLang then HV.LangState.Code = __savedLang end
+if HV.GUIRefs and HV.GUIRefs.LangBtn then
 	HV.GUIRefs.LangBtn.Text = HV.LangState.Code
 	HV.GUIRefs.LangBtn:SetAttribute("HanxBase", HV.LangState.Code)
 	HV.GUIRefs.LangBtn:SetAttribute("HanxShown", HV.LangState.Code)
-	HV.langApplyAll()
+end
+
+HV.GUIRefs.LangBtn.MouseButton1Click:Connect(function()
+	HV.setLanguage((HV.LangState.Code == "ID") and "EN" or "ID", true)
 end)
 
 task.defer(function()
@@ -3123,7 +3486,7 @@ HV.GUIRefs.RightColumn = HV.make("Frame", { Name = "Column2", BackgroundTranspar
 -- Layout dibuat ulang untuk tiap halaman. Tiap kolom punya area scroll sendiri.
 HV.ActiveLayout = nil
 
-function HV.newColumnScroll(name, position, fullWidth)
+function HV.newColumnScroll(name, position, fullWidth, manualScroll)
 	local scroll = HV.make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
@@ -3131,7 +3494,7 @@ function HV.newColumnScroll(name, position, fullWidth)
 		Position = position,
 		Size = fullWidth and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -7, 1, 0),
 		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		AutomaticCanvasSize = manualScroll and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
 		ScrollBarThickness = 5,
 		ScrollBarImageColor3 = HV.Theme.Stroke,
 		ScrollBarImageTransparency = 0.1,
@@ -3144,6 +3507,34 @@ function HV.newColumnScroll(name, position, fullWidth)
 	HV.pad(scroll, fullWidth and 4 or 2, fullWidth and 12 or 10, 2, fullWidth and 18 or 14)
 	listLayout(scroll, Enum.FillDirection.Vertical, fullWidth and 15 or 12)
 	return scroll
+end
+
+-- Hitung tinggi canvas scroll secara manual. Ini memperbaiki halaman dengan kartu
+-- bertingkat (AutomaticSize di dalam AutomaticSize) yang kadang tidak menambah
+-- tinggi canvas otomatis sehingga halaman terlihat terpotong dan tidak bisa digulir.
+function HV.refreshManualScroll(scroll)
+	if not scroll or not scroll.Parent then return end
+	local uiList = scroll:FindFirstChildOfClass("UIListLayout")
+	if not uiList then return end
+	local padY = 0
+	local pad = scroll:FindFirstChildOfClass("UIPadding")
+	if pad then padY = pad.PaddingTop.Offset + pad.PaddingBottom.Offset end
+	local sc = 1
+	pcall(function() sc = (HV.GUIRefs.UIScale and HV.GUIRefs.UIScale.Scale) or 1 end)
+	if not sc or sc <= 0 then sc = 1 end
+	local contentH = math.ceil(uiList.AbsoluteContentSize.Y / sc + padY) + 2
+	local viewH = math.ceil(scroll.AbsoluteSize.Y / sc)
+	if contentH < viewH then contentH = viewH end
+	if math.abs(scroll.CanvasSize.Y.Offset - contentH) >= 1 or scroll.CanvasSize.Y.Scale ~= 0 then
+		scroll.CanvasSize = UDim2.new(0, 0, 0, contentH)
+	end
+end
+
+function HV.refreshActiveManualScroll()
+	local layout = HV.ActiveLayout
+	if not layout or not layout.manualScroll then return end
+	pcall(HV.refreshManualScroll, layout.leftScroll)
+	pcall(HV.refreshManualScroll, layout.rightScroll)
 end
 
 function HV.setupPageLayout(pageName)
@@ -3169,6 +3560,12 @@ function HV.setupPageLayout(pageName)
 		layout.mode = "grid"
 		layout.leftScroll = HV.newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
 		layout.rightScroll = HV.newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
+	elseif pageName == "Config" then
+		-- Config: tinggi kartu berubah dinamis (slot, chip, status), jadi canvas scroll dihitung manual.
+		layout.mode = "grid"
+		layout.manualScroll = true
+		layout.leftScroll = HV.newColumnScroll("ConfigLeftScroll", UDim2.new(0, 0, 0, 0), false, true)
+		layout.rightScroll = HV.newColumnScroll("ConfigRightScroll", UDim2.new(0.5, 7, 0, 0), false, true)
 	elseif pageName == "Music" then
 		-- Music: satu panggung penuh, tanpa scroll halaman.
 		layout.mode = "stage"
@@ -3327,6 +3724,33 @@ function HV.finishPageLayout()
 		task.defer(function()
 			if HV.ActiveLayout == layout then pcall(HV.syncLayoutRows, layout) end
 		end)
+	end
+	if layout.manualScroll then
+		local function bind(scroll)
+			if not scroll then return end
+			HV.refreshManualScroll(scroll)
+			local uiList = scroll:FindFirstChildOfClass("UIListLayout")
+			if uiList then
+				table.insert(layout.conns, uiList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+					HV.refreshManualScroll(scroll)
+				end))
+			end
+			table.insert(layout.conns, scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				HV.refreshManualScroll(scroll)
+			end))
+			for _, ch in ipairs(scroll:GetChildren()) do
+				if ch:IsA("GuiObject") then
+					table.insert(layout.conns, ch:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+						HV.refreshManualScroll(scroll)
+					end))
+				end
+			end
+			task.defer(function() HV.refreshManualScroll(scroll) end)
+			task.delay(0.35, function() HV.refreshManualScroll(scroll) end)
+			task.delay(1.0, function() HV.refreshManualScroll(scroll) end)
+		end
+		bind(layout.leftScroll)
+		bind(layout.rightScroll)
 	end
 end
 
@@ -3603,7 +4027,7 @@ function HV.tickVipState()
 	if isVip and HV.State.ExpiresAt then
 		remSec = HV.State.ExpiresAt - os.clock()
 		if remSec <= 0 then
-			if HV.State.Key and HV.State.Key ~= "" then
+			if HV.State.Key and HV.State.Key ~= "" and not HV.isLocalTestKey(HV.State.Key) then
 				HV.SharedEnv.HanxHubV4_UsedKeys[HV.State.Key] = true
 			end
 			HV.clearSavedVip()
@@ -3613,16 +4037,44 @@ function HV.tickVipState()
 			HV.State.ExpiringSoon = false
 			HV.State.RedeemLocked = false
 			HV.State.StatusMsg = "Key expired — VIP unsaved, FREE active"
+			-- Matikan SEMUA fitur VIP yang sedang nyala, bukan cuma outline/tracker/TOF.
 			HV.FeatureState.KillerOutline = false
 			HV.FeatureState.Tracker = false
 			HV.FeatureState.TofVipEnable = false
+			HV.FeatureState.HDMode = false
+			HV.FeatureState.ButcherVipEnabled = false
+			HV.FeatureState.ButcherAimHead = false
+			HV.FeatureState.VeilVipEnabled = false
+			HV.FeatureState.InvisVipEnable = false
+			HV.FeatureState.AutoParryVipEnable = false
+			-- Catatan: Killer ESP adalah fitur FREE (baris menu Vip = false), jadi tidak ikut dimatikan.
 			isVip = false
 			remSec = nil
 			HV.refreshEsp()
 			for _, fn in ipairs(HV.TOFDowngradeHooks) do
 				pcall(fn)
 			end
+			-- Panggil callback supaya mesin fitur ikut berhenti (grafis HD dipulihkan, hook dicopot, dll).
+			for _, key in ipairs({
+				"Visuals / KillerOutline",
+				"Killer / Tracker",
+				"TOF / VipEnable",
+				"Misc / HDMode",
+				"Killer / ButcherVip",
+				"Killer / ButcherAimHead",
+				"Killer / VeilVip",
+				"Survivor / InvisVip",
+				"Survivor / AutoParryVip",
+			}) do
+				invokeCallback(key, false)
+			end
+			if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
+				pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
+			end
 			invokeCallback("Home / VipExpired", { key = HV.State.Key })
+			if type(HV.showVipExpiredToast) == "function" then
+				pcall(HV.showVipExpiredToast)
+			end
 		else
 			HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
 			if remSec < 5 then
@@ -4536,7 +4988,9 @@ end
 
 function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	if cleanedKey and cleanedKey ~= "" then
-		HV.SharedEnv.HanxHubV4_UsedKeys[cleanedKey] = true
+		if not HV.isLocalTestKey(cleanedKey) then
+			HV.SharedEnv.HanxHubV4_UsedKeys[cleanedKey] = true
+		end
 		HV.State.Key = cleanedKey
 	end
 	HV.State.IsVip = true
@@ -4550,16 +5004,13 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	end
 	HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
 	HV.State.StatusMsg = HV.safeToString(msg, "VIP saved • FREE & VIP unlocked")
-	if HV.SharedEnv.HanxPendingTofVip == true then
-		HV.SharedEnv.HanxPendingTofVip = nil
-		invokeCallback("TOF / VipEnable", true)
-	end
+	HV.SharedEnv.HanxPendingTofVip = nil
 	HV.refreshEsp()
 	HV.tickVipState()
 	-- Auto load config bisa jalan sebelum VIP aktif: SetVip(true) ditolak engine, tapi FeatureState tetap true.
-	-- Nyalakan ulang di sini supaya engine dan ring ikut aktif begitu VIP terbuka.
-	if HV.FeatureState.AutoParryVipEnable == true then
-		invokeCallback("Survivor / AutoParryVip", true)
+	-- Terapkan ulang semua fitur VIP dari snapshot terakhir supaya engine dan ring ikut aktif begitu VIP terbuka.
+	if type(HV.ConfigManager) == "table" and type(HV.ConfigManager.ApplyVipSnapshot) == "function" then
+		pcall(HV.ConfigManager.ApplyVipSnapshot, HV.SharedEnv.HanxHubV4_LastSnapshot)
 	end
 end
 
@@ -4617,20 +5068,28 @@ task.spawn(function()
 	end
 end)
 
+function HV.isLocalTestKey(rawKey)
+	if HV.LOCAL_TEST_ENABLED ~= true then return false end
+	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
+	return cleaned ~= "" and cleaned == string.upper(HV.LOCAL_TEST_KEY)
+end
+
 function HV.verifyKeyAgainstWeb(rawKey)
+	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
+	if cleaned == "" then return false, "Key cannot be empty" end
+
+	-- Key tes: dicek paling awal supaya bisa di-redeem berkali-kali, termasuk
+	-- saat VIP masih aktif atau key tes pernah habis (tidak kena kunci "sudah dipakai").
+	if HV.isLocalTestKey(cleaned) then
+		HV.activateVipSession(cleaned, os.clock() + HV.LOCAL_TEST_SEC, "Redeemed & saved • EXP countdown started", HV.LOCAL_TEST_SEC)
+		return true, HV.State.StatusMsg
+	end
+
 	if HV.State.IsVip == true or HV.State.RedeemLocked == true then
 		return false, "Key already redeemed & locked"
 	end
-
-	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
-	if cleaned == "" then return false, "Key cannot be empty" end
 	if HV.SharedEnv.HanxHubV4_UsedKeys[cleaned] == true then
 		return false, "Key already used (double redeem blocked)"
-	end
-
-	if HV.LOCAL_TEST_ENABLED and cleaned == string.upper(HV.LOCAL_TEST_KEY) then
-		HV.activateVipSession(cleaned, os.clock() + HV.LOCAL_TEST_SEC, "Redeemed & saved • EXP countdown started", HV.LOCAL_TEST_SEC)
-		return true, HV.State.StatusMsg
 	end
 
 	local ok, data = HV.supabaseRpc("hanx_redeem_key", {
@@ -7290,11 +7749,11 @@ HV.HanxTrendingMusic = (function()
 				if ui.volPct.Text ~= vp then ui.volPct.Text = vp end
 			end
 			if ui.statusLabel then
-				local statusText = state.status
+				local statusText = HV.langTranslate(state.status)
 				if state.errorMsg and state.errorMsg ~= "" then
-					statusText = statusText .. "\nError: " .. state.errorMsg
+					statusText = statusText .. "\nError: " .. HV.langTranslate(state.errorMsg)
 				end
-				statusText = statusText .. "\n" .. capabilityText()
+				statusText = statusText .. "\n" .. HV.langTranslate(capabilityText())
 				if ui.statusLabel.Text ~= statusText then ui.statusLabel.Text = statusText end
 			end
 		end)
@@ -9631,7 +10090,7 @@ end)()
 	unlockLbl.BackgroundTransparency = 1
 	unlockLbl.Position = UDim2.fromOffset(32, 0)
 	unlockLbl.Size = UDim2.new(1, -34, 1, 0)
-	unlockLbl.Text = "Release Lock"
+	unlockLbl.Text = tr("Release Lock")
 	unlockLbl.TextColor3 = Color3.fromRGB(255, 220, 240)
 	unlockLbl.TextSize = 12
 	unlockLbl.Font = Enum.Font.GothamMedium
@@ -9642,7 +10101,7 @@ end)()
 	listLabel.BackgroundTransparency = 1
 	listLabel.Position = UDim2.fromOffset(2, 112)
 	listLabel.Size = UDim2.new(1, -4, 0, 18)
-	listLabel.Text = "SURVIVORS IN SERVER"
+	listLabel.Text = tr("SURVIVORS IN SERVER")
 	listLabel.TextColor3 = Color3.fromRGB(135, 125, 180)
 	listLabel.TextSize = 10
 	listLabel.Font = Enum.Font.GothamBold
@@ -12082,9 +12541,12 @@ function HV.buildHome()
 	syncHomeVip(HV.State.IsVip, HV.State.ExpiringSoon, HV.State.ExpiresAt and (HV.State.ExpiresAt - os.clock()) or nil, true)
 
 	HV.trackConn(redeemBtn.MouseButton1Click:Connect(function()
-		if HV.State.IsVip == true or HV.State.RedeemLocked == true or isBusy then return end
-		isBusy = true
+		if isBusy then return end
 		local raw = keyInput.Text or ""
+		-- Key tes tetap boleh di-redeem walau VIP sedang aktif (buat ulang hitungan EXP).
+		local isTest = (type(HV.isLocalTestKey) == "function") and HV.isLocalTestKey(raw)
+		if (HV.State.IsVip == true or HV.State.RedeemLocked == true) and not isTest then return end
+		isBusy = true
 		redeemBtn.Text = trHome("Verifying...")
 		statusSub.Text = trHome("Checking ID bind, EXP & usage...")
 		statusSub.TextColor3 = HV.WHITE
@@ -12171,6 +12633,14 @@ HV.HanxFullVisuals = {
 	GiftEsp          = false,
 	GiftColor        = Color3.fromRGB(255, 140, 30),
 	GiftLastScan     = 0,
+	TreeEsp          = false,
+	TreeColor        = Color3.fromRGB(0, 255, 0),
+	TreeLastScan     = 0,
+	CachedTree       = {},
+	ZombieEsp        = false,
+	ZombieColor      = Color3.fromRGB(170, 0, 255),
+	ZombieLastScan   = 0,
+	CachedZombies    = {},
 	WindowObjects    = {},
 	TrapHighlights   = setmetatable({}, { __mode = "k" }),
 
@@ -12819,7 +13289,7 @@ function HV.updateGeneratorLabels(dt)
 			end
 			local txt
 			if st.failed then
-				txt = st.failText
+				txt = HV.langTranslate(st.failText)
 				st.lbl.TextColor3 = Color3.fromRGB(255, 205, 210)
 			else
 				local val = math.floor(st.shown + 0.5)
@@ -13489,6 +13959,106 @@ HV.HanxFullVisuals.UpdateGift = function(root)
 	end
 end
 
+-- ===== ESP POHON NATAL (event) =====
+HV.HanxFullVisuals.IsTree = function(obj)
+	if not HV.isValidObj(obj) or not obj:IsA("Model") then return false end
+	if obj.Name == "ChristmasTree" then return true end
+	return obj.Name == "Model" and obj.Parent ~= nil and obj.Parent.Name == "Christmas trees"
+end
+
+HV.HanxFullVisuals.ScanTree = function()
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		if HV.HanxFullVisuals.IsTree(d) then HV.HanxFullVisuals.CachedTree[d] = true end
+	end
+end
+
+HV.HanxFullVisuals.ClearTree = function()
+	for obj in pairs(HV.HanxFullVisuals.CachedTree) do HV.removeESP(obj) end
+end
+
+HV.HanxFullVisuals.UpdateTree = function(root)
+	if not HV.HanxFullVisuals.TreeEsp or not root then return end
+	if (os.clock() - HV.HanxFullVisuals.TreeLastScan) >= (HV.FeatureState.SlowMode and 15 or 6) then
+		HV.HanxFullVisuals.TreeLastScan = os.clock()
+		HV.HanxFullVisuals.ScanTree()
+	end
+	local list = {}
+	for obj in pairs(HV.HanxFullVisuals.CachedTree) do
+		if not obj.Parent or not HV.HanxFullVisuals.IsTree(obj) then
+			HV.removeESP(obj)
+			HV.HanxFullVisuals.CachedTree[obj] = nil
+		else
+			local pos = HV.getObjectPosition(obj)
+			local dist = pos and (pos - root.Position).Magnitude
+			if dist and dist <= HV.HanxFullVisuals.Distance then
+				list[#list + 1] = { obj = obj, dist = dist }
+			else
+				HV.removeESP(obj)
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.dist < b.dist end)
+	for i, e in ipairs(list) do
+		if i <= 15 then
+			HV.createESP(e.obj, HV.HanxFullVisuals.TreeColor)
+		else
+			HV.removeESP(e.obj)
+		end
+	end
+end
+
+-- ===== ESP NPC / ZOMBIE =====
+HV.HanxFullVisuals.IsZombie = function(obj)
+	if not HV.isValidObj(obj) or not obj:IsA("Model") then return false end
+	if not obj:FindFirstChildOfClass("Humanoid") then return false end
+	local ok, plr = pcall(function() return Players:GetPlayerFromCharacter(obj) end)
+	if ok and plr then return false end
+	return true
+end
+
+HV.HanxFullVisuals.ScanZombies = function()
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		if d:IsA("Model") and d:FindFirstChildOfClass("Humanoid") and HV.HanxFullVisuals.IsZombie(d) then
+			HV.HanxFullVisuals.CachedZombies[d] = true
+		end
+	end
+end
+
+HV.HanxFullVisuals.ClearZombies = function()
+	for obj in pairs(HV.HanxFullVisuals.CachedZombies) do HV.removeESP(obj) end
+end
+
+HV.HanxFullVisuals.UpdateZombie = function(root)
+	if not HV.HanxFullVisuals.ZombieEsp or not root then return end
+	if (os.clock() - HV.HanxFullVisuals.ZombieLastScan) >= (HV.FeatureState.SlowMode and 15 or 6) then
+		HV.HanxFullVisuals.ZombieLastScan = os.clock()
+		HV.HanxFullVisuals.ScanZombies()
+	end
+	local list = {}
+	for obj in pairs(HV.HanxFullVisuals.CachedZombies) do
+		if not obj.Parent or not HV.HanxFullVisuals.IsZombie(obj) then
+			HV.removeESP(obj)
+			HV.HanxFullVisuals.CachedZombies[obj] = nil
+		else
+			local pos = HV.getObjectPosition(obj)
+			local dist = pos and (pos - root.Position).Magnitude
+			if dist and dist <= HV.HanxFullVisuals.Distance then
+				list[#list + 1] = { obj = obj, dist = dist }
+			else
+				HV.removeESP(obj)
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.dist < b.dist end)
+	for i, e in ipairs(list) do
+		if i <= 15 then
+			HV.createESP(e.obj, HV.HanxFullVisuals.ZombieColor)
+		else
+			HV.removeESP(e.obj)
+		end
+	end
+end
+
 function HV.ensureVisualRuntime()
 	if HV.HanxFullVisuals.Initialized then return end
 	HV.HanxFullVisuals.Initialized = true
@@ -13500,6 +14070,12 @@ function HV.ensureVisualRuntime()
 		end
 		if HV.HanxFullVisuals.GiftEsp and obj.Name == "Gift" and HV.HanxFullVisuals.IsGift(obj) then
 			HV.HanxFullVisuals.CachedGift[obj] = true
+		end
+		if HV.HanxFullVisuals.TreeEsp and HV.HanxFullVisuals.IsTree(obj) then
+			HV.HanxFullVisuals.CachedTree[obj] = true
+		end
+		if HV.HanxFullVisuals.ZombieEsp and obj:IsA("Model") and obj:FindFirstChildOfClass("Humanoid") and HV.HanxFullVisuals.IsZombie(obj) then
+			HV.HanxFullVisuals.CachedZombies[obj] = true
 		end
 		if obj.Name == "VaultTrigger" and HV.HanxFullVisuals.Vault then
 			task.defer(function()
@@ -13515,6 +14091,8 @@ function HV.ensureVisualRuntime()
 		HV.HanxFullVisuals.CachedPallet[obj] = nil
 		HV.HanxFullVisuals.CachedTrap[obj] = nil
 		HV.HanxFullVisuals.CachedGift[obj] = nil
+		HV.HanxFullVisuals.CachedTree[obj] = nil
+		HV.HanxFullVisuals.CachedZombies[obj] = nil
 		HV.removeESP(obj)
 		if HV.HanxFullVisuals.TrapHighlights[obj] then
 			HV.destroySafe(HV.HanxFullVisuals.TrapHighlights[obj])
@@ -13552,6 +14130,8 @@ function HV.ensureVisualRuntime()
 		local now = os.clock()
 		if not root then return end
 		pcall(HV.HanxFullVisuals.UpdateGift, root)
+		pcall(HV.HanxFullVisuals.UpdateTree, root)
+		pcall(HV.HanxFullVisuals.UpdateZombie, root)
 
 		local anyObj = HV.HanxFullVisuals.Pallet or HV.HanxFullVisuals.Vault or HV.HanxFullVisuals.SCP or HV.HanxFullVisuals.BearTrap or HV.HanxFullVisuals.GeneratorEsp
 		if not anyObj then return end
@@ -14080,6 +14660,26 @@ HV.Callbacks["Visuals / GiftESP"] = function(v)
 	end
 end
 HV.Callbacks["Visuals / C_Gift"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.GiftColor = c end end
+HV.Callbacks["Visuals / TreeESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.TreeEsp = (v == true)
+	if HV.HanxFullVisuals.TreeEsp then
+		HV.HanxFullVisuals.TreeLastScan = 0
+	else
+		HV.HanxFullVisuals.ClearTree()
+	end
+end
+HV.Callbacks["Visuals / C_Tree"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.TreeColor = c end end
+HV.Callbacks["Visuals / ZombieESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.ZombieEsp = (v == true)
+	if HV.HanxFullVisuals.ZombieEsp then
+		HV.HanxFullVisuals.ZombieLastScan = 0
+	else
+		HV.HanxFullVisuals.ClearZombies()
+	end
+end
+HV.Callbacks["Visuals / C_Zombie"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.ZombieColor = c end end
 HV.Callbacks["Visuals / PlayerMaxDist"] = function(v) HV.HanxFullVisuals.PlayerMaxDist = HV.safeClamp(tonumber(v) or 500, 50, 2000) end
 HV.Callbacks["Visuals / ObjectDistance"] = function(v) HV.HanxFullVisuals.Distance = HV.safeClamp(tonumber(v) or 500, 50, 1000) end
 HV.Callbacks["Visuals / FillTransparency"] = function(v) HV.HanxFullVisuals.Transparency = HV.safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
@@ -14111,6 +14711,8 @@ function HV.buildVisuals()
 	local vVault = HV.sectionCard(HV.GUIRefs.RightColumn, "VAULT")
 	local vSCP = HV.sectionCard(HV.GUIRefs.LeftColumn, "SCP")
 	local vTrap = HV.sectionCard(HV.GUIRefs.RightColumn, "BEAR TRAP")
+	local vTree = HV.sectionCard(HV.GUIRefs.LeftColumn, "POHON NATAL")
+	local vZombie = HV.sectionCard(HV.GUIRefs.RightColumn, "NPC / ZOMBIE")
 	local vPlayer = HV.sectionCard(HV.GUIRefs.LeftColumn, "PLAYER & TAG")
 	local vSet = HV.sectionCard(HV.GUIRefs.RightColumn, "PENGATURAN ESP")
 
@@ -14376,8 +14978,41 @@ function HV.buildVisuals()
 		Callback = function(col) HV.HanxFullVisuals.GiftColor = col end,
 	})
 
+	HV.addFeatureRow(vTree, {
+		Title = "ESP Pohon Natal",
+		Subtitle = "Highlight pohon Natal event",
+		Icon = "eye",
+		Key = "Visuals / TreeESP",
+		Vip = false,
+		GetState = function() return HV.HanxFullVisuals.TreeEsp end,
+		OnToggle = function(v) HV.Callbacks["Visuals / TreeESP"](v == true) end,
+	})
+	HV.addSpectrumBoxColorControl(vTree, {
+		Title = "Pohon Natal Color",
+		Default = HV.HanxFullVisuals.TreeColor,
+		Get = function() return HV.HanxFullVisuals.TreeColor end,
+		Callback = function(col) HV.HanxFullVisuals.TreeColor = col end,
+	})
+
+	HV.addFeatureRow(vZombie, {
+		Title = "ESP NPC / Zombie",
+		Subtitle = "Highlight NPC dan zombie",
+		Icon = "eye",
+		Key = "Visuals / ZombieESP",
+		Vip = false,
+		GetState = function() return HV.HanxFullVisuals.ZombieEsp end,
+		OnToggle = function(v) HV.Callbacks["Visuals / ZombieESP"](v == true) end,
+	})
+	HV.addSpectrumBoxColorControl(vZombie, {
+		Title = "NPC / Zombie Color",
+		Default = HV.HanxFullVisuals.ZombieColor,
+		Get = function() return HV.HanxFullVisuals.ZombieColor end,
+		Callback = function(col) HV.HanxFullVisuals.ZombieColor = col end,
+	})
+
 	HV.addModuleRow({ vSurv }, { vKiller })
 	HV.addModuleRow({ vGen }, { vGift })
+	HV.addModuleRow({ vTree }, { vZombie })
 	HV.addModuleRow({ vPallet }, { vVault })
 	HV.addModuleRow({ vSCP }, { vTrap })
 	HV.addModuleRow({ vPlayer }, { vSet })
@@ -16721,172 +17356,287 @@ end
 function HV.buildConfig()
 	local cLeft = HV.sectionCard(HV.GUIRefs.LeftColumn, "CONFIG PRESETS (SAVE & MULTI LOAD)")
 
+	-- ===== PANEL SLOT: kartu modern dengan layout otomatis =====
 	local presetCard = HV.make("Frame", {
+		Name = "ConfigPresetPanel",
 		BackgroundColor3 = HV.Theme.Control,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 254),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = HV.nextOrder(cLeft),
 	}, cLeft)
 	corner(presetCard, 16)
-	HV.stroke(presetCard, HV.Theme.Stroke, 1, 0.5)
+	HV.stroke(presetCard, HV.Theme.StrokeSoft, 1, 0.4)
+	HV.luxFill(presetCard, Color3.fromRGB(34, 30, 62), Color3.fromRGB(20, 19, 38), 90)
 	HV.pad(presetCard, 12, 12, 12, 12)
+	listLayout(presetCard, Enum.FillDirection.Vertical, 8)
 
-	-- garis aksen tipis di atas kartu
-	local accentLine = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Accent,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(14, 0),
-		Size = UDim2.new(1, -28, 0, 2),
+	local inputHead = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 18),
+		LayoutOrder = HV.nextOrder(presetCard),
 	}, presetCard)
-	corner(accentLine, 2)
-	HV.make("UIGradient", { Color = ColorSequence.new(HV.Theme.Accent, HV.Theme.AccentDeep) }, accentLine)
-
+	HV.addIcon(inputHead, "square-pen", 13, HV.Theme.Muted, UDim2.new(0, 0, 0.5, 0), Vector2.new(0, 0.5))
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 4),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 1, 0),
 		Text = "CONFIG NAME",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.6),
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, inputHead)
+
+	-- Kotak input: ikon di luar TextBox supaya tidak ikut terdorong padding dan menimpa teks.
+	local slotInputWrap = HV.make("Frame", {
+		Name = "ConfigNameBox",
+		BackgroundColor3 = Color3.fromRGB(13, 13, 26),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 38),
+		LayoutOrder = HV.nextOrder(presetCard),
 	}, presetCard)
+	corner(slotInputWrap, 12)
+	local inputStroke = HV.stroke(slotInputWrap, HV.Theme.Stroke, 1, 0.45)
+	HV.addIcon(slotInputWrap, "square-pen", 15, HV.Theme.Muted, UDim2.new(0, 13, 0.5, 0), Vector2.new(0, 0.5))
 
 	local slotInput = HV.make("TextBox", {
 		ClearTextOnFocus = false,
-		BackgroundColor3 = HV.Theme.Section,
-		BackgroundTransparency = 0.1,
-		Position = UDim2.fromOffset(0, 22),
-		Size = UDim2.new(1, 0, 0, 34),
-		PlaceholderText = "default / survivor / killer...",
-		PlaceholderColor3 = HV.Theme.Muted,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
 		Text = HV.FeatureState.ActiveSlotName or "default",
 		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(10.5),
+		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ClipsDescendants = true,
+	}, slotInputWrap)
+	HV.pad(slotInput, 36, 12, 0, 0)
+	HV.trackConn(slotInput.Focused:Connect(function()
+		HV.tween(inputStroke, { Transparency = 0.1, Color = HV.Theme.Accent }, 0.15)
+	end))
+	HV.trackConn(slotInput.FocusLost:Connect(function()
+		HV.tween(inputStroke, { Transparency = 0.45, Color = HV.Theme.Stroke }, 0.2)
+	end))
+
+	local btnRow = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 38),
+		LayoutOrder = HV.nextOrder(presetCard),
 	}, presetCard)
-	corner(slotInput, 999)
-	HV.stroke(slotInput, HV.Theme.Stroke, 1, 0.4)
-	HV.pad(slotInput, 14, 14, 0, 0)
+	HV.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+	}, btnRow)
 
 	local saveBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = HV.Theme.Accent,
-		Position = UDim2.fromOffset(0, 66),
-		Size = UDim2.new(0.5, -4, 0, 34),
-		Text = "Save",
+		BorderSizePixel = 0,
+		Size = UDim2.new(0.5, -4, 1, 0),
+		LayoutOrder = 1,
+		Text = "",
+	}, btnRow)
+	corner(saveBtn, 12)
+	HV.luxFill(saveBtn, Color3.fromRGB(146, 128, 255), Color3.fromRGB(96, 78, 204), 0)
+	local saveStroke = HV.stroke(saveBtn, Color3.fromRGB(176, 164, 255), 1, 0.55)
+	HV.addIcon(saveBtn, "save", 15, HV.WHITE, UDim2.new(0, 14, 0.5, 0), Vector2.new(0, 0.5))
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Text = "Save Config",
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
-	}, presetCard)
-	corner(saveBtn, 999)
-	HV.make("UIGradient", { Color = ColorSequence.new(HV.Theme.Accent, HV.Theme.AccentDeep), Rotation = 90 }, saveBtn)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, saveBtn)
+	HV.trackConn(saveBtn.MouseEnter:Connect(function()
+		HV.tween(saveStroke, { Transparency = 0.15 }, 0.14)
+	end))
+	HV.trackConn(saveBtn.MouseLeave:Connect(function()
+		HV.tween(saveStroke, { Transparency = 0.55 }, 0.18)
+	end))
 
 	local loadBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = HV.Theme.Section,
-		BackgroundTransparency = 0.1,
-		Position = UDim2.new(0.5, 4, 0, 66),
-		Size = UDim2.new(0.5, -4, 0, 34),
-		Text = "Load",
-		TextColor3 = HV.WHITE,
+		BackgroundColor3 = Color3.fromRGB(28, 27, 52),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.new(0.5, -4, 1, 0),
+		LayoutOrder = 2,
+		Text = "",
+	}, btnRow)
+	corner(loadBtn, 12)
+	local loadStroke = HV.stroke(loadBtn, HV.Theme.Accent, 1, 0.35)
+	HV.addIcon(loadBtn, "folder-open", 15, HV.Theme.Muted, UDim2.new(0, 14, 0.5, 0), Vector2.new(0, 0.5))
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Text = "Load Config",
+		TextColor3 = HV.Theme.Text,
 		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
-	}, presetCard)
-	corner(loadBtn, 999)
-	HV.stroke(loadBtn, HV.Theme.Accent, 1, 0.45)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, loadBtn)
+	HV.trackConn(loadBtn.MouseEnter:Connect(function()
+		HV.tween(loadStroke, { Transparency = 0.05, Color = Color3.fromRGB(170, 158, 255) }, 0.14)
+	end))
+	HV.trackConn(loadBtn.MouseLeave:Connect(function()
+		HV.tween(loadStroke, { Transparency = 0.35, Color = HV.Theme.Accent }, 0.18)
+	end))
 
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 104),
-		Size = UDim2.new(1, 0, 0, 12),
+		Size = UDim2.new(1, 0, 0, 13),
+		LayoutOrder = HV.nextOrder(presetCard),
 		Text = "Saves all features, sliders, colors & modes",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.4),
+		TextSize = HV.fsz(8.2),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, presetCard)
 
+	-- ===== SAVED SLOTS =====
+	local slotsWrap = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = HV.nextOrder(presetCard),
+	}, presetCard)
+	listLayout(slotsWrap, Enum.FillDirection.Vertical, 6)
+
+	local slotsHead = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = HV.nextOrder(slotsWrap),
+	}, slotsWrap)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 128),
-		Size = UDim2.new(0.6, 0, 0, 14),
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(0.6, 0, 1, 0),
 		Text = "SAVED SLOTS",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.6),
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, presetCard)
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, slotsHead)
 
 	local slotCountLbl = HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0.6, 0, 0, 128),
-		Size = UDim2.new(0.4, 0, 0, 14),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(104, 20),
+		BackgroundColor3 = Color3.fromRGB(14, 14, 28),
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
 		Text = "",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.4),
-		Font = Enum.Font.GothamMedium,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, presetCard)
+		TextSize = HV.fsz(8.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, slotsHead)
+	corner(slotCountLbl, 999)
+	HV.stroke(slotCountLbl, HV.Theme.StrokeSoft, 1, 0.55)
 
 	local slotChipsRow = HV.make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 146),
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 36),
+		LayoutOrder = HV.nextOrder(slotsWrap),
 		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = HV.Theme.Stroke,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
-	}, presetCard)
-	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ClipsDescendants = true,
+	}, slotsWrap)
+	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 8)
 
-	-- status pill
+	local slotEmptyLbl = HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 16),
+		LayoutOrder = HV.nextOrder(slotsWrap),
+		Visible = false,
+		Text = "No saved slots yet. Tap Save first.",
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.4),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, slotsWrap)
+
+	-- ===== STATUS PILL =====
 	local statusPill = HV.make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(10, 12, 20),
-		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Color3.fromRGB(12, 12, 24),
+		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 184),
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, 36),
+		LayoutOrder = HV.nextOrder(presetCard),
 	}, presetCard)
-	corner(statusPill, 999)
+	corner(statusPill, 12)
+	local statusStroke = HV.stroke(statusPill, HV.Theme.StrokeSoft, 1, 0.5)
 	local statusDot = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Muted,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(8, 8),
+		BackgroundColor3 = HV.Theme.Accent,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(10, 9),
-		Size = UDim2.fromOffset(6, 6),
 	}, statusPill)
 	corner(statusDot, 999)
 	local cfgStatusLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(22, 0),
-		Size = UDim2.new(1, -30, 1, 0),
-		Text = "",
+		Position = UDim2.fromOffset(32, 0),
+		Size = UDim2.new(1, -44, 1, 0),
+		Text = "Type a name, then Save or Load it.",
 		TextColor3 = HV.Theme.Muted,
 		TextSize = HV.fsz(8.8),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, statusPill)
 
+	local slotInfoRow = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = HV.nextOrder(presetCard),
+	}, presetCard)
+	HV.addIcon(slotInfoRow, "info", 13, HV.Theme.Muted, UDim2.new(0, 2, 0.5, 0), Vector2.new(0, 0.5))
 	local slotInfoLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 216),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -22, 1, 0),
 		Text = "",
 		TextColor3 = HV.Theme.Muted,
 		TextSize = HV.fsz(8.6),
-		Font = Enum.Font.Gotham,
+		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, presetCard)
+	}, slotInfoRow)
 
 	local function setStatus(msg, ok)
 		cfgStatusLbl.Text = HV.safeToString(msg, "")
 		local col = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
 		cfgStatusLbl.TextColor3 = col
 		statusDot.BackgroundColor3 = col
+		statusStroke.Color = ok and Color3.fromRGB(70, 120, 95) or Color3.fromRGB(120, 65, 75)
 		pcall(HV.langApplyLabel, cfgStatusLbl)
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
 	end
 
 	local function refreshSlotInfo()
@@ -16895,6 +17645,7 @@ function HV.buildConfig()
 			.. " • Auto Load: " .. (autoOn and "ON" or "OFF")
 		slotInfoLbl.TextColor3 = autoOn and Color3.fromRGB(126, 224, 156) or HV.Theme.Muted
 		pcall(HV.langApplyLabel, slotInfoLbl)
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
 	end
 
 	local function rebuildSlotChips()
@@ -16909,17 +17660,27 @@ function HV.buildConfig()
 			local isSelected = (slotName == HV.FeatureState.ActiveSlotName)
 			local chip = HV.make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = isSelected and HV.Theme.Accent or (hasData and HV.Theme.Section or Color3.fromRGB(18, 20, 30)),
-				BackgroundTransparency = isSelected and 0 or 0.15,
-				Size = UDim2.fromOffset(math.max(70, 14 + #slotName * 8), 28),
+				BackgroundColor3 = isSelected and HV.Theme.Accent or (hasData and HV.Theme.Control or Color3.fromRGB(17, 17, 32)),
+				BackgroundTransparency = isSelected and 0 or 0.08,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(math.max(72, 24 + #slotName * 8), 32),
 				Text = slotName,
 				TextColor3 = (hasData or isSelected) and HV.WHITE or HV.Theme.Muted,
-				TextSize = HV.fsz(9.5),
+				TextSize = HV.fsz(9.4),
 				Font = Enum.Font.GothamBold,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, slotChipsRow)
-			corner(chip, 999)
-			HV.stroke(chip, isSelected and HV.Theme.Accent or HV.Theme.Stroke, 1, isSelected and 0.1 or 0.5)
+			corner(chip, 12)
+			if isSelected then
+				HV.luxFill(chip, Color3.fromRGB(146, 128, 255), Color3.fromRGB(96, 78, 204), 0)
+			end
+			local chipStroke = HV.stroke(chip, isSelected and Color3.fromRGB(176, 164, 255) or (hasData and HV.Theme.Stroke or HV.Theme.StrokeSoft), 1, isSelected and 0.25 or 0.55)
+			HV.trackConn(chip.MouseEnter:Connect(function()
+				if not isSelected then HV.tween(chipStroke, { Transparency = 0.15 }, 0.14) end
+			end))
+			HV.trackConn(chip.MouseLeave:Connect(function()
+				if not isSelected then HV.tween(chipStroke, { Transparency = 0.55 }, 0.18) end
+			end))
 
 			HV.trackConn(chip.MouseButton1Click:Connect(function()
 				slotInput.Text = slotName
@@ -16932,18 +17693,12 @@ function HV.buildConfig()
 			end))
 		end
 		slotCountLbl.Text = tostring(savedCount) .. " tersimpan"
-		if savedCount == 0 then
-			local emptyLbl = HV.make("TextLabel", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 1, 0),
-				Text = "No saved slots yet. Tap Save first.",
-				TextColor3 = HV.Theme.Muted,
-				TextSize = HV.fsz(8.8),
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			}, slotChipsRow)
-			emptyLbl.LayoutOrder = 100
-		end
+		pcall(HV.langApplyLabel, slotCountLbl)
+		slotEmptyLbl.Visible = (savedCount == 0)
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
+		task.defer(function()
+			if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
+		end)
 	end
 
 	HV.trackConn(saveBtn.MouseButton1Click:Connect(function()
@@ -16964,37 +17719,263 @@ function HV.buildConfig()
 		end
 	end))
 
+	-- Judul default status diterjemahkan sekali di awal.
+	pcall(HV.langApplyLabel, cfgStatusLbl)
+
 	table.insert(HV.PageSyncHooks, refreshSlotInfo)
 	rebuildSlotChips()
 	refreshSlotInfo()
 
 	local cRight = HV.sectionCard(HV.GUIRefs.RightColumn, "AUTO LOAD & WINDOW")
 
-	HV.addFeatureRow(cRight, {
-		Title = "Auto Load Config",
-		Subtitle = "Load active slot on start",
-		Icon = "zap",
-		Key = "Config / AutoLoadToggle",
-		Vip = false,
-		SyncKey = "AutoLoadEnabled",
-		GetState = function() return HV.FeatureState.AutoLoadEnabled == true end,
-	})
+	local function makeRightCard(isButton, name, order)
+		local props = {
+			Name = name,
+			BackgroundColor3 = HV.Theme.Control,
+			BackgroundTransparency = 0.06,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 68),
+			LayoutOrder = order,
+		}
+		if isButton then
+			props.AutoButtonColor = false
+			props.Text = ""
+		end
+		local card = HV.make(isButton and "TextButton" or "Frame", props, cRight)
+		corner(card, 16)
+		HV.luxFill(card, Color3.fromRGB(32, 29, 58), Color3.fromRGB(18, 17, 34), 90)
+		local baseStroke = HV.stroke(card, HV.Theme.StrokeSoft, 1, 0.42)
+		local glowStroke = HV.stroke(card, Color3.fromRGB(170, 156, 255), 1.3, 1)
+		return card, baseStroke, glowStroke
+	end
 
-	HV.addFeatureRow(cRight, {
-		Title = "Reset Position",
-		Subtitle = "Center GUI on screen",
-		Icon = "rotate-ccw",
-		Key = "Config / ResetPos",
-		Vip = false,
-	})
+	local function decorateRightCard(card, iconName, titleText, subText)
+		local chip = HV.make("Frame", {
+			Name = "RowIcon",
+			BackgroundColor3 = Color3.fromRGB(72, 62, 138),
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(12, 17),
+			Size = UDim2.fromOffset(34, 34),
+		}, card)
+		corner(chip, 11)
+		HV.luxFill(chip, Color3.fromRGB(150, 132, 255), Color3.fromRGB(82, 66, 174), 135)
+		HV.stroke(chip, Color3.fromRGB(176, 164, 255), 1, 0.5)
+		HV.addIcon(chip, iconName, 16, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-	HV.addFeatureRow(cRight, {
-		Title = "Copy User ID",
-		Subtitle = "Copy UserId • FREE",
-		Icon = "copy",
-		Key = "Config / CopyUserId",
-		Vip = false,
-	})
+		local titleLbl = HV.make("TextLabel", {
+			Name = "RowTitle",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(58, 12),
+			Size = UDim2.new(1, -138, 0, 18),
+			Text = titleText,
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(11.5),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, card)
+		local subLbl = HV.make("TextLabel", {
+			Name = "RowSub",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(58, 32),
+			Size = UDim2.new(1, -138, 0, 16),
+			Text = subText,
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(9.2),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, card)
+		return titleLbl, subLbl
+	end
+
+	local function bindRightHover(card, glowStroke)
+		HV.trackConn(card.MouseEnter:Connect(function()
+			pcall(function() HV.tween(glowStroke, { Transparency = 0.4 }, 0.16) end)
+		end))
+		HV.trackConn(card.MouseLeave:Connect(function()
+			pcall(function() HV.tween(glowStroke, { Transparency = 1 }, 0.22) end)
+		end))
+	end
+
+	local function makePressEffect(btn)
+		local sc = HV.make("UIScale", { Scale = 1 }, btn)
+		HV.trackConn(btn.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() HV.tween(sc, { Scale = 0.97 }, 0.06) end)
+			end
+		end))
+		HV.trackConn(btn.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() HV.tween(sc, { Scale = 1 }, 0.16) end)
+			end
+		end))
+		return sc
+	end
+
+	-- 1) Auto Load Config: kartu dengan switch modern.
+	local autoCard, autoBaseStroke, autoGlowStroke = makeRightCard(false, "ConfigAutoLoadCard", 1)
+	local autoTitle, autoSub = decorateRightCard(autoCard, "zap", "Auto Load Config", "Load active slot on start")
+	autoTitle.Size = UDim2.new(1, -178, 0, 18)
+	autoSub.Size = UDim2.new(1, -178, 0, 16)
+	bindRightHover(autoCard, autoGlowStroke)
+
+	local autoStateLbl = HV.make("TextLabel", {
+		Name = "AutoLoadState",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -78, 0.5, 0),
+		Size = UDim2.fromOffset(34, 18),
+		Text = "OFF",
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.5),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, autoCard)
+
+	local autoToggle = HV.make("TextButton", {
+		Name = "AutoLoadSwitch",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.fromRGB(38, 36, 64),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(56, 30),
+		Text = "",
+	}, autoCard)
+	corner(autoToggle, 999)
+	local autoToggleStroke = HV.stroke(autoToggle, HV.Theme.Stroke, 1, 0.45)
+	local autoKnob = HV.make("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = HV.WHITE,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
+	}, autoToggle)
+	corner(autoKnob, 999)
+	HV.stroke(autoKnob, Color3.fromRGB(20, 18, 38), 1, 0.82)
+	makePressEffect(autoToggle)
+
+	local function refreshAutoVisual(animate)
+		local on = (HV.FeatureState.AutoLoadEnabled == true)
+		local bg = on and HV.Theme.Accent or Color3.fromRGB(38, 36, 64)
+		local pos = on and UDim2.new(1, -27, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
+		local strokeCol = on and Color3.fromRGB(188, 174, 255) or HV.Theme.Stroke
+		local strokeTr = on and 0.28 or 0.45
+		if animate then
+			HV.tween(autoToggle, { BackgroundColor3 = bg }, 0.16)
+			HV.tween(autoKnob, { Position = pos }, 0.16)
+			HV.tween(autoToggleStroke, { Color = strokeCol, Transparency = strokeTr }, 0.16)
+		else
+			autoToggle.BackgroundColor3 = bg
+			autoKnob.Position = pos
+			autoToggleStroke.Color = strokeCol
+			autoToggleStroke.Transparency = strokeTr
+		end
+		autoStateLbl.Text = on and "ON" or "OFF"
+		autoStateLbl.TextColor3 = on and Color3.fromRGB(150, 232, 176) or HV.Theme.Muted
+		autoGlowStroke.Transparency = on and 0.58 or 1
+	end
+	refreshAutoVisual(false)
+	table.insert(HV.PageSyncHooks, function() refreshAutoVisual(true) end)
+
+	HV.trackConn(autoToggle.MouseButton1Click:Connect(function()
+		local newVal = not (HV.FeatureState.AutoLoadEnabled == true)
+		local cb = HV.Callbacks["Config / AutoLoadToggle"]
+		local ok, err = pcall(function()
+			if type(cb) == "function" then cb(newVal) end
+		end)
+		if not ok then warn("[HANX HUB] Auto Load toggle: " .. tostring(err)) end
+		refreshAutoVisual(true)
+		if type(HV.refreshToggleVisuals) == "function" then pcall(HV.refreshToggleVisuals) end
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
+	end))
+
+	-- 2) Reset Position.
+	local resetCard, resetBaseStroke, resetGlowStroke = makeRightCard(true, "ConfigResetPosCard", 2)
+	decorateRightCard(resetCard, "rotate-ccw", "Reset Position", "Center GUI on screen")
+	bindRightHover(resetCard, resetGlowStroke)
+	makePressEffect(resetCard)
+	local resetGo = HV.make("Frame", {
+		Name = "GoIcon",
+		BackgroundColor3 = HV.Theme.Section,
+		BackgroundTransparency = 0.22,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+	}, resetCard)
+	corner(resetGo, 10)
+	HV.stroke(resetGo, HV.Theme.Stroke, 1, 0.42)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "›",
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(19),
+		Font = Enum.Font.GothamBold,
+	}, resetGo)
+	HV.trackConn(resetCard.MouseButton1Click:Connect(function()
+		local cb = HV.Callbacks["Config / ResetPos"]
+		pcall(function() if type(cb) == "function" then cb(true) end end)
+	end))
+
+	-- 3) Copy User ID.
+	local copyCard, copyBaseStroke, copyGlowStroke = makeRightCard(true, "ConfigCopyUidCard", 3)
+	decorateRightCard(copyCard, "copy", "Copy User ID", "Copy UserId • FREE")
+	bindRightHover(copyCard, copyGlowStroke)
+	makePressEffect(copyCard)
+	local copyGo = HV.make("Frame", {
+		Name = "GoIcon",
+		BackgroundColor3 = HV.Theme.Section,
+		BackgroundTransparency = 0.22,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+	}, copyCard)
+	corner(copyGo, 10)
+	HV.stroke(copyGo, HV.Theme.Stroke, 1, 0.42)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "›",
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(19),
+		Font = Enum.Font.GothamBold,
+	}, copyGo)
+	HV.trackConn(copyCard.MouseButton1Click:Connect(function()
+		local cb = HV.Callbacks["Config / CopyUserId"]
+		pcall(function() if type(cb) == "function" then cb(true) end end)
+	end))
+
+	-- Info ringkas di bawah kartu kanan.
+	local rightHint = HV.make("Frame", {
+		Name = "ConfigRightHint",
+		BackgroundColor3 = Color3.fromRGB(24, 22, 46),
+		BackgroundTransparency = 0.18,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 44),
+		LayoutOrder = 4,
+	}, cRight)
+	corner(rightHint, 13)
+	HV.stroke(rightHint, HV.Theme.StrokeSoft, 1, 0.55)
+	local hintDot = HV.make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(150, 232, 176),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(14, 19),
+		Size = UDim2.fromOffset(6, 6),
+	}, rightHint)
+	corner(hintDot, 999)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(28, 0),
+		Size = UDim2.new(1, -40, 1, 0),
+		Text = "Auto Load menerapkan semua fitur tersimpan saat inject.",
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.8),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, rightHint)
 
 	HV.addModuleRow({ cLeft }, { cRight })
 end
@@ -19544,7 +20525,7 @@ HanxKillerTools = (function()
 		title.BackgroundTransparency = 1
 		title.BorderSizePixel = 0
 		title.Size = UDim2.new(1, -26, 0, 22)
-		title.Text = "AIM TARGET"
+		title.Text = HV.langTranslate("AIM TARGET")
 		title.TextColor3 = Color3.fromRGB(255, 255, 255)
 		title.TextSize = 11
 		title.Font = Enum.Font.GothamBold
@@ -19696,7 +20677,7 @@ HanxKillerTools = (function()
 				aimPick.Target = nil
 				aimM1.Target = nil
 			end)
-			autoLbl.Text = ((picked == nil) and "✓ " or "") .. "AUTO - Target Terdekat"
+			autoLbl.Text = ((picked == nil) and "✓ " or "") .. HV.langTranslate("AUTO - Target Terdekat")
 			aimPick.RowLabels.auto = autoLbl
 			for i = 1, math.min(#list, 12) do
 				local plr = list[i].Player
@@ -19716,7 +20697,7 @@ HanxKillerTools = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, 0, 0, 20)
 				lbl.LayoutOrder = order
-				lbl.Text = "No survivors."
+				lbl.Text = HV.langTranslate("No survivors.")
 				lbl.TextColor3 = Color3.fromRGB(160, 162, 170)
 				lbl.TextSize = 11
 				lbl.Font = Enum.Font.Gotham
@@ -19731,12 +20712,12 @@ HanxKillerTools = (function()
 			if lbl then
 				local inRange = item.Dist <= maxDist
 				local selected = picked == item.Player
-				lbl.Text = string.format("%s%s  •  %dm%s", selected and "✓ " or "", item.Player.Name, math.floor(item.Dist + 0.5), inRange and "" or " (jauh)")
+				lbl.Text = string.format("%s%s  •  %dm%s", selected and "✓ " or "", item.Player.Name, math.floor(item.Dist + 0.5), inRange and "" or HV.langTranslate(" (jauh)"))
 			end
 		end
 		local lockText
 		if aimM1.ZombieTarget then
-			lockText = "Mode: Zombie/SCP"
+			lockText = HV.langTranslate("Mode: Zombie/SCP")
 		elseif picked then
 			local dist = nil
 			for i = 1, #list do
@@ -19745,22 +20726,22 @@ HanxKillerTools = (function()
 			if dist and dist <= maxDist then
 				lockText = string.format("Lock: %s (%dm)", picked.Name, math.floor(dist + 0.5))
 			else
-				lockText = "Lock: " .. picked.Name .. " (jauh - tidak lock)"
+				lockText = "Lock: " .. picked.Name .. HV.langTranslate(" (jauh - tidak lock)")
 			end
 		else
 			local near = list[1]
 			if near and near.Dist <= maxDist then
 				lockText = string.format("Lock: %s (%dm)", near.Player.Name, math.floor(near.Dist + 0.5))
 			else
-				lockText = "Lock: - (tidak ada target dalam jarak)"
+				lockText = HV.langTranslate("Lock: - (tidak ada target dalam jarak)")
 			end
 		end
 		if aimPick.Info then aimPick.Info.Text = lockText end
 		if aimPick.HeaderTitle then
 			if picked then
-				aimPick.HeaderTitle.Text = 'AIM TARGET <font color="rgb(255,80,80)">›</font> <font color="rgb(252,235,229)">' .. picked.Name .. '</font>'
+				aimPick.HeaderTitle.Text = HV.langTranslate("AIM TARGET") .. ' <font color="rgb(255,80,80)">›</font> <font color="rgb(252,235,229)">' .. picked.Name .. '</font>'
 			else
-				aimPick.HeaderTitle.Text = "AIM TARGET"
+				aimPick.HeaderTitle.Text = HV.langTranslate("AIM TARGET")
 			end
 		end
 		if aimPick.Rows then aimPick.Rows.Visible = not aimPick.Minimized end
@@ -25986,6 +26967,256 @@ function HV.showWelcomeToast(isVip)
 	task.delay(isVip and 6 or 9, dismiss)
 end
 
+-- ===== [VIP EXPIRED MODAL] Popup tengah layar saat VIP habis =====
+-- Tetap muncul walau menu hub sedang ditutup: ScreenGui dibuat di CoreGui/gethui
+-- dan tickVipState tetap jalan tiap ±2 detik walau UI tersembunyi.
+-- Ukuran kartu menyesuaikan layar (PC & HP) lewat UIScale; teks ikut membesar.
+function HV.showVipExpiredToast()
+	if HV.unloaded then return end
+	local pg = LP:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+	local host = HV.GUIParent or pg
+	for _, c in ipairs({ host, pg }) do
+		local old = c:FindFirstChild("HanxVipExpiredToast")
+		if old then pcall(function() old:Destroy() end) end
+	end
+
+	local TweenService = game:GetService("TweenService")
+	local CW, CH = 380, 288
+	local ACCENT_1 = Color3.fromRGB(255, 120, 110)
+	local ACCENT_2 = Color3.fromRGB(255, 176, 100)
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "HanxVipExpiredToast"
+	sg.ResetOnSpawn = false
+	sg.DisplayOrder = 10001
+	sg.IgnoreGuiInset = true
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	sg.Parent = host
+
+	local dim = Instance.new("Frame")
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.fromRGB(2, 2, 6)
+	dim.BackgroundTransparency = 1
+	dim.BorderSizePixel = 0
+	dim.Parent = sg
+
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(CW, CH)
+	holder.BackgroundTransparency = 1
+	holder.Parent = dim
+	local fitScale = Instance.new("UIScale")
+	fitScale.Parent = holder
+	local function fitToScreen()
+		local cam = workspace.CurrentCamera
+		local vp = (cam and cam.ViewportSize) or Vector2.new(900, 600)
+		-- Di HP (layar kecil/pendek): kartu mengecil proporsional, tetap di tengah.
+		local s = math.min((vp.X * 0.9) / CW, (vp.Y * 0.82) / CH, 1.12)
+		fitScale.Scale = math.clamp(s, 0.62, 1.12)
+	end
+	fitToScreen()
+	pcall(function()
+		if workspace.CurrentCamera then
+			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
+		end
+	end)
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Color3.fromRGB(18, 15, 28)
+	card.BackgroundTransparency = 0.03
+	card.BorderSizePixel = 0
+	card.ClipsDescendants = true
+	card.Parent = holder
+	corner(card, 24)
+	HV.stroke(card, Color3.fromRGB(255, 120, 120), 1.4, 0.5)
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.fromRGB(38, 25, 42), Color3.fromRGB(13, 11, 22))
+	grad.Parent = card
+	local cardScale = Instance.new("UIScale")
+	cardScale.Scale = 0.92
+	cardScale.Parent = card
+
+	local badge = Instance.new("Frame")
+	badge.AnchorPoint = Vector2.new(0.5, 0)
+	badge.Position = UDim2.new(0.5, 0, 0, 18)
+	badge.Size = UDim2.fromOffset(58, 58)
+	badge.BackgroundColor3 = Color3.fromRGB(44, 24, 30)
+	badge.BorderSizePixel = 0
+	badge.Parent = card
+	corner(badge, 17)
+	HV.stroke(badge, ACCENT_1, 1.4, 0.32)
+	local bGrad = Instance.new("UIGradient")
+	bGrad.Rotation = 135
+	bGrad.Color = ColorSequence.new(Color3.fromRGB(72, 35, 42), Color3.fromRGB(26, 22, 42))
+	bGrad.Parent = badge
+	local bIcon = Instance.new("ImageLabel")
+	bIcon.Size = UDim2.fromScale(1, 1)
+	bIcon.BackgroundTransparency = 1
+	bIcon.Image = HV.HANX_ASSETS.logo_id
+	bIcon.ScaleType = Enum.ScaleType.Fit
+	bIcon.Parent = badge
+	local bPad = Instance.new("UIPadding")
+	bPad.PaddingTop = UDim.new(0, 9); bPad.PaddingBottom = UDim.new(0, 9)
+	bPad.PaddingLeft = UDim.new(0, 9); bPad.PaddingRight = UDim.new(0, 9)
+	bPad.Parent = badge
+
+	local chip = Instance.new("Frame")
+	chip.AnchorPoint = Vector2.new(0.5, 0)
+	chip.Position = UDim2.new(0.5, 0, 0, 86)
+	chip.Size = UDim2.fromOffset(118, 24)
+	chip.BackgroundColor3 = Color3.fromRGB(58, 28, 34)
+	chip.BackgroundTransparency = 0.15
+	chip.BorderSizePixel = 0
+	chip.Parent = card
+	corner(chip, 999)
+	HV.stroke(chip, ACCENT_1, 1, 0.5)
+	local chipLbl = Instance.new("TextLabel")
+	chipLbl.Size = UDim2.fromScale(1, 1)
+	chipLbl.BackgroundTransparency = 1
+	chipLbl.Text = "VIP EXPIRED"
+	chipLbl.Font = Enum.Font.GothamBold
+	chipLbl.TextSize = 10.5
+	chipLbl.TextColor3 = Color3.fromRGB(255, 190, 180)
+	chipLbl.Parent = chip
+
+	local title = Instance.new("TextLabel")
+	title.Position = UDim2.fromOffset(0, 118)
+	title.Size = UDim2.new(1, 0, 0, 28)
+	title.BackgroundTransparency = 1
+	title.Text = "Your VIP Has Ended"
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 20
+	title.TextColor3 = Color3.fromRGB(250, 244, 246)
+	title.Parent = card
+
+	local sub = Instance.new("TextLabel")
+	sub.Position = UDim2.fromOffset(24, 150)
+	sub.Size = UDim2.new(1, -48, 0, 42)
+	sub.BackgroundTransparency = 1
+	sub.Text = "VIP features are now off. Renew your key on the website, or keep playing in Free Mode."
+	sub.Font = Enum.Font.GothamMedium
+	sub.TextSize = 12
+	sub.TextColor3 = Color3.fromRGB(190, 178, 196)
+	sub.TextWrapped = true
+	sub.TextXAlignment = Enum.TextXAlignment.Center
+	sub.TextYAlignment = Enum.TextYAlignment.Center
+	sub.Parent = card
+
+	local btnH = 44
+	local gap = 10
+	local margin = 22
+	local btnW = math.floor((CW - margin * 2 - gap) / 2)
+	local btnY = 202
+
+	local renewBtn = Instance.new("TextButton")
+	renewBtn.AutoButtonColor = false
+	renewBtn.Position = UDim2.fromOffset(margin, btnY)
+	renewBtn.Size = UDim2.fromOffset(btnW, btnH)
+	renewBtn.BackgroundColor3 = Color3.fromRGB(255, 138, 96)
+	renewBtn.BorderSizePixel = 0
+	renewBtn.Text = "Renew Key"
+	renewBtn.Font = Enum.Font.GothamBold
+	renewBtn.TextSize = 12
+	renewBtn.TextColor3 = Color3.fromRGB(36, 18, 10)
+	renewBtn.Parent = card
+	corner(renewBtn, 15)
+	HV.stroke(renewBtn, Color3.fromRGB(255, 204, 164), 1, 0.4)
+	local renewGrad = Instance.new("UIGradient")
+	renewGrad.Rotation = 0
+	renewGrad.Color = ColorSequence.new(Color3.fromRGB(255, 164, 112), Color3.fromRGB(255, 116, 112))
+	renewGrad.Parent = renewBtn
+
+	local freeBtn = Instance.new("TextButton")
+	freeBtn.AutoButtonColor = false
+	freeBtn.Position = UDim2.fromOffset(margin + btnW + gap, btnY)
+	freeBtn.Size = UDim2.fromOffset(btnW, btnH)
+	freeBtn.BackgroundColor3 = Color3.fromRGB(34, 31, 54)
+	freeBtn.BackgroundTransparency = 0.05
+	freeBtn.BorderSizePixel = 0
+	freeBtn.Text = "Play Free Mode"
+	freeBtn.Font = Enum.Font.GothamBold
+	freeBtn.TextSize = 12
+	freeBtn.TextColor3 = Color3.fromRGB(232, 226, 246)
+	freeBtn.Parent = card
+	corner(freeBtn, 15)
+	HV.stroke(freeBtn, Color3.fromRGB(122, 112, 172), 1, 0.5)
+
+	for _, b in ipairs({ renewBtn, freeBtn }) do
+		local sc = Instance.new("UIScale")
+		sc.Scale = 1
+		sc.Parent = b
+		b.MouseEnter:Connect(function()
+			pcall(function() TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1.04 }):Play() end)
+		end)
+		b.MouseLeave:Connect(function()
+			pcall(function() TweenService:Create(sc, TweenInfo.new(0.16), { Scale = 1 }):Play() end)
+		end)
+		b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() TweenService:Create(sc, TweenInfo.new(0.08), { Scale = 0.96 }):Play() end)
+			end
+		end)
+		b.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() TweenService:Create(sc, TweenInfo.new(0.14), { Scale = 1 }):Play() end)
+			end
+		end)
+	end
+
+	local countLbl = Instance.new("TextLabel")
+	countLbl.Position = UDim2.fromOffset(0, 258)
+	countLbl.Size = UDim2.new(1, 0, 0, 16)
+	countLbl.BackgroundTransparency = 1
+	countLbl.Text = "Closes automatically in 8s"
+	countLbl.Font = Enum.Font.Gotham
+	countLbl.TextSize = 10
+	countLbl.TextColor3 = Color3.fromRGB(146, 136, 164)
+	countLbl.Parent = card
+
+	local dismissed = false
+	local function dismiss()
+		if dismissed then return end
+		dismissed = true
+		pcall(function()
+			TweenService:Create(cardScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.92 }):Play()
+			TweenService:Create(dim, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
+		end)
+		task.delay(0.3, function()
+			if sg and sg.Parent then pcall(function() sg:Destroy() end) end
+		end)
+	end
+
+	renewBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			if setclipboard then setclipboard(HV.HANX_ENDPOINTS.website) end
+		end)
+		renewBtn.Text = "Link Copied"
+		task.delay(1.1, dismiss)
+	end)
+	freeBtn.MouseButton1Click:Connect(dismiss)
+
+	-- Animasi masuk: latar menggelap, kartu membesar lembut.
+	dim.BackgroundTransparency = 1
+	pcall(function()
+		TweenService:Create(dim, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.42 }):Play()
+		TweenService:Create(cardScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end)
+
+	-- Hitung mundur 8 detik lalu tutup sendiri.
+	task.spawn(function()
+		for i = 7, 1, -1 do
+			task.wait(1)
+			if dismissed or not sg.Parent then return end
+			countLbl.Text = "Closes automatically in " .. tostring(i) .. "s"
+		end
+		task.wait(1)
+		if not dismissed then dismiss() end
+	end)
+end
 -- Tunggu loading screen selesai + cek VIP (auto-activate), lalu tampilkan notifikasi.
 task.delay(2.6, function()
 	if HV.unloaded then return end
