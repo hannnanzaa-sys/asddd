@@ -4525,15 +4525,6 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	if HV.FeatureState.AutoParryVipEnable == true then
 		invokeCallback("Survivor / AutoParryVip", true)
 	end
-	-- [HANX PATCH] lapor "Total Script Runs" / "Runs Today" di homepage web ke hanx_script_run.
-	-- Dipanggil tiap kali sesi VIP ke-aktifin (redeem baru, restore dari save, auto-activate) —
-	-- server sendiri yang dedup re-activate beruntun dalam 45 detik (lihat RPC-nya), jadi aman
-	-- dipanggil di sini tanpa logic tambahan dan gak bakal nge-dobel hitung restart cepat.
-	if HV.State.Key and HV.State.Key ~= "" then
-		task.spawn(function()
-			pcall(HV.supabaseRpc, "hanx_script_run", { p_script = "HANX HUB", p_key = HV.State.Key })
-		end)
-	end
 end
 
 function HV.restoreSavedVipIfValid()
@@ -4562,6 +4553,29 @@ function HV.restoreSavedVipIfValid()
 	end
 	return false
 end
+
+-- ===== VIP REVOKE CHECK (key dihapus di Supabase = VIP ikut mati) =====
+-- Tiap 60 dtk key VIP yang aktif dicek ke server. Hanya dicabut kalau server
+-- BALAS EKSPLISIT key tidak ada (found = false). Gagal konek / RPC belum ada = tidak dicabut.
+function HV.checkVipRevoked()
+	local key = HV.State.Key
+	if HV.State.IsVip ~= true or type(key) ~= "string" or key == "" then return end
+	local ok, data = HV.supabaseRpc("hanx_check_key", { p_key_code = key })
+	if not ok or type(data) ~= "table" then return end
+	if data.ok ~= true or data.found == true then return end
+	if HV.State.Key ~= key then return end
+	HV.State.ExpiresAt = 0
+	HV.tickVipState()
+	HV.State.StatusMsg = "Key VIP dicabut — key tidak ada di server"
+end
+
+task.spawn(function()
+	while not HV.unloaded do
+		task.wait(60)
+		if HV.unloaded then break end
+		pcall(HV.checkVipRevoked)
+	end
+end)
 
 function HV.verifyKeyAgainstWeb(rawKey)
 	if HV.State.IsVip == true or HV.State.RedeemLocked == true then
