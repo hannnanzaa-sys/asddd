@@ -28,7 +28,7 @@ HV.HANX_ASSETS = {
 }
 
 HV.HANX_ENDPOINTS = {
-	auto_activate = "https://hannxhub.vercel.app/api/auto-activate",
+	auto_activate = "https://ufirwkocznxrstcezbug.supabase.co/functions/v1/auto-activate",
 	verify_key    = "https://hannxhub.vercel.app/api/verify-key",
 	youtube       = "https://www.youtube.com/@HANNXHUB",
 	discord       = "https://discord.gg/VV3Pfnbc5D",
@@ -5120,6 +5120,31 @@ function HV.runAutoActivate()
 				invokeCallback("Home / AutoActivate", data)
 			elseif not hasSaved and not HV.State.IsVip then
 				HV.clearSavedVip()
+			end
+		end
+	end)
+end
+
+-- Pantau pembayaran: selama belum VIP, cek auto-activate tiap 30 detik.
+-- Begitu order PAID yang belum expired ketemu, VIP aktif tanpa perlu reload.
+function HV.startPaidWatch()
+	task.spawn(function()
+		while not HV.unloaded do
+			task.wait(30)
+			if HV.unloaded or HV.State.IsVip == true then return end
+			if not HV.isTokenValid() then return end
+			local ok, data = HV.httpRequestJson(HV.HANX_ENDPOINTS.auto_activate, {
+				userId = LocalPlayer.UserId,
+				username = LocalPlayer.Name,
+			})
+			if ok and type(data) == "table" and HV.isPayloadVipSuccess(data) then
+				local expClock = HV.extractExpiryClock(data)
+				if expClock ~= -1 then
+					local k = (type(data.key) == "string" and data.key ~= "") and string.upper(data.key) or HV.State.Key
+					HV.activateVipSession(k, expClock, data.message or "Pembayaran terdeteksi, VIP aktif")
+					invokeCallback("Home / AutoActivate", data)
+					return
+				end
 			end
 		end
 	end)
@@ -26675,6 +26700,7 @@ task.spawn(function()
 	task.wait(2) -- GUI tampil dulu, baru cek VIP ke server
 	if HV.unloaded then return end
 	HV.runAutoActivate()
+	HV.startPaidWatch()
 end)
 HV.tickVipState()
 
