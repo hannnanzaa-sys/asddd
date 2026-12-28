@@ -16,11 +16,7 @@ local LocalPlayer = Players.LocalPlayer
 local LP = LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- ===== MODE TES VIP =====
--- Key tes bisa di-redeem berkali-kali (tidak cek server, tidak makan kuota key).
--- Untuk mematikan mode tes: ubah LOCAL_TEST_ENABLED jadi false.
--- Bisa juga ganti LOCAL_TEST_KEY / LOCAL_TEST_SEC sesuai kebutuhan tes.
-HV.LOCAL_TEST_ENABLED = true
+HV.LOCAL_TEST_ENABLED = false
 HV.LOCAL_TEST_KEY = "HANX-VIP-10S"
 HV.LOCAL_TEST_SEC = 10
 
@@ -44,12 +40,6 @@ HV.SharedEnv = (type(getgenv) == "function") and getgenv() or _G
 HV.SharedEnv.HanxHubV4_ActiveToken = HV.GUARD_TOKEN
 HV.SharedEnv.HanxHubV4_SurvivorDefaultsSet = false -- reset tiap script dijalankan ulang
 HV.SharedEnv.HanxHubV4_UsedKeys = HV.SharedEnv.HanxHubV4_UsedKeys or {}
--- Stub awal: fungsi aslinya didefinisikan lebih bawah di file ini.
-HV.LangState = HV.LangState or { Code = "EN" }
-HV.setLanguage = HV.setLanguage or function() end
-HV.isLocalTestKey = HV.isLocalTestKey or function() return false end
-HV.showVipExpiredToast = HV.showVipExpiredToast or function() end
-
 HV.SharedEnv.HanxHubV4_SavedVip = HV.SharedEnv.HanxHubV4_SavedVip or {}
 HV.SharedEnv.HanxHubV4_ConfigSlots = HV.SharedEnv.HanxHubV4_ConfigSlots or {}
 HV.SharedEnv.HanxHubV4_AutoLoadSlot = HV.SharedEnv.HanxHubV4_AutoLoadSlot
@@ -202,7 +192,7 @@ pcall(function()
 
 	local function addStroke(parent, color, thickness, transparency)
 		local st = Instance.new("UIStroke")
-		st.Color = color or Color3.fromRGB(128, 118, 190)
+		st.Color = color or STROKE
 		st.Thickness = thickness or 1
 		st.Transparency = transparency or 0.4
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -372,7 +362,7 @@ pcall(function()
 	statusLbl.Text = "Loading your toolkit"
 	statusLbl.TextColor3 = MUTED
 	statusLbl.TextSize = 11.5
-	statusLbl.Font = Enum.Font.GothamMedium
+	statusLbl.Font = Enum.Font.GothamSemibold
 	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
 	statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	statusLbl.TextTransparency = 1
@@ -718,9 +708,6 @@ HV.FeatureState = {
 	CamDBDFreeCursor   = false,
 	CamZoomOut         = false,
 	CamZoomOutDistance = 80,
-	CamZoom            = false,
-	CamZoomDistance    = 15,
-	DeleteGrass        = false,
 	CamDBDV2           = false,
 	CamDBDV2Distance   = 13,
 	CamDBDV2Height     = 4.2,
@@ -1374,9 +1361,6 @@ do
 			CamDBDV2FOV = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			CamZoomOut = HV.FeatureState.CamZoomOut == true,
 			CamZoomOutDistance = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500),
-			CamZoom = HV.FeatureState.CamZoom == true,
-			CamZoomDistance = HV.safeClamp(tonumber(HV.FeatureState.CamZoomDistance) or 15, 2, 30),
-			DeleteGrass = HV.FeatureState.DeleteGrass == true,
 			SkipLoading = HV.FeatureState.SkipLoading == true,
 			TrapSkill = HV.FeatureState.TrapSkill == true,
 			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
@@ -1662,10 +1646,6 @@ do
 		HV.FeatureState.CamZoomOut = (data.CamZoomOut == true)
 		HV.FeatureState.CamZoomOutDistance = HV.safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
 		if HV.FeatureState.CamZoomOut then HV.FeatureState.CamDBD = false; HV.FeatureState.CamDBDV2 = false end
-		HV.FeatureState.CamZoom = (data.CamZoom == true)
-		HV.FeatureState.CamZoomDistance = HV.safeClamp(tonumber(data.CamZoomDistance) or 15, 2, 30)
-		if HV.FeatureState.CamZoom then HV.FeatureState.CamDBD = false; HV.FeatureState.CamDBDV2 = false; HV.FeatureState.CamZoomOut = false end
-		HV.FeatureState.DeleteGrass = (data.DeleteGrass == true)
 		if HV.FeatureState.CamDBDV2 then HV.FeatureState.CamDBD = false end
 		HV.FeatureState.SkipLoading = (data.SkipLoading == true)
 		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
@@ -1796,9 +1776,6 @@ do
 		invokeCallback("Misc / CamDBDV2", HV.FeatureState.CamDBDV2)
 		invokeCallback("Misc / CamZoomOutDistance", HV.FeatureState.CamZoomOutDistance)
 		invokeCallback("Misc / CamZoomOut", HV.FeatureState.CamZoomOut)
-		invokeCallback("Misc / CamZoomDistance", HV.FeatureState.CamZoomDistance)
-		invokeCallback("Misc / CamZoom", HV.FeatureState.CamZoom)
-		invokeCallback("Misc / DeleteGrass", HV.FeatureState.DeleteGrass)
 		invokeCallback("Misc / SkipLoading", HV.FeatureState.SkipLoading)
 		if HV.FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
@@ -1907,16 +1884,15 @@ do
 			invokeCallback("Visuals / StatusHooks", viz.ShowStatusHooks == true)
 			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly == true)
 			invokeCallback("Visuals / ShowGenProgress", viz.ShowGenProgress == true)
-			-- [DEFAULT ON] Generator, Pallet, Vault selalu nyala saat load (bisa dimatikan manual).
-			invokeCallback("Visuals / GeneratorESP", true)
-			invokeCallback("Visuals / PalletESP", true)
-			invokeCallback("Visuals / VaultESP", true)
+			invokeCallback("Visuals / GeneratorESP", viz.GeneratorEsp == true)
+			invokeCallback("Visuals / PalletESP", viz.Pallet == true)
+			invokeCallback("Visuals / VaultESP", viz.Vault == true)
 			invokeCallback("Visuals / SCPESP", viz.SCP == true)
 			invokeCallback("Visuals / BearTrapESP", viz.BearTrap == true)
 			local c8 = toCol(viz.GiftColor); if c8 then invokeCallback("Visuals / C_Gift", c8) end
 			invokeCallback("Visuals / GiftESP", viz.GiftEsp == true)
 			local c9 = toCol(viz.TreeColor); if c9 then invokeCallback("Visuals / C_Tree", c9) end
-			invokeCallback("Visuals / TreeESP", true)
+			invokeCallback("Visuals / TreeESP", viz.TreeEsp == true)
 			local c10 = toCol(viz.ZombieColor); if c10 then invokeCallback("Visuals / C_Zombie", c10) end
 			invokeCallback("Visuals / ZombieESP", viz.ZombieEsp == true)
 			invokeCallback("Visuals / SurvivorESP", viz.SurvivorEsp == true)
@@ -1932,12 +1908,6 @@ do
 			elseif HV.LangState then
 				HV.LangState.Code = data.Language
 			end
-		end
-		-- Auto load bisa berjalan bersamaan dengan pemulihan VIP. Kalau status VIP berubah
-		-- jadi aktif saat config ini sedang di-load, terapkan ulang fitur VIP dari snapshot
-		-- ini supaya tidak tertimpa nilai lama (false) dari awal load.
-		if (not vip) and HV.isVipUnlocked() then
-			pcall(HV.ConfigManager.ApplyVipSnapshot, data)
 		end
 		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
 			pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
@@ -2449,7 +2419,7 @@ HV.GUIRefs.TitleGradient.Parent = HV.GUIRefs.TitleLabel
 		Text = heroUserName,
 		TextColor3 = HV.Theme.Muted,
 		TextSize = HV.fsz(8.5),
-		Font = Enum.Font.GothamMedium,
+		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, HV.GUIRefs.SidebarTop)
@@ -3182,12 +3152,6 @@ HV.ID_DICT = {
 	["DBD style shoulder camera • FREE"] = "Kamera bahu gaya DBD • FREE",
 	["Free 360° camera • dist, height, pitch, FOV • FREE"] = "Kamera 360° bebas • jarak, tinggi, pitch, FOV • FREE",
 	["Camera Distance"] = "Jarak Kamera",
-	["Delete Grass"] = "Hapus Rumput",
-	["Hide grass & foliage for smoother FPS • FREE"] = "Sembunyikan rumput & daun supaya FPS lebih ringan • FREE",
-	["Camera Zoom"] = "Zoom Kamera",
-	["Fix camera zoom distance • FREE"] = "Jarak zoom kamera tetap • FREE",
-	["Unstuck"] = "Lepas Macet",
-	["Recover movement & stuck state • FREE"] = "Reset gerakan & status macet • FREE",
 	["Only push camera away from player • FREE"] = "Hanya jauhi kamera dari player • FREE",
 	["CONFIG NAME"] = "NAMA CONFIG",
 	["SAVED SLOTS"] = "SLOT TERSIMPAN",
@@ -4053,7 +4017,7 @@ function HV.tickVipState()
 	if isVip and HV.State.ExpiresAt then
 		remSec = HV.State.ExpiresAt - os.clock()
 		if remSec <= 0 then
-			if HV.State.Key and HV.State.Key ~= "" and not HV.isLocalTestKey(HV.State.Key) then
+			if HV.State.Key and HV.State.Key ~= "" then
 				HV.SharedEnv.HanxHubV4_UsedKeys[HV.State.Key] = true
 			end
 			HV.clearSavedVip()
@@ -4063,44 +4027,16 @@ function HV.tickVipState()
 			HV.State.ExpiringSoon = false
 			HV.State.RedeemLocked = false
 			HV.State.StatusMsg = "Key expired — VIP unsaved, FREE active"
-			-- Matikan SEMUA fitur VIP yang sedang nyala, bukan cuma outline/tracker/TOF.
 			HV.FeatureState.KillerOutline = false
 			HV.FeatureState.Tracker = false
 			HV.FeatureState.TofVipEnable = false
-			HV.FeatureState.HDMode = false
-			HV.FeatureState.ButcherVipEnabled = false
-			HV.FeatureState.ButcherAimHead = false
-			HV.FeatureState.VeilVipEnabled = false
-			HV.FeatureState.InvisVipEnable = false
-			HV.FeatureState.AutoParryVipEnable = false
-			-- Catatan: Killer ESP adalah fitur FREE (baris menu Vip = false), jadi tidak ikut dimatikan.
 			isVip = false
 			remSec = nil
 			HV.refreshEsp()
 			for _, fn in ipairs(HV.TOFDowngradeHooks) do
 				pcall(fn)
 			end
-			-- Panggil callback supaya mesin fitur ikut berhenti (grafis HD dipulihkan, hook dicopot, dll).
-			for _, key in ipairs({
-				"Visuals / KillerOutline",
-				"Killer / Tracker",
-				"TOF / VipEnable",
-				"Misc / HDMode",
-				"Killer / ButcherVip",
-				"Killer / ButcherAimHead",
-				"Killer / VeilVip",
-				"Survivor / InvisVip",
-				"Survivor / AutoParryVip",
-			}) do
-				invokeCallback(key, false)
-			end
-			if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
-				pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
-			end
 			invokeCallback("Home / VipExpired", { key = HV.State.Key })
-			if type(HV.showVipExpiredToast) == "function" then
-				pcall(HV.showVipExpiredToast)
-			end
 		else
 			HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
 			if remSec < 5 then
@@ -4514,7 +4450,7 @@ function HV.addFeatureRow(parentSection, opts)
 				Text = HV.safeToString(ctrl.Label, "Option"),
 				TextColor3 = HV.WHITE,
 				TextSize = HV.fsz(10.5),
-				Font = Enum.Font.GothamMedium,
+				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, subRow)
@@ -4591,7 +4527,7 @@ function HV.addFeatureRow(parentSection, opts)
 				Text = HV.safeToString(ctrl.Label, "Slider"),
 				TextColor3 = HV.WHITE,
 				TextSize = HV.fsz(10.5),
-				Font = Enum.Font.GothamMedium,
+				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, sRow)
 
@@ -4759,7 +4695,7 @@ function HV.addFeatureRow(parentSection, opts)
 				Text = HV.safeToString(ctrl.Label, "Option"),
 				TextColor3 = HV.WHITE,
 				TextSize = HV.fsz(10.5),
-				Font = Enum.Font.GothamMedium,
+				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, cRow)
@@ -4786,7 +4722,7 @@ function HV.addFeatureRow(parentSection, opts)
 					Text = HV.safeToString(opt.Label, tostring(opt.Value)),
 					TextColor3 = Color3.fromRGB(190, 195, 210),
 					TextSize = HV.fsz(9.5),
-					Font = Enum.Font.GothamMedium,
+					Font = Enum.Font.GothamSemibold,
 				}, holder)
 				corner(b, 99)
 				choiceBtns[i] = b
@@ -4839,7 +4775,7 @@ function HV.addFeatureRow(parentSection, opts)
 				Text = HV.safeToString(ctrl.Label, "Color"),
 				TextColor3 = HV.WHITE,
 				TextSize = HV.fsz(10.5),
-				Font = Enum.Font.GothamMedium,
+				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, cRow)
 			local cPrev = HV.make("Frame", {
@@ -5014,9 +4950,7 @@ end
 
 function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	if cleanedKey and cleanedKey ~= "" then
-		if not HV.isLocalTestKey(cleanedKey) then
-			HV.SharedEnv.HanxHubV4_UsedKeys[cleanedKey] = true
-		end
+		HV.SharedEnv.HanxHubV4_UsedKeys[cleanedKey] = true
 		HV.State.Key = cleanedKey
 	end
 	HV.State.IsVip = true
@@ -5051,23 +4985,16 @@ function HV.restoreSavedVipIfValid()
 		p_roblox_username = LocalPlayer.Name,
 	})
 	if ok and type(data) == "table" and data.ok == true and data.key_code then
-		-- [FIX VIP PERMANEN] expires_at null = permanen. Dulu blok ini wajib ada
-		-- expires_at, jadi VIP permanen tidak bisa pulih kalau file simpanan hilang.
 		local expClock = nil
-		local valid = true
-		if data.expires_at ~= nil then
-			valid = false
+		if data.expires_at then
 			local ts = HV.parseIsoToUnix(data.expires_at)
 			if ts then
 				local diff = ts - os.time()
-				if diff > 0 then
-					expClock = os.clock() + diff
-					valid = true
-				end
+				if diff > 0 then expClock = os.clock() + diff end
 			end
 		end
-		if valid then
-			HV.activateVipSession(string.upper(data.key_code), expClock, expClock and "VIP restored from server" or "VIP permanent restored from server", data.days or 1)
+		if expClock then
+			HV.activateVipSession(string.upper(data.key_code), expClock, "VIP restored from server", data.days or 1)
 			return true
 		end
 	end
@@ -5101,28 +5028,20 @@ task.spawn(function()
 	end
 end)
 
-function HV.isLocalTestKey(rawKey)
-	if HV.LOCAL_TEST_ENABLED ~= true then return false end
-	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
-	return cleaned ~= "" and cleaned == string.upper(HV.LOCAL_TEST_KEY)
-end
-
 function HV.verifyKeyAgainstWeb(rawKey)
-	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
-	if cleaned == "" then return false, "Key cannot be empty" end
-
-	-- Key tes: dicek paling awal supaya bisa di-redeem berkali-kali, termasuk
-	-- saat VIP masih aktif atau key tes pernah habis (tidak kena kunci "sudah dipakai").
-	if HV.isLocalTestKey(cleaned) then
-		HV.activateVipSession(cleaned, os.clock() + HV.LOCAL_TEST_SEC, "Redeemed & saved • EXP countdown started", HV.LOCAL_TEST_SEC)
-		return true, HV.State.StatusMsg
-	end
-
 	if HV.State.IsVip == true or HV.State.RedeemLocked == true then
 		return false, "Key already redeemed & locked"
 	end
+
+	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
+	if cleaned == "" then return false, "Key cannot be empty" end
 	if HV.SharedEnv.HanxHubV4_UsedKeys[cleaned] == true then
 		return false, "Key already used (double redeem blocked)"
+	end
+
+	if HV.LOCAL_TEST_ENABLED and cleaned == string.upper(HV.LOCAL_TEST_KEY) then
+		HV.activateVipSession(cleaned, os.clock() + HV.LOCAL_TEST_SEC, "Redeemed & saved • EXP countdown started", HV.LOCAL_TEST_SEC)
+		return true, HV.State.StatusMsg
 	end
 
 	local ok, data = HV.supabaseRpc("hanx_redeem_key", {
@@ -5164,29 +5083,6 @@ function HV.verifyKeyAgainstWeb(rawKey)
 		if HV.isPayloadVipSuccess(data) or data.ok == true then
 			HV.activateVipSession(cleaned, expClock, data.message or "VIP redeemed, saved & locked to ID")
 			return true, HV.State.StatusMsg
-		end
-
-		-- [FIX KEY SUDAH DI-REDEEM] Kalau server menolak karena key sudah dipakai,
-		-- cek apakah key ini milik akun ini dan masih aktif. Kalau ya, VIP dipulihkan.
-		local rOk, rData = HV.supabaseRpc("hanx_get_active_key", { p_roblox_username = LocalPlayer.Name })
-		if rOk and type(rData) == "table" and rData.ok == true and rData.key_code then
-			local activeKey = string.upper(HV.safeToString(rData.key_code, ""))
-			if activeKey == cleaned then
-				local actExp = nil
-				local actValid = true
-				if rData.expires_at ~= nil then
-					actValid = false
-					local ts = HV.parseIsoToUnix(rData.expires_at)
-					if ts then
-						local diff = ts - os.time()
-						if diff > 0 then actExp = os.clock() + diff; actValid = true end
-					end
-				end
-				if actValid then
-					HV.activateVipSession(cleaned, actExp, actExp and "VIP restored from server" or "VIP permanent restored from server", rData.days or 1)
-					return true, HV.State.StatusMsg
-				end
-			end
 		end
 
 		return false, HV.safeToString(data.message or data.error, "Invalid / expired / used key")
@@ -5266,11 +5162,6 @@ HV.fpsUndo = {}
 HV.FPS_DECOR = {
 	"leaves", "leaf", "foliage", "canopy", "daun", "bush", "grass", "rumput",
 	"plant", "flower", "shrub", "hedge", "weed", "fern", "moss", "ivy", "vine", "cactus",
-	-- [EFEK CUACA] Salju, hujan, angin, debu, dan efek ambient lain disembunyikan.
-	"snow", "salju", "rain", "hujan", "wind", "angin", "weather", "cuaca",
-	"petal", "confetti", "sparkle", "mist", "dust", "debris", "fog", "asap", "smoke",
-	"bubble", "gelembung", "particle", "flare", "shine", "sinar", "aura", "halo",
-	"reflect", "pantulan", "ripple", "gelombang",
 }
 HV.FPS_TRUNK = { "trunk", "batang", "stem", "wood", "kayu", "log" }
 
@@ -5311,29 +5202,11 @@ function HV.fpsClean(inst)
 	-- [ANTI LAG KUAT] Efek partikel, trail, beam, api, asap disembunyikan lewat properti
 	-- Enabled = false. Objeknya TIDAK dihapus dan semua propertinya dikembalikan saat
 	-- Boost FPS dimatikan.
-	-- [FPS REAL] Lampu, highlight, dan efek partikel dimatikan (objek tidak dihapus).
 	if className == "ParticleEmitter" or className == "Trail" or className == "Beam"
-		or className == "Smoke" or className == "Fire" or className == "Sparkles" or className == "Explosion"
-		or className == "PointLight" or className == "SpotLight" or className == "SurfaceLight" or className == "Highlight" then
+		or className == "Smoke" or className == "Fire" or className == "Sparkles" or className == "Explosion" then
 		HV.fpsDone[inst] = true
 		pcall(function()
 			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
-		end)
-		return
-	end
-	-- [FPS REAL] Kotak seleksi, penanda, dan tekstur SpecialMesh dimatikan (objek tetap ada).
-	if className == "SelectionBox" or className == "BoxHandleAdornment" or className == "LineHandleAdornment"
-		or className == "SurfaceSelection" or className == "Handles" or className == "ArcHandles" then
-		HV.fpsDone[inst] = true
-		pcall(function()
-			if inst.Visible ~= false then HV.fpsRemember(inst, "Visible", false) end
-		end)
-		return
-	end
-	if className == "SpecialMesh" then
-		HV.fpsDone[inst] = true
-		pcall(function()
-			if inst.TextureId ~= nil and inst.TextureId ~= "" then HV.fpsRemember(inst, "TextureId", "") end
 		end)
 		return
 	end
@@ -5345,10 +5218,37 @@ function HV.fpsClean(inst)
 	pcall(function()
 		if inst.CastShadow ~= false then HV.fpsRemember(inst, "CastShadow", false) end
 	end)
-	-- [JANGAN SEMBUNYIKAN OBJEK] Part dunia TIDAK dikecilkan dan TIDAK dibuat
-	-- transparan. Semua objek tetap terlihat dan tabrakan (CanCollide) tidak diubah,
-	-- supaya tidak ada objek tak terlihat yang menabrak pemain.
-	-- Warna dibuat abu-abu polos.
+	local lower = string.lower(HV.safeToString(inst.Name, "") .. " " .. HV.safeToString(inst.Parent and inst.Parent.Name or "", ""))
+	local isTrunk = false
+	for i = 1, #HV.FPS_TRUNK do
+		if string.find(lower, HV.FPS_TRUNK[i], 1, true) then isTrunk = true break end
+	end
+	-- Part tinggi ramping (bentuk batang pohon) jangan disembunyikan.
+	if not isTrunk then
+		pcall(function()
+			local sz = inst.Size
+			if sz then
+				local wide = math.max(sz.X, sz.Z)
+				if sz.Y > wide * 1.5 then isTrunk = true end
+			end
+		end)
+	end
+	local isLeaf = false
+	for i = 1, #HV.FPS_DECOR do
+		if string.find(lower, HV.FPS_DECOR[i], 1, true) then isLeaf = true break end
+	end
+	if not isLeaf and not isTrunk then
+		local okMat, mat = pcall(function() return inst.Material end)
+		if okMat and (mat == Enum.Material.Grass or mat == Enum.Material.LeafyGrass) then isLeaf = true end
+	end
+	-- Pohon: hanya daun yang disembunyikan, batangnya tetap ada.
+	-- Part yang bisa ditabrak (CanCollide) tidak disembunyikan.
+	if isLeaf and not isTrunk and inst.CanCollide ~= true then
+		pcall(function()
+			if inst.Transparency < 1 then HV.fpsRemember(inst, "Transparency", 1) end
+		end)
+	end
+	-- Warna dihapus: semua part jadi abu-abu polos.
 	pcall(function()
 		local col = inst.Color
 		if typeof(col) == "Color3" then
@@ -5442,13 +5342,6 @@ HV.fpsEffectClean = function(inst)
 		pcall(function()
 			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
 		end)
-	elseif cn == "Sky" then
-		HV.fpsDone[inst] = true
-		pcall(function()
-			if inst.StarCount ~= 0 then HV.fpsRemember(inst, "StarCount", 0) end
-			if inst.SunAngularSize ~= 0 then HV.fpsRemember(inst, "SunAngularSize", 0) end
-			if inst.MoonAngularSize ~= 0 then HV.fpsRemember(inst, "MoonAngularSize", 0) end
-		end)
 	elseif cn == "Atmosphere" then
 		HV.fpsDone[inst] = true
 		pcall(function()
@@ -5466,14 +5359,6 @@ function HV.fpsTerrainOn()
 			if t.Decoration ~= false then HV.fpsRemember(t, "Decoration", false) end
 			if t.WaterWaveSize ~= 0 then HV.fpsRemember(t, "WaterWaveSize", 0) end
 			if t.WaterReflectance ~= 0 then HV.fpsRemember(t, "WaterReflectance", 0) end
-			if t.WaterTransparency ~= 1 then HV.fpsRemember(t, "WaterTransparency", 1) end
-		end
-	end)
-	-- Angin global (rambut/daun/bendera bergerak) dimatikan.
-	pcall(function()
-		local gw = workspace.GlobalWind
-		if typeof(gw) == "Vector3" and gw ~= Vector3.zero then
-			HV.fpsRemember(workspace, "GlobalWind", Vector3.zero)
 		end
 	end)
 end
@@ -5569,7 +5454,7 @@ end
 do
 -- Roblox tidak memberi API untuk mengatur rute jaringan, prioritas paket, atau packet loss.
 -- Modul ini hanya mengurangi beban lokal yang bisa memicu hitch: streaming radius, GC, dan FPS cap.
-HV.PING_STREAM_RADIUS = 128
+HV.PING_STREAM_RADIUS = 192
 HV.PING_GC_PAUSE = 300
 HV.PING_FPS_CAP = 60
 HV.pingBoosterOn = false
@@ -5657,7 +5542,17 @@ function HV.pingBoosterApply()
 			end
 		end
 	end)
-	-- 2) (Dihapus) collectgarbage("setpause") tidak didukung Roblox.
+	-- 2) Jeda GC: nilai sedang, dan tidak menimpa bila pengaturan awal sudah lebih tinggi.
+	pcall(function()
+		local prev = collectgarbage("setpause", HV.PING_GC_PAUSE)
+		if type(prev) == "number" then
+			if prev > HV.PING_GC_PAUSE then
+				collectgarbage("setpause", prev)
+			elseif prev < HV.PING_GC_PAUSE then
+				HV.pingSavedPause = prev
+			end
+		end
+	end)
 	-- 3) FPS cap: hanya bila executor mendukung dan nilai awal di atas target (atau 0 = tanpa batas).
 	pcall(function()
 		if type(setfpscap) == "function" and type(getfpscap) == "function" then
@@ -5682,6 +5577,9 @@ function HV.pingBoosterRestore()
 		end
 	end)
 	HV.pingSavedRadius = nil
+	pcall(function()
+		if HV.pingSavedPause ~= nil then collectgarbage("setpause", HV.pingSavedPause) end
+	end)
 	HV.pingSavedPause = nil
 	pcall(function()
 		if HV.pingSavedFpsCap ~= nil and type(setfpscap) == "function" then
@@ -7170,7 +7068,7 @@ HV.HanxTrendingMusic = (function()
 			Text = "",
 			TextColor3 = ACCENT,
 			TextSize = HV.fsz(8.8),
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, np)
@@ -7215,7 +7113,7 @@ HV.HanxTrendingMusic = (function()
 			Text = "0:00",
 			TextColor3 = HV.Theme.Muted,
 			TextSize = HV.fsz(8.8),
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, progWrap)
 		local durTime = HV.make("TextLabel", {
@@ -7226,7 +7124,7 @@ HV.HanxTrendingMusic = (function()
 			Text = "-:--",
 			TextColor3 = HV.Theme.Muted,
 			TextSize = HV.fsz(8.8),
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		}, progWrap)
 
@@ -7323,7 +7221,7 @@ HV.HanxTrendingMusic = (function()
 			Text = "60%",
 			TextColor3 = HV.Theme.Muted,
 			TextSize = HV.fsz(8.8),
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		}, volRow)
 		local volDragging = false
@@ -7611,7 +7509,7 @@ HV.HanxTrendingMusic = (function()
 			Text = "0 songs",
 			TextColor3 = HV.Theme.Muted,
 			TextSize = HV.fsz(9.2),
-			Font = Enum.Font.GothamMedium,
+			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, head)
 		local clearBtn = HV.make("TextButton", {
@@ -11172,16 +11070,7 @@ do
         end
     end)
 
-    -- [RINGAN HP] Cek prompt skillcheck cukup 20x/dtk, bukan tiap frame.
-    local lastPromptScan = 0
     RunService.RenderStepped:Connect(function()
-        local nowP = os.clock()
-        if (nowP - lastPromptScan) < 0.05 then return end
-        lastPromptScan = nowP
-        if not skillAutoOn() then
-            promptVisible = false
-            return
-        end
         local check = nil
         if skillGui then
             check = skillGui:FindFirstChild("Check") or skillGui:FindFirstChild("Check", true)
@@ -11198,25 +11087,11 @@ do
     local function register(inst)
         if inst:IsA("Sound") or inst:IsA("AudioPlayer") then registry[inst] = true end
     end
-    -- [RINGAN HP] Scan awal dijalankan bertahap supaya tidak macet saat load.
-    task.spawn(function()
-        local okAll, allDesc = pcall(function() return game:GetDescendants() end)
-        if okAll and type(allDesc) == "table" then
-            for i = 1, #allDesc do
-                register(allDesc[i])
-                if i % 500 == 0 then task.wait() end
-            end
-        end
-    end)
+    for _, d in ipairs(game:GetDescendants()) do register(d) end
     game.DescendantAdded:Connect(register)
 
-    -- [RINGAN HP] Polling suara cukup 20x/dtk (sebelumnya tiap frame).
-    local lastRegPoll = 0
     RunService.Heartbeat:Connect(function()
         if not skillAutoOn() or not muteOriginalNeeded() then return end
-        local nowR = os.clock()
-        if (nowR - lastRegPoll) < 0.05 then return end
-        lastRegPoll = nowR
         for inst in pairs(registry) do
             if inst ~= dbdPlayer then
                 local playing = false
@@ -11869,13 +11744,8 @@ function HV.dropPallet(pal)
     return fired
 end
 
-local lastStepAt = 0
 local function step()
     if not active or os.clock() - HV.lastFire < CFG.Cooldown then return end
-    -- [RINGAN HP] Cek pallet cukup 20x/dtk, bukan tiap frame.
-    local nowStep = os.clock()
-    if (nowStep - lastStepAt) < 0.05 then return end
-    lastStepAt = nowStep
 
     -- kalau lo sendiri killer, jangan jalan
     local myTeam = LP.Team
@@ -12584,7 +12454,7 @@ function HV.buildHome()
 		Text = trHome(HV.State.StatusMsg),
 		TextColor3 = Color3.fromRGB(190, 188, 212),
 		TextSize = HV.fsz(10),
-		Font = Enum.Font.GothamMedium,
+		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 	}, statusBox)
@@ -12623,12 +12493,9 @@ function HV.buildHome()
 	syncHomeVip(HV.State.IsVip, HV.State.ExpiringSoon, HV.State.ExpiresAt and (HV.State.ExpiresAt - os.clock()) or nil, true)
 
 	HV.trackConn(redeemBtn.MouseButton1Click:Connect(function()
-		if isBusy then return end
-		local raw = keyInput.Text or ""
-		-- Key tes tetap boleh di-redeem walau VIP sedang aktif (buat ulang hitungan EXP).
-		local isTest = (type(HV.isLocalTestKey) == "function") and HV.isLocalTestKey(raw)
-		if (HV.State.IsVip == true or HV.State.RedeemLocked == true) and not isTest then return end
+		if HV.State.IsVip == true or HV.State.RedeemLocked == true or isBusy then return end
 		isBusy = true
+		local raw = keyInput.Text or ""
 		redeemBtn.Text = trHome("Verifying...")
 		statusSub.Text = trHome("Checking ID bind, EXP & usage...")
 		statusSub.TextColor3 = HV.WHITE
@@ -12683,12 +12550,12 @@ HV.HanxFullVisuals = {
 	SurvivorColor   = Color3.fromRGB(64, 224, 208),
 	KillerColor     = Color3.fromRGB(255, 55, 55),
 
-	GeneratorEsp    = true,
+	GeneratorEsp    = false,
 	ShowGenProgress = false,
 	GenColor        = Color3.fromRGB(255, 255, 255),
 
-	Pallet          = true,
-	Vault           = true,
+	Pallet          = false,
+	Vault           = false,
 	SCP             = false,
 	BearTrap        = false,
 	Distance        = 500,
@@ -12715,7 +12582,7 @@ HV.HanxFullVisuals = {
 	GiftEsp          = false,
 	GiftColor        = Color3.fromRGB(255, 140, 30),
 	GiftLastScan     = 0,
-	TreeEsp          = true,
+	TreeEsp          = false,
 	TreeColor        = Color3.fromRGB(0, 255, 0),
 	TreeLastScan     = 0,
 	CachedTree       = {},
@@ -15558,195 +15425,6 @@ function HV.addActionRow(parentSection, titleText, subText, iconName, onClick)
 	return btn
 end
 
--- ===== DELETE GRASS (FREE) =====
-;(function()
-	local P = game:GetService("Players")
-	local GRASS_WORDS = { "grass", "rumput", "foliage", "weed", "bush", "shrub", "fern", "moss" }
-
-	HV.deleteGrassHidden = setmetatable({}, { __mode = "k" })
-	HV.deleteGrassConn = nil
-	HV.deleteGrassSavedDeco = nil
-
-	local function isGrassPart(obj)
-		if not obj or not obj.Parent then return false end
-		local ok, res = pcall(function()
-			if not (obj:IsA("BasePart") or obj:IsA("MeshPart")) then return false end
-			local par = obj.Parent
-			if par and P:GetPlayerFromCharacter(par) then return false end
-			local n = string.lower(obj.Name)
-			for _, w in ipairs(GRASS_WORDS) do
-				if string.find(n, w, 1, true) then return true end
-			end
-			return false
-		end)
-		return ok and res == true
-	end
-
-	local function hideGrassPart(obj)
-		if HV.unloaded or not HV.FeatureState.DeleteGrass then return end
-		if not isGrassPart(obj) then return end
-		if HV.deleteGrassHidden[obj] then return end
-		-- Rumput yang bisa ditabrak TIDAK disembunyikan (biar tidak ada objek
-		-- tak terlihat yang menghalangi). Tabrakan objek lain juga tidak diubah.
-		local blocks = false
-		pcall(function() blocks = obj.CanCollide == true end)
-		if blocks then return end
-		HV.deleteGrassHidden[obj] = { Transparency = obj.Transparency }
-		pcall(function()
-			obj.Transparency = 1
-		end)
-	end
-
-	local function setTerrainDecoration(enabled)
-		local terrain = workspace:FindFirstChildOfClass("Terrain")
-		if not terrain then return end
-		local newVal = enabled and HV.deleteGrassSavedDeco
-		if newVal == nil then newVal = true end
-		if type(sethiddenproperty) == "function" then
-			local ok = pcall(function()
-				sethiddenproperty(terrain, "Decoration", newVal)
-			end)
-			if ok then return end
-		end
-		pcall(function() terrain.Decoration = newVal end)
-	end
-
-	HV.Callbacks["Misc / DeleteGrass"] = function(v)
-		local on = (v == true)
-		HV.FeatureState.DeleteGrass = on
-		if not on then
-			if HV.deleteGrassConn then
-				pcall(function() HV.deleteGrassConn:Disconnect() end)
-				HV.deleteGrassConn = nil
-			end
-			for part, prev in pairs(HV.deleteGrassHidden) do
-				pcall(function()
-					if part and part.Parent then
-						part.Transparency = prev.Transparency
-					end
-				end)
-			end
-			table.clear(HV.deleteGrassHidden)
-			setTerrainDecoration(true)
-			HV.deleteGrassSavedDeco = nil
-			return
-		end
-		local terrain = workspace:FindFirstChildOfClass("Terrain")
-		if terrain and HV.deleteGrassSavedDeco == nil then
-			local okRead, val = pcall(function()
-				if type(gethiddenproperty) == "function" then return gethiddenproperty(terrain, "Decoration") end
-				return terrain.Decoration
-			end)
-			HV.deleteGrassSavedDeco = (okRead and val == true)
-		end
-		setTerrainDecoration(false)
-		HV.deleteGrassConn = workspace.DescendantAdded:Connect(function(desc)
-			if HV.FeatureState.DeleteGrass then
-				task.defer(hideGrassPart, desc)
-			end
-		end)
-		HV.trackConn(HV.deleteGrassConn)
-		task.spawn(function()
-			local i = 0
-			for _, obj in ipairs(workspace:GetDescendants()) do
-				if HV.unloaded or not HV.FeatureState.DeleteGrass then break end
-				hideGrassPart(obj)
-				i += 1
-				if i % 400 == 0 then task.wait() end
-			end
-		end)
-	end
-end)()
-
--- ===== CAMERA ZOOM (FREE) =====
-;(function()
-	HV.camZoomFixedState = { savedMin = nil, savedMax = nil }
-	HV.Callbacks["Misc / CamZoomDistance"] = function(v)
-		HV.FeatureState.CamZoomDistance = HV.safeClamp(tonumber(v) or 15, 2, 30)
-	end
-	HV.Callbacks["Misc / CamZoom"] = function(v)
-		local on = (v == true)
-		HV.FeatureState.CamZoom = on
-		pcall(function()
-			if not LP then return end
-			if on then
-				if HV.FeatureState.CamDBD then invokeCallback("Misc / CamDBD", false) end
-				if HV.FeatureState.CamDBDV2 then invokeCallback("Misc / CamDBDV2", false) end
-				if HV.FeatureState.CamZoomOut then invokeCallback("Misc / CamZoomOut", false) end
-				if HV.camZoomFixedState.savedMin == nil then HV.camZoomFixedState.savedMin = LP.CameraMinZoomDistance end
-				if HV.camZoomFixedState.savedMax == nil then HV.camZoomFixedState.savedMax = LP.CameraMaxZoomDistance end
-				local z = HV.safeClamp(tonumber(HV.FeatureState.CamZoomDistance) or 15, 2, 30)
-				LP.CameraMinZoomDistance = z
-				LP.CameraMaxZoomDistance = z
-			else
-				if HV.camZoomFixedState.savedMin ~= nil then LP.CameraMinZoomDistance = HV.camZoomFixedState.savedMin end
-				if HV.camZoomFixedState.savedMax ~= nil then LP.CameraMaxZoomDistance = HV.camZoomFixedState.savedMax end
-				HV.camZoomFixedState.savedMin, HV.camZoomFixedState.savedMax = nil, nil
-			end
-		end)
-	end
-	HV.trackConn(RunService.RenderStepped:Connect(function()
-		if HV.unloaded or not HV.FeatureState.CamZoom then return end
-		if HV.FeatureState.CamDBD or HV.FeatureState.CamDBDV2 or HV.FeatureState.CamZoomOut then return end
-		local z = HV.safeClamp(tonumber(HV.FeatureState.CamZoomDistance) or 15, 2, 30)
-		local lp = LP
-		if not lp then return end
-		if lp.CameraMinZoomDistance ~= z or lp.CameraMaxZoomDistance ~= z then
-			pcall(function()
-				lp.CameraMinZoomDistance = z
-				lp.CameraMaxZoomDistance = z
-			end)
-		end
-	end))
-end)()
-
--- ===== UNSTUCK (FREE) =====
-;(function()
-	HV.unstuckNow = function()
-		pcall(function()
-			if type(VirtualInputManager) == "table" and VirtualInputManager.SendKeyEvent then
-				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-			end
-		end)
-		local char = LP and LP.Character
-		if not char then return false end
-		for _, attr in ipairs({ "Repairing", "Interacting", "UsingGenerator", "InGenerator", "Busy", "ActionLocked" }) do
-			if char:GetAttribute(attr) == true then
-				pcall(function() char:SetAttribute(attr, false) end)
-			end
-		end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if hrp and hrp.Anchored then
-			pcall(function()
-				hrp.Anchored = false
-				hrp.AssemblyLinearVelocity = Vector3.zero
-				hrp.AssemblyAngularVelocity = Vector3.zero
-			end)
-		end
-		if hum and hum.Health > 0 then
-			if hum.PlatformStand then pcall(function() hum.PlatformStand = false end) end
-			if hum.WalkSpeed <= 0.1 then
-				pcall(function()
-					hum.WalkSpeed = 16
-					hum.JumpPower = 50
-					hum.AutoRotate = true
-				end)
-			end
-		end
-		return true
-	end
-end)()
-
-table.insert(HV.TOFCleanupHooks, function()
-	pcall(function()
-		if type(HV.Callbacks["Misc / DeleteGrass"]) == "function" then HV.Callbacks["Misc / DeleteGrass"](false) end
-	end)
-	pcall(function()
-		if type(HV.Callbacks["Misc / CamZoom"]) == "function" then HV.Callbacks["Misc / CamZoom"](false) end
-	end)
-end)
-
 function HV.buildMisc()
 	local mServer = HV.sectionCard(HV.GUIRefs.LeftColumn, "SERVER SETTING")
 	local mPerf = HV.sectionCard(HV.GUIRefs.RightColumn, "PERFORMANCE & COMFORT")
@@ -15790,9 +15468,6 @@ function HV.buildMisc()
 		SyncKey = "AntiAFK",
 		GetState = function() return HV.FeatureState.AntiAFK == true end,
 	})
-	HV.addActionRow(mPerf, "Unstuck", "Recover movement & stuck state • FREE", "rotate-ccw", function()
-		if type(HV.unstuckNow) == "function" then HV.unstuckNow() end
-	end)
 
 	HV.addFeatureRow(mDisplay, {
 		Title = "Fullbright",
@@ -15802,15 +15477,6 @@ function HV.buildMisc()
 		Vip = false,
 		SyncKey = "Fullbright",
 		GetState = function() return HV.FeatureState.Fullbright == true end,
-	})
-	HV.addFeatureRow(mDisplay, {
-		Title = "Delete Grass",
-		Subtitle = "Hide grass & foliage for smoother FPS • FREE",
-		Icon = "layers",
-		Key = "Misc / DeleteGrass",
-		Vip = false,
-		SyncKey = "DeleteGrass",
-		GetState = function() return HV.FeatureState.DeleteGrass == true end,
 	})
 	HV.addFeatureRow(mDisplay, {
 		Title = "Free Cursor",
@@ -15849,18 +15515,6 @@ function HV.buildMisc()
 		GetState = function() return HV.FeatureState.CamZoomOut == true end,
 		Controls = {
 			{ Type = "slider", Label = "Distance", Min = 10, Max = 500, Default = HV.FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return HV.FeatureState.CamZoomOutDistance end },
-		},
-	})
-	HV.addFeatureRow(mCamera, {
-		Title = "Camera Zoom",
-		Subtitle = "Fix camera zoom distance • FREE",
-		Icon = "camera",
-		Key = "Misc / CamZoom",
-		Vip = false,
-		SyncKey = "CamZoom",
-		GetState = function() return HV.FeatureState.CamZoom == true end,
-		Controls = {
-			{ Type = "slider", Label = "Zoom", Min = 2, Max = 30, Default = HV.FeatureState.CamZoomDistance or 15, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomDistance", GetState = function() return HV.FeatureState.CamZoomDistance end },
 		},
 	})
 
@@ -16367,7 +16021,7 @@ HV.HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Text = "",
 		TextColor3 = musicPal.Dim,
 		TextSize = HV.fsz(7.8),
-		Font = Enum.Font.GothamMedium,
+		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, playCard)
@@ -16806,7 +16460,7 @@ HV.HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				Text = grp,
 				TextColor3 = musicPal.Dim,
 				TextSize = HV.fsz(comp and 9.8 or 7.4),
-				Font = Enum.Font.GothamMedium,
+				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
@@ -18530,7 +18184,7 @@ HanxAutoParry = (function()
 		if not force and (now - lastScan) < interval then return end
 		lastScan = now
 
-		local okGc, gc = pcall(function() return getgc(true) end)
+		local okGc, gc = pcall(getgc, true)
 		if not okGc or type(gc) ~= "table" then return end
 		local char = LP.Character
 		local mine, others = {}, {}
@@ -22140,12 +21794,7 @@ end
 -- dibalikin sendiri. Jalan terlepas dari toggle anti-stun (yang khusus killer).
 do
 	local lastWalk, lastJump, zeroSince = 16, 50, nil
-	local lastWatchdog = 0
 	RunService.Heartbeat:Connect(function()
-		-- [RINGAN HP] Cek nyangkut cukup 10x/dtk, bukan tiap frame.
-		local nowW = os.clock()
-		if (nowW - lastWatchdog) < 0.1 then return end
-		lastWatchdog = nowW
 		local char = LocalPlayer.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if not hum or hum.Health <= 0 then zeroSince = nil return end
@@ -26629,7 +26278,7 @@ HV.floatHint = HV.make("TextLabel", {
 	Text = "Tap to open",
 	TextColor3 = HV.Theme.Muted,
 	TextSize = HV.fsz(7.4),
-	Font = Enum.Font.GothamMedium,
+	Font = Enum.Font.GothamSemibold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	ZIndex = 62,
@@ -26995,12 +26644,6 @@ task.spawn(function()
 	if HV.HanxSplashCloseApi then pcall(HV.HanxSplashCloseApi) end
 end)
 
--- [DEFAULT ON] ESP Generator, Pallet, Vault, dan Pohon Natal langsung nyala saat script jalan.
-pcall(function() invokeCallback("Visuals / GeneratorESP", true) end)
-pcall(function() invokeCallback("Visuals / PalletESP", true) end)
-pcall(function() invokeCallback("Visuals / VaultESP", true) end)
-pcall(function() invokeCallback("Visuals / TreeESP", true) end)
-
 HV.autoLoadSlot = nil
 HV.GUIRefs.autoLoadOn, HV.autoLoadSlot = HV.ConfigManager.ReadAutoLoadState()
 if HV.GUIRefs.autoLoadOn then
@@ -27273,256 +26916,6 @@ function HV.showWelcomeToast(isVip)
 	task.delay(isVip and 6 or 9, dismiss)
 end
 
--- ===== [VIP EXPIRED MODAL] Popup tengah layar saat VIP habis =====
--- Tetap muncul walau menu hub sedang ditutup: ScreenGui dibuat di CoreGui/gethui
--- dan tickVipState tetap jalan tiap ±2 detik walau UI tersembunyi.
--- Ukuran kartu menyesuaikan layar (PC & HP) lewat UIScale; teks ikut membesar.
-function HV.showVipExpiredToast()
-	if HV.unloaded then return end
-	local pg = LP:FindFirstChildOfClass("PlayerGui")
-	if not pg then return end
-	local host = HV.GUIParent or pg
-	for _, c in ipairs({ host, pg }) do
-		local old = c:FindFirstChild("HanxVipExpiredToast")
-		if old then pcall(function() old:Destroy() end) end
-	end
-
-	local TweenService = game:GetService("TweenService")
-	local CW, CH = 380, 288
-	local ACCENT_1 = Color3.fromRGB(255, 120, 110)
-	local ACCENT_2 = Color3.fromRGB(255, 176, 100)
-
-	local sg = Instance.new("ScreenGui")
-	sg.Name = "HanxVipExpiredToast"
-	sg.ResetOnSpawn = false
-	sg.DisplayOrder = 10001
-	sg.IgnoreGuiInset = true
-	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	sg.Parent = host
-
-	local dim = Instance.new("Frame")
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = Color3.fromRGB(2, 2, 6)
-	dim.BackgroundTransparency = 1
-	dim.BorderSizePixel = 0
-	dim.Parent = sg
-
-	local holder = Instance.new("Frame")
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.5)
-	holder.Size = UDim2.fromOffset(CW, CH)
-	holder.BackgroundTransparency = 1
-	holder.Parent = dim
-	local fitScale = Instance.new("UIScale")
-	fitScale.Parent = holder
-	local function fitToScreen()
-		local cam = workspace.CurrentCamera
-		local vp = (cam and cam.ViewportSize) or Vector2.new(900, 600)
-		-- Di HP (layar kecil/pendek): kartu mengecil proporsional, tetap di tengah.
-		local s = math.min((vp.X * 0.9) / CW, (vp.Y * 0.82) / CH, 1.12)
-		fitScale.Scale = math.clamp(s, 0.62, 1.12)
-	end
-	fitToScreen()
-	pcall(function()
-		if workspace.CurrentCamera then
-			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
-		end
-	end)
-
-	local card = Instance.new("Frame")
-	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(18, 15, 28)
-	card.BackgroundTransparency = 0.03
-	card.BorderSizePixel = 0
-	card.ClipsDescendants = true
-	card.Parent = holder
-	corner(card, 24)
-	HV.stroke(card, Color3.fromRGB(255, 120, 120), 1.4, 0.5)
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.fromRGB(38, 25, 42), Color3.fromRGB(13, 11, 22))
-	grad.Parent = card
-	local cardScale = Instance.new("UIScale")
-	cardScale.Scale = 0.92
-	cardScale.Parent = card
-
-	local badge = Instance.new("Frame")
-	badge.AnchorPoint = Vector2.new(0.5, 0)
-	badge.Position = UDim2.new(0.5, 0, 0, 18)
-	badge.Size = UDim2.fromOffset(58, 58)
-	badge.BackgroundColor3 = Color3.fromRGB(44, 24, 30)
-	badge.BorderSizePixel = 0
-	badge.Parent = card
-	corner(badge, 17)
-	HV.stroke(badge, ACCENT_1, 1.4, 0.32)
-	local bGrad = Instance.new("UIGradient")
-	bGrad.Rotation = 135
-	bGrad.Color = ColorSequence.new(Color3.fromRGB(72, 35, 42), Color3.fromRGB(26, 22, 42))
-	bGrad.Parent = badge
-	local bIcon = Instance.new("ImageLabel")
-	bIcon.Size = UDim2.fromScale(1, 1)
-	bIcon.BackgroundTransparency = 1
-	bIcon.Image = HV.HANX_ASSETS.logo_id
-	bIcon.ScaleType = Enum.ScaleType.Fit
-	bIcon.Parent = badge
-	local bPad = Instance.new("UIPadding")
-	bPad.PaddingTop = UDim.new(0, 9); bPad.PaddingBottom = UDim.new(0, 9)
-	bPad.PaddingLeft = UDim.new(0, 9); bPad.PaddingRight = UDim.new(0, 9)
-	bPad.Parent = badge
-
-	local chip = Instance.new("Frame")
-	chip.AnchorPoint = Vector2.new(0.5, 0)
-	chip.Position = UDim2.new(0.5, 0, 0, 86)
-	chip.Size = UDim2.fromOffset(118, 24)
-	chip.BackgroundColor3 = Color3.fromRGB(58, 28, 34)
-	chip.BackgroundTransparency = 0.15
-	chip.BorderSizePixel = 0
-	chip.Parent = card
-	corner(chip, 999)
-	HV.stroke(chip, ACCENT_1, 1, 0.5)
-	local chipLbl = Instance.new("TextLabel")
-	chipLbl.Size = UDim2.fromScale(1, 1)
-	chipLbl.BackgroundTransparency = 1
-	chipLbl.Text = "VIP EXPIRED"
-	chipLbl.Font = Enum.Font.GothamBold
-	chipLbl.TextSize = 10.5
-	chipLbl.TextColor3 = Color3.fromRGB(255, 190, 180)
-	chipLbl.Parent = chip
-
-	local title = Instance.new("TextLabel")
-	title.Position = UDim2.fromOffset(0, 118)
-	title.Size = UDim2.new(1, 0, 0, 28)
-	title.BackgroundTransparency = 1
-	title.Text = "Your VIP Has Ended"
-	title.Font = Enum.Font.GothamBlack
-	title.TextSize = 20
-	title.TextColor3 = Color3.fromRGB(250, 244, 246)
-	title.Parent = card
-
-	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.fromOffset(24, 150)
-	sub.Size = UDim2.new(1, -48, 0, 42)
-	sub.BackgroundTransparency = 1
-	sub.Text = "VIP features are now off. Renew your key on the website, or keep playing in Free Mode."
-	sub.Font = Enum.Font.GothamMedium
-	sub.TextSize = 12
-	sub.TextColor3 = Color3.fromRGB(190, 178, 196)
-	sub.TextWrapped = true
-	sub.TextXAlignment = Enum.TextXAlignment.Center
-	sub.TextYAlignment = Enum.TextYAlignment.Center
-	sub.Parent = card
-
-	local btnH = 44
-	local gap = 10
-	local margin = 22
-	local btnW = math.floor((CW - margin * 2 - gap) / 2)
-	local btnY = 202
-
-	local renewBtn = Instance.new("TextButton")
-	renewBtn.AutoButtonColor = false
-	renewBtn.Position = UDim2.fromOffset(margin, btnY)
-	renewBtn.Size = UDim2.fromOffset(btnW, btnH)
-	renewBtn.BackgroundColor3 = Color3.fromRGB(255, 138, 96)
-	renewBtn.BorderSizePixel = 0
-	renewBtn.Text = "Renew Key"
-	renewBtn.Font = Enum.Font.GothamBold
-	renewBtn.TextSize = 12
-	renewBtn.TextColor3 = Color3.fromRGB(36, 18, 10)
-	renewBtn.Parent = card
-	corner(renewBtn, 15)
-	HV.stroke(renewBtn, Color3.fromRGB(255, 204, 164), 1, 0.4)
-	local renewGrad = Instance.new("UIGradient")
-	renewGrad.Rotation = 0
-	renewGrad.Color = ColorSequence.new(Color3.fromRGB(255, 164, 112), Color3.fromRGB(255, 116, 112))
-	renewGrad.Parent = renewBtn
-
-	local freeBtn = Instance.new("TextButton")
-	freeBtn.AutoButtonColor = false
-	freeBtn.Position = UDim2.fromOffset(margin + btnW + gap, btnY)
-	freeBtn.Size = UDim2.fromOffset(btnW, btnH)
-	freeBtn.BackgroundColor3 = Color3.fromRGB(34, 31, 54)
-	freeBtn.BackgroundTransparency = 0.05
-	freeBtn.BorderSizePixel = 0
-	freeBtn.Text = "Play Free Mode"
-	freeBtn.Font = Enum.Font.GothamBold
-	freeBtn.TextSize = 12
-	freeBtn.TextColor3 = Color3.fromRGB(232, 226, 246)
-	freeBtn.Parent = card
-	corner(freeBtn, 15)
-	HV.stroke(freeBtn, Color3.fromRGB(122, 112, 172), 1, 0.5)
-
-	for _, b in ipairs({ renewBtn, freeBtn }) do
-		local sc = Instance.new("UIScale")
-		sc.Scale = 1
-		sc.Parent = b
-		b.MouseEnter:Connect(function()
-			pcall(function() TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 1.04 }):Play() end)
-		end)
-		b.MouseLeave:Connect(function()
-			pcall(function() TweenService:Create(sc, TweenInfo.new(0.16), { Scale = 1 }):Play() end)
-		end)
-		b.InputBegan:Connect(function(inp)
-			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				pcall(function() TweenService:Create(sc, TweenInfo.new(0.08), { Scale = 0.96 }):Play() end)
-			end
-		end)
-		b.InputEnded:Connect(function(inp)
-			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				pcall(function() TweenService:Create(sc, TweenInfo.new(0.14), { Scale = 1 }):Play() end)
-			end
-		end)
-	end
-
-	local countLbl = Instance.new("TextLabel")
-	countLbl.Position = UDim2.fromOffset(0, 258)
-	countLbl.Size = UDim2.new(1, 0, 0, 16)
-	countLbl.BackgroundTransparency = 1
-	countLbl.Text = "Closes automatically in 8s"
-	countLbl.Font = Enum.Font.Gotham
-	countLbl.TextSize = 10
-	countLbl.TextColor3 = Color3.fromRGB(146, 136, 164)
-	countLbl.Parent = card
-
-	local dismissed = false
-	local function dismiss()
-		if dismissed then return end
-		dismissed = true
-		pcall(function()
-			TweenService:Create(cardScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.92 }):Play()
-			TweenService:Create(dim, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
-		end)
-		task.delay(0.3, function()
-			if sg and sg.Parent then pcall(function() sg:Destroy() end) end
-		end)
-	end
-
-	renewBtn.MouseButton1Click:Connect(function()
-		pcall(function()
-			if setclipboard then setclipboard(HV.HANX_ENDPOINTS.website) end
-		end)
-		renewBtn.Text = "Link Copied"
-		task.delay(1.1, dismiss)
-	end)
-	freeBtn.MouseButton1Click:Connect(dismiss)
-
-	-- Animasi masuk: latar menggelap, kartu membesar lembut.
-	dim.BackgroundTransparency = 1
-	pcall(function()
-		TweenService:Create(dim, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.42 }):Play()
-		TweenService:Create(cardScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	end)
-
-	-- Hitung mundur 8 detik lalu tutup sendiri.
-	task.spawn(function()
-		for i = 7, 1, -1 do
-			task.wait(1)
-			if dismissed or not sg.Parent then return end
-			countLbl.Text = "Closes automatically in " .. tostring(i) .. "s"
-		end
-		task.wait(1)
-		if not dismissed then dismiss() end
-	end)
-end
 -- Tunggu loading screen selesai + cek VIP (auto-activate), lalu tampilkan notifikasi.
 task.delay(2.6, function()
 	if HV.unloaded then return end
