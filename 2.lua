@@ -1436,6 +1436,8 @@ do
 		HV.FeatureState.TofFreeShowCircle  = (data.TofFreeShowCircle == true)
 		HV.FeatureState.TofFreeShowLaser   = (data.TofFreeShowLaser == true)
 		HV.FeatureState.TofVipEnable       = vip and (data.TofVipEnable == true) or false
+		-- [HANX FIX TOF] config ke-load sebelum sesi VIP balik: simpen dulu, nyalain lagi pas VIP aktif
+		if (not vip) and data.TofVipEnable == true then HV.SharedEnv.HanxPendingTofVip = true end
 		HV.FeatureState.TofVipCamLock      = (data.TofVipCamLock == true)
 		HV.FeatureState.TofVipRange        = HV.safeClamp(data.TofVipRange or 450, 50, 2000)
 		HV.FeatureState.TofVipFov          = HV.safeClamp(data.TofVipFov or 180, 15, 180)
@@ -4518,6 +4520,10 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	end
 	HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
 	HV.State.StatusMsg = HV.safeToString(msg, "VIP saved • FREE & VIP unlocked")
+	if HV.SharedEnv.HanxPendingTofVip == true then
+		HV.SharedEnv.HanxPendingTofVip = nil
+		invokeCallback("TOF / VipEnable", true)
+	end
 	HV.refreshEsp()
 	HV.tickVipState()
 	-- Auto load config bisa jalan sebelum VIP aktif: SetVip(true) ditolak engine, tapi FeatureState tetap true.
@@ -4573,7 +4579,11 @@ task.spawn(function()
 	while not HV.unloaded do
 		task.wait(60)
 		if HV.unloaded then break end
-		pcall(HV.checkVipRevoked)
+		-- OFF dulu: fitur cabut-otomatis belum diverifikasi ke hanx_check_key di server.
+		-- Nyala cuma kalau HV.SharedEnv.HanxVipRevokeCheck = true (diset manual).
+		if HV.SharedEnv.HanxVipRevokeCheck == true then
+			pcall(HV.checkVipRevoked)
+		end
 	end
 end)
 
@@ -4655,6 +4665,7 @@ function HV.runAutoActivate()
 				-- server auto-activate gagal atau menjawab expired.
 				if not hasSaved then
 					HV.clearSavedVip()
+					HV.SharedEnv.HanxPendingTofVip = nil
 					if HV.State.IsVip then
 						HV.State.ExpiresAt = os.clock()
 						HV.tickVipState()
@@ -22620,7 +22631,7 @@ function HV.buildSurvivor()
 		if not HV.FeatureState.FakePerksEnable then HanxFakePerks.Set(false) end
 	end
 	local function fpSubToggle(field, perk, v)
-		HV.FeatureState[field] = isOn(v)
+		HV.FeatureState[field] = (v == true)
 		if HV.FeatureState[field] then
 			HV.FeatureState.FakePerksEnable = true
 			if HanxFakePerks then HanxFakePerks.Set(true) end
@@ -22628,7 +22639,7 @@ function HV.buildSurvivor()
 		if HanxFakePerks then HanxFakePerks.SetPerk(perk, HV.FeatureState[field]) end
 	end
 	HV.Callbacks["Survivor / FakePerks"] = function(v)
-		HV.FeatureState.FakePerksEnable = isOn(v)
+		HV.FeatureState.FakePerksEnable = (v == true)
 		if not HV.FeatureState.FakePerksEnable then
 			HV.FeatureState.FakePerkQuickRecovery = false
 			HV.FeatureState.FakePerkPerfectLanding = false
