@@ -28,7 +28,7 @@ HV.HANX_ASSETS = {
 }
 
 HV.HANX_ENDPOINTS = {
-	auto_activate = "https://ufirwkocznxrstcezbug.supabase.co/functions/v1/auto-activate",
+	auto_activate = "https://hannxhub.vercel.app/api/auto-activate",
 	verify_key    = "https://hannxhub.vercel.app/api/verify-key",
 	youtube       = "https://www.youtube.com/@HANNXHUB",
 	discord       = "https://discord.gg/VV3Pfnbc5D",
@@ -1661,6 +1661,7 @@ do
 		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
 		HV.FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipEnable = vip and (data.AutoParryVipEnable == true) or false
+		if HV.FeatureState.AutoParryVipEnable then HV.FeatureState.AutoParryFreeEnable = false end
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
 		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
@@ -5117,38 +5118,6 @@ function HV.runAutoActivate()
 				invokeCallback("Home / AutoActivate", data)
 			elseif not hasSaved and not HV.State.IsVip then
 				HV.clearSavedVip()
-			end
-		end
-	end)
-end
-
--- Pantau pembayaran: selama belum VIP, cek hanx_get_active_key tiap 15 detik.
--- Begitu order PAID yang belum expired ketemu, VIP aktif tanpa perlu reload.
--- Loop tetap hidup saat VIP aktif (dilewati saja), supaya kalau VIP dicabut lalu
--- pembeli bayar lagi, VIP bisa aktif otomatis lagi tanpa buka ulang script.
-function HV.startPaidWatch()
-	task.spawn(function()
-		while not HV.unloaded do
-			task.wait(15)
-			if HV.unloaded then return end
-			if HV.State.IsVip ~= true and HV.isTokenValid() then
-				local ok, data = HV.supabaseRpc("hanx_get_active_key", {
-					p_roblox_username = LocalPlayer.Name,
-				})
-				if ok and type(data) == "table" and data.ok == true and data.found == true and data.key_code then
-					local expClock = nil
-					if data.expires_at then
-						local ts = HV.parseIsoToUnix(data.expires_at)
-						if ts then
-							local diff = ts - os.time()
-							if diff > 0 then expClock = os.clock() + diff end
-						end
-					end
-					if expClock then
-						HV.activateVipSession(string.upper(data.key_code), expClock, "Pembayaran terdeteksi, VIP aktif", data.days or 1)
-						invokeCallback("Home / AutoActivate", data)
-					end
-				end
 			end
 		end
 	end)
@@ -12743,6 +12712,36 @@ function HV.getGeneratorCorePart(obj)
 	return nil
 end
 
+-- [FIX PALLET ESP] Naik dari objek pallet ke model pallet utuh (mis. Newpallet),
+-- berhenti di Map / Pallets / Workspace. Highlight dipasang ke model utuh supaya
+-- semua bagian pallet kena, bukan cuma 1 part.
+function HV.palletModelFor(obj)
+	if not obj then return nil end
+	local best = obj:IsA("Model") and obj or nil
+	local anc = obj.Parent
+	while anc and anc ~= HV.Workspace and anc.Name ~= "Map" and anc.Name ~= "Pallets" do
+		if anc:IsA("Model") then
+			best = anc
+		elseif not anc:IsA("Folder") then
+			break
+		end
+		anc = anc.Parent
+	end
+	if best then return best end
+	-- fallback: part/MeshPart bernama "Pallet" di dalam objek
+	if obj:IsA("BasePart") then return obj end
+	local mesh = obj:FindFirstChild("Pallet", true)
+	if mesh and mesh:IsA("BasePart") then return mesh end
+	return obj:FindFirstChildWhichIsA("BasePart", true)
+end
+
+-- Pallet asli dikenali dari PalletPoint / PalletPointSlide (sama seperti Auto Pallet).
+function HV.cachePalletRoot(point)
+	local target = HV.palletModelFor(point)
+	if target then HV.HanxFullVisuals.CachedPallet[target] = true end
+	return target
+end
+
 function HV.cacheObject(obj)
 	if not obj then return end
 	local ln = string.lower(HV.safeToString(obj.Name, ""))
@@ -12750,7 +12749,10 @@ function HV.cacheObject(obj)
 		HV.HanxFullVisuals.CachedSCP[obj] = true
 	end
 	if obj.Name == "Pallet" or obj.Name == "Palletwrong" then
-		HV.HanxFullVisuals.CachedPallet[obj] = true
+		local target = HV.palletModelFor(obj)
+		HV.HanxFullVisuals.CachedPallet[target or obj] = true
+	elseif obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide" then
+		HV.cachePalletRoot(obj)
 	end
 	if HV.isBearTrapObj(obj) then
 		HV.HanxFullVisuals.CachedTrap[obj] = true
@@ -13796,18 +13798,25 @@ end
 -- Matikan dengan getgenv().HanxPalletNeedPoint = false sebelum menjalankan hub.
 HV.palletPointCache = setmetatable({}, { __mode = "k" })
 function HV.hasPalletPoint(obj)
+	if not HV.isValidObj(obj) then return false end
 	local c = HV.palletPointCache[obj]
 	local now = os.clock()
 	if c and (c.ok or now - c.t < 2) then return c.ok end
 	local ok = false
-	local a = obj.Parent
-	for _ = 1, 2 do
-		if not a or a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
-		if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then
-			ok = true
-			break
+	-- [FIX PALLET ESP] cek di dalam objek itu sendiri dulu (PalletPoint biasanya
+	-- ada di dalam model Pallet), baru naik ke induknya.
+	if obj:FindFirstChild("PalletPoint", true) or obj:FindFirstChild("PalletPointSlide", true) then
+		ok = true
+	else
+		local a = obj.Parent
+		for _ = 1, 2 do
+			if not a or a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
+			if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then
+				ok = true
+				break
+			end
+			a = a.Parent
 		end
-		a = a.Parent
 	end
 	HV.palletPointCache[obj] = { ok = ok, t = now }
 	return ok
@@ -13848,6 +13857,35 @@ function HV.updatePalletAndSCP(root)
 			end
 		end
 	end
+end
+
+-- [DEBUG PALLET ESP] Jalankan getgenv().HanxDebugPallet() di executor:
+-- hasilnya daftar objek pallet yang terbaca + jumlah yang sudah di-highlight.
+getgenv().HanxDebugPallet = function()
+	local total, points = 0, 0
+	local samples = {}
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		local isPoint = (d.Name == "PalletPoint" or d.Name == "PalletPointSlide")
+		local isPallet = (d.Name == "Pallet" or d.Name == "Palletwrong")
+		if isPoint or isPallet then
+			total += 1
+			if isPoint then points += 1 end
+			if #samples < 15 then
+				local p1 = d.Parent and d.Parent.Name
+				local p2 = d.Parent and d.Parent.Parent and d.Parent.Parent.Name
+				table.insert(samples, d.Name .. " [" .. d.ClassName .. "] <- " .. tostring(p1) .. " <- " .. tostring(p2))
+			end
+		end
+	end
+	local cached, highlighted = 0, 0
+	for obj in pairs(HV.HanxFullVisuals.CachedPallet) do
+		cached += 1
+		if HV.HanxFullVisuals.ESPObjects[obj] then highlighted += 1 end
+	end
+	for _, s in ipairs(samples) do print("[HANX PALLET] " .. s) end
+	print(string.format("[HANX PALLET] toggle=%s cached=%d highlighted=%d objekPallet/Point=%d (PalletPoint=%d)",
+		tostring(HV.HanxFullVisuals.Pallet == true), cached, highlighted, total, points))
+	return { total = total, points = points, cached = cached, highlighted = highlighted, samples = samples }
 end
 
 function HV.updateBearTrapPass(root, now)
@@ -17993,7 +18031,7 @@ HanxAutoParry = (function()
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
-	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, SeenAnims = {}, LastErr = "" }
+	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, LastFireAt = 0, SeenAnims = {}, LastErr = "" }
 
 	-- Nilai tuning. Semua BELUM dikalibrasi untuk build game mana pun.
 	local TUNE = {
@@ -18017,7 +18055,7 @@ HanxAutoParry = (function()
 		AutoRangeSpeed = 16,    -- stud/detik untuk tambahan range dari ping
 		AutoRangeMax = 5,       -- batas tambahan range dari ping (stud)
 		JitterK = 1.5,          -- seberapa besar lonjakan ping ikut dikompensasi
-		MaxPingComp = 0.6,      -- batas kompensasi (detik)
+		MaxPingComp = 0.8,      -- batas kompensasi (detik), cukup untuk ping tinggi
 		MaxRangeBonus = 8,      -- batas tambahan range saat dikejar (stud)
 	}
 	-- [animId] = { tp = detik saat pukulan mendarat, reach = stud }. Kosong = belum diketahui.
@@ -18690,6 +18728,7 @@ HanxAutoParry = (function()
 
 			if success then
 				didParry = true
+				DBG.LastFireAt = os.clock()
 				DBG.LastSuccessAt = os.clock()
 				local cfgNow = curCfg()
 				if cfgNow then cfgNow.Adapt = (cfgNow.Adapt or 0) * 0.97 end
@@ -18853,23 +18892,20 @@ HanxAutoParry = (function()
 		local cfg = curCfg()
 		if not cfg or not API.Enabled then return end
 		local now = os.clock()
-		-- kena hit killer = dagger cooldown (apa pun hasil parry sebelumnya)
-		lastParryAttempt = now + MISS_COOLDOWN
 		local tierName = activeTier()
 		local key = (tierName == "vip") and "Survivor / AutoParryVipTiming" or "Survivor / AutoParryFreeTiming"
-		-- hanya hit dari serangan killer yang menaikkan Parry Timing
-		local sawAttack = (now - DBG.LastAnimAt) <= 1.5 or (now - DBG.LastSuccessAt) <= 1.0
-		if not sawAttack then
-			adaptNotify("kena hit, cooldown dagger " .. MISS_COOLDOWN .. " dtk (tanpa anim killer)")
-			return
-		end
+		-- Hanya ubah timing kalau parry benar-benar terkirim sebelum hit.
+		-- Kalau tidak terkirim (cooldown / jauh / anim batal), jangan kunci 60 dtk:
+		-- dulu kena hit apa pun membuat auto parry mati 60 dtk dan timing naik terus.
+		local firedRecent = (now - (DBG.LastFireAt or -999)) <= 1.0
+		if not firedRecent then return end
 		-- kenaikan mengikuti ping + delay: ~25% dari RTT efektif, minimal 1 ms, maksimal 60 ms
 		local pingMs = (tonumber(pingEff()) or 0) * 1000
 		local step = math.clamp(math.ceil(pingMs * 0.25), 1, 60)
 		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
 		local new = math.clamp(old + step, 0, 400)
 		setTimingUi(tierName, new, "+" .. step)
-		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new .. " | cooldown " .. MISS_COOLDOWN .. " dtk")
+		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new)
 	end
 
 	local healthConn = nil
@@ -18933,6 +18969,7 @@ HanxAutoParry = (function()
 				if not cfg then break end
 				local isPlay, tp, len = readTrack(track)
 				if not isPlay then break end
+				-- FREE dan VIP memakai aturan yang sama (fitur sama).
 				local rule = VIP_MODES[T.vip.Mode]
 				local anyDir = HV.FeatureState.AutoParryAnyDir == true
 				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
@@ -19264,16 +19301,15 @@ HanxAutoParry = (function()
 		if API.Enabled then task.spawn(function() pcall(refreshParryControllers, true) end) end
 	end
 	function API.SetFree(v)
-		API.FreeOn = (v == true)
+		v = (v == true)
+		if v then API.VipOn = false end -- hanya satu mode boleh aktif
+		API.FreeOn = v
 		API.Refresh()
 	end
 	function API.SetVip(v)
-		if v == true and not HV.isVipUnlocked() then
-			API.VipOn = false
-			API.Refresh()
-			return
-		end
-		API.VipOn = (v == true)
+		v = (v == true) and HV.isVipUnlocked()
+		if v then API.FreeOn = false end -- hanya satu mode boleh aktif
+		API.VipOn = v
 		API.Refresh()
 	end
 	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 9, 1, 30) end
@@ -21594,10 +21630,7 @@ HanxKillerTools = (function()
 		--    yang tercatat sebelum stun (bukan speed hack / tidak menambah kecepatan)
 		pcall(function()
 			restoreWalkSpeed(hum, now)
-			if hum.UseJumpPower and hum.JumpPower <= 0.05 then
-				local pj = tonumber(antiStun.PrevJump)
-				if pj and pj > 0.05 then hum.JumpPower = pj end
-			end
+			-- JumpPower tidak dikembalikan supaya tombol jump tidak muncul saat lepas stun.
 			if hum.PlatformStand then hum.PlatformStand = false end
 		end)
 		-- 4. kalau humanoid dilempar ke state terkunci (ragdoll / jatuh / platform), paksa bangun
@@ -21822,7 +21855,8 @@ end
 -- survivor yang WalkSpeed-nya nyangkut 0 tanpa alasan (sisa TOF / stun ga kebersihin)
 -- dibalikin sendiri. Jalan terlepas dari toggle anti-stun (yang khusus killer).
 do
-	local lastWalk, lastJump, zeroSince = 16, 50, nil
+	local lastWalk, zeroSince = 16, nil
+	local CollSvc = game:GetService("CollectionService")
 	RunService.Heartbeat:Connect(function()
 		local char = LocalPlayer.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -21831,13 +21865,25 @@ do
 		if okR and type(role) == "string" and string.lower(role) == "killer" then zeroSince = nil return end
 		local inv = HV.SharedEnv.HanxInvisible
 		local under = inv and inv.State and inv.State.Under == true
-		if under or char:GetAttribute("IsCarried") == true or char:GetAttribute("Downed") == true or hum.Sit then
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local checkInterrable = char:FindFirstChild("CheckInterrable")
+		local doingAction = false
+		pcall(function()
+			doingAction = CollSvc:HasTag(root, "doing action")
+				or (checkInterrable ~= nil and checkInterrable:GetAttribute("isVaulting") == true)
+		end)
+		-- Jangan sentuh movement saat game sengaja mengunci survivor untuk sebuah action.
+		if under or hum.Sit
+			or char:GetAttribute("IsCarried") == true
+			or char:GetAttribute("Downed") == true
+			or char:GetAttribute("IsHooked") == true
+			or char:GetAttribute("MovementLocked") == true
+			or doingAction then
 			zeroSince = nil
 			return
 		end
 		if hum.WalkSpeed > 0.05 then
 			if hum.WalkSpeed <= 50 then lastWalk = hum.WalkSpeed end
-			if hum.JumpPower > 0.05 and hum.JumpPower <= 200 then lastJump = hum.JumpPower end
 			zeroSince = nil
 			return
 		end
@@ -21848,7 +21894,7 @@ do
 		zeroSince = nil
 		pcall(function()
 			hum.WalkSpeed = lastWalk
-			hum.JumpPower = lastJump
+			-- JumpPower sengaja tidak dikembalikan: kalau dikembalikan, tombol jump bawaan Roblox muncul.
 			hum.AutoRotate = true
 			if hum.PlatformStand then hum.PlatformStand = false end
 			local r = char:FindFirstChild("HumanoidRootPart")
@@ -23538,12 +23584,26 @@ function HV.buildSurvivor()
 		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(HV.FeatureState.AutoParryFreeTimingAuto) end
 	end
 	HV.Callbacks["Survivor / AutoParryFree"] = function(v)
-		HV.FeatureState.AutoParryFreeEnable = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetFree(HV.FeatureState.AutoParryFreeEnable) end
+		local want = (v == true)
+		if want then
+			-- FREE aktif -> VIP otomatis nonaktif
+			HV.FeatureState.AutoParryVipEnable = false
+			if HanxAutoParry then HanxAutoParry.SetVip(false) end
+		end
+		HV.FeatureState.AutoParryFreeEnable = want
+		if HanxAutoParry then HanxAutoParry.SetFree(want) end
+		if type(HV.refreshToggleVisuals) == "function" then pcall(HV.refreshToggleVisuals) end
 	end
 	HV.Callbacks["Survivor / AutoParryVip"] = function(v)
-		HV.FeatureState.AutoParryVipEnable = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetVip(HV.FeatureState.AutoParryVipEnable) end
+		local want = (v == true) and HV.isVipUnlocked()
+		if want then
+			-- VIP aktif -> FREE otomatis nonaktif
+			HV.FeatureState.AutoParryFreeEnable = false
+			if HanxAutoParry then HanxAutoParry.SetFree(false) end
+		end
+		HV.FeatureState.AutoParryVipEnable = want
+		if HanxAutoParry then HanxAutoParry.SetVip(want) end
+		if type(HV.refreshToggleVisuals) == "function" then pcall(HV.refreshToggleVisuals) end
 	end
 	HV.Callbacks["Survivor / AutoParryVipRange"] = function(v)
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(v) or 9, 1, 30)
@@ -25504,6 +25564,8 @@ function HV.buildSurvivor()
 			if HanxAutoParry then HanxAutoParry.SetVip(HV.FeatureState.AutoParryVipEnable) end
 		end,
 		Controls = {
+			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
+			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
 			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
 			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
@@ -25552,6 +25614,19 @@ function HV.buildSurvivor()
 			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return HV.FeatureState.AutoParryFreeTiming or 0 end },
 			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryFreeTimingAuto ~= false end },
+			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
+			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
+			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
+			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
+			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
+			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
+			  Options = {
+				{ Label = "Safe", Value = "Aman" },
+				{ Label = "Balanced", Value = "Seimbang" },
+				{ Label = "Aggressive", Value = "Agresif" },
+			  },
+			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
 		},
 	})
 
@@ -25774,16 +25849,6 @@ function HV.buildSurvivor()
 				Key = "Survivor / GenInstant",
 				GetState = function() return HV.FeatureState.GenSkillMode == "Instant" end,
 			},
-		},
-	})
-	HV.addFeatureRow(genFreeSec, {
-		Title = "Skillcheck Sound",
-		Subtitle = "Ori or DBD • FREE",
-		Icon = "wrench",
-		Key = "Survivor / GenSoundRow",
-		Vip = false,
-		AlwaysOn = true,
-		Controls = {
 			{
 				Type = "choice",
 				Label = "Skillcheck Sound",
@@ -26704,7 +26769,6 @@ task.spawn(function()
 	task.wait(2) -- GUI tampil dulu, baru cek VIP ke server
 	if HV.unloaded then return end
 	HV.runAutoActivate()
-	HV.startPaidWatch()
 end)
 HV.tickVipState()
 
