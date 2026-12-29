@@ -1345,7 +1345,7 @@ do
 			GenSkillHalf = HV.safeClamp(tonumber(HV.FeatureState.GenSkillHalf) or 7, 1, 30),
 			GenSoundMode = (HV.FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
 			AutoPallet = HV.FeatureState.AutoPallet == true,
-			AutoPalletDistance = HV.safeClamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 5, 60),
+			AutoPalletDistance = HV.safeClamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 2, 60),
 			InvisVipEnable = HV.FeatureState.InvisVipEnable == true,
 			InvisGhost = HV.FeatureState.InvisGhost ~= false,
 			InvisAlpha = HV.safeClamp(math.floor((tonumber(HV.FeatureState.InvisAlpha) or 55) + 0.5), 0, 90),
@@ -1632,7 +1632,7 @@ do
 		HV.FeatureState.GenSkillHalf = HV.safeClamp(tonumber(data.GenSkillHalf) or 7, 1, 30)
 		HV.FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
 		HV.FeatureState.AutoPallet = (data.AutoPallet == true)
-		HV.FeatureState.AutoPalletDistance = HV.safeClamp(tonumber(data.AutoPalletDistance) or 9, 5, 60)
+		HV.FeatureState.AutoPalletDistance = HV.safeClamp(tonumber(data.AutoPalletDistance) or 9, 2, 60)
 		HV.FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
 		HV.FeatureState.InvisGhost = (data.InvisGhost ~= false)
 		HV.FeatureState.InvisAlpha = HV.safeClamp(math.floor((tonumber(data.InvisAlpha) or 55) + 0.5), 0, 90)
@@ -11579,7 +11579,7 @@ local LP = Players.LocalPlayer
 if HV.SharedEnv.HanxAutoPalletStop then pcall(HV.SharedEnv.HanxAutoPalletStop) end
 
 local CFG = {
-    Distance  = math.clamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 5, 60), -- killer masuk radius ini -> drop
+    Distance  = math.clamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 2, 60), -- killer masuk radius ini -> drop
     Method    = "Remote",
     Reach     = 12,    -- jarak maksimal lo ke pallet
     Cooldown  = 0,     -- 0 = tanpa delay antar drop
@@ -11850,7 +11850,7 @@ HV.Callbacks["Survivor / AutoPallet"] = function(v)
     end
 end
 HV.Callbacks["Survivor / AutoPalletDistance"] = function(v)
-    local d = math.clamp(tonumber(v) or 9, 5, 60)
+    local d = math.clamp(tonumber(v) or 9, 2, 60)
     HV.FeatureState.AutoPalletDistance = d
     CFG.Distance = d
     pcall(HV.refreshToggleVisuals)
@@ -25811,7 +25811,7 @@ function HV.buildSurvivor()
 			{
 				Type = "slider",
 				Label = "Killer Distance",
-				Min = 5,
+				Min = 2,
 				Max = 60,
 				Default = 9,
 				Suffix = " studs",
