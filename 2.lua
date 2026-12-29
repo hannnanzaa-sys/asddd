@@ -1154,37 +1154,12 @@ function HV.clearSavedVip()
 	HV.writeVipRecordToDisk(nil)
 end
 
-local lastVipWriteKey, lastVipWriteAt = nil, 0
+-- VIP TIDAK disimpan otomatis ke file/memori.
+-- Sumber VIP cuma server (hanx_get_active_key / redeem / pembayaran).
+-- Simpan/muat setelan tetap lewat ConfigManager (Save Slot / Load Slot),
+-- dan user FREE tidak bisa memuat fitur VIP.
 function HV.saveActiveVip(cleanedKey, expClock, totalDuration)
-	local uidKey = HV.getSavedVipKey()
-	if expClock and expClock <= os.clock() then
-		HV.clearSavedVip()
-		return
-	end
-	local rec
-	if expClock and expClock > os.clock() then
-		local remainingSec = math.max(0, expClock - os.clock())
-		rec = {
-			key = HV.safeToString(cleanedKey, HV.State.Key or ""),
-			expiresUnix = os.time() + remainingSec,
-			totalDuration = math.max(1, tonumber(totalDuration) or remainingSec),
-			permanent = false,
-		}
-	else
-		rec = {
-			key = HV.safeToString(cleanedKey, HV.State.Key or ""),
-			expiresUnix = nil,
-			totalDuration = nil,
-			permanent = true,
-		}
-	end
-	HV.SharedEnv.HanxHubV4_SavedVip[uidKey] = rec
-	local nowWv = os.clock()
-	local kNow = HV.safeToString(cleanedKey, HV.State.Key or "")
-	if kNow ~= lastVipWriteKey or (nowWv - lastVipWriteAt) >= 20 then
-		lastVipWriteKey, lastVipWriteAt = kNow, nowWv
-		HV.writeVipRecordToDisk(rec)
-	end
+	-- no-op: sengaja kosong supaya tidak ada simpanan VIP lokal.
 end
 
 function HV.loadSavedVip()
@@ -1569,8 +1544,8 @@ do
 		HV.FeatureState.TofFreeShowCircle  = (data.TofFreeShowCircle == true)
 		HV.FeatureState.TofFreeShowLaser   = (data.TofFreeShowLaser == true)
 		HV.FeatureState.TofVipEnable       = vip and (data.TofVipEnable == true) or false
-		-- [HANX FIX TOF] config ke-load sebelum sesi VIP balik: simpen dulu, nyalain lagi pas VIP aktif
-		if (not vip) and data.TofVipEnable == true then HV.SharedEnv.HanxPendingTofVip = true end
+		-- FREE tidak menyimpan/memuat fitur VIP dari slot.
+		if not vip then HV.SharedEnv.HanxPendingTofVip = nil end
 		HV.FeatureState.TofVipCamLock      = (data.TofVipCamLock == true)
 		HV.FeatureState.TofVipRange        = HV.safeClamp(data.TofVipRange or 450, 50, 2000)
 		HV.FeatureState.TofVipFov          = HV.safeClamp(data.TofVipFov or 180, 15, 180)
@@ -4974,57 +4949,79 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	end
 end
 
-function HV.restoreSavedVipIfValid()
-	local saved = HV.loadSavedVip()
-	if saved then
-		HV.activateVipSession(saved.key, saved.expClock, "VIP saved • EXP active", saved.totalDuration)
-		return true
+-- Matikan sesi VIP sekarang juga (dipakai saat VIP dicabut di server).
+function HV.revokeVipNow(msg)
+	HV.clearSavedVip()
+	HV.State.IsVip = false
+	HV.State.ExpiresAt = nil
+	HV.State.TotalDuration = nil
+	HV.State.ExpiringSoon = false
+	HV.State.RedeemLocked = false
+	HV.State.StatusMsg = HV.safeToString(msg, "VIP dicabut — badge kembali FREE")
+	HV.SharedEnv.HanxPendingTofVip = nil
+	HV.FeatureState.KillerOutline = false
+	HV.FeatureState.Tracker = false
+	HV.FeatureState.TofVipEnable = false
+	HV.refreshEsp()
+	for _, fn in ipairs(HV.TOFDowngradeHooks) do
+		pcall(fn)
 	end
-	-- fallback: cek Supabase jika simpanan lokal hilang
+	invokeCallback("Home / VipExpired", { key = HV.State.Key })
+	HV.tickVipState()
+end
+
+function HV.restoreSavedVipIfValid()
+	-- Buang simpanan VIP lokal versi lama supaya file bersih.
+	HV.clearSavedVip()
+	-- Server satu-satunya penentu VIP.
 	local ok, data = HV.supabaseRpc("hanx_get_active_key", {
 		p_roblox_username = LocalPlayer.Name,
 	})
-	if ok and type(data) == "table" and data.ok == true and data.key_code then
-		local expClock = nil
-		if data.expires_at then
-			local ts = HV.parseIsoToUnix(data.expires_at)
-			if ts then
-				local diff = ts - os.time()
-				if diff > 0 then expClock = os.clock() + diff end
+	if ok and type(data) == "table" and data.ok == true then
+		if data.found ~= false and data.key_code then
+			local expClock = nil
+			if data.expires_at then
+				local ts = HV.parseIsoToUnix(data.expires_at)
+				if ts then
+					local diff = ts - os.time()
+					if diff > 0 then expClock = os.clock() + diff end
+				end
+			end
+			if expClock then
+				HV.activateVipSession(string.upper(data.key_code), expClock, "VIP restored from server", data.days or 1)
+				return true
 			end
 		end
-		if expClock then
-			HV.activateVipSession(string.upper(data.key_code), expClock, "VIP restored from server", data.days or 1)
-			return true
-		end
+		HV.clearSavedVip()
+		return false
 	end
+	-- Server tidak bisa dihubungi: tetap FREE, tidak pakai simpanan lokal.
 	return false
 end
 
--- ===== VIP REVOKE CHECK (key dihapus di Supabase = VIP ikut mati) =====
--- Tiap 60 dtk key VIP yang aktif dicek ke server. Hanya dicabut kalau server
--- BALAS EKSPLISIT key tidak ada (found = false). Gagal konek / RPC belum ada = tidak dicabut.
+-- ===== VIP REVOKE CHECK (VIP dicabut di Supabase = badge langsung FREE) =====
+-- Tiap 60 dtk cek apakah username ini masih punya VIP aktif di server.
+-- Hanya dicabut kalau server BALAS EKSPLISIT ok = true dan found = false.
+-- Gagal konek / RPC error = tidak dicabut.
 function HV.checkVipRevoked()
 	local key = HV.State.Key
-	if HV.State.IsVip ~= true or type(key) ~= "string" or key == "" then return end
-	local ok, data = HV.supabaseRpc("hanx_check_key", { p_key_code = key })
+	if HV.State.IsVip ~= true then return end
+	local ok, data = HV.supabaseRpc("hanx_get_active_key", {
+		p_roblox_username = LocalPlayer.Name,
+	})
 	if not ok or type(data) ~= "table" then return end
-	if data.ok ~= true or data.found == true then return end
+	if data.ok ~= true then return end
+	if data.found == true then return end
 	if HV.State.Key ~= key then return end
-	HV.State.ExpiresAt = 0
-	HV.tickVipState()
-	HV.State.StatusMsg = "Key VIP dicabut — key tidak ada di server"
+	if HV.State.IsVip ~= true then return end
+	HV.revokeVipNow("VIP dicabut di server — badge kembali FREE")
 end
 
 task.spawn(function()
 	while not HV.unloaded do
 		task.wait(60)
 		if HV.unloaded then break end
-		-- OFF dulu: fitur cabut-otomatis belum diverifikasi ke hanx_check_key di server.
-		-- Nyala cuma kalau HV.SharedEnv.HanxVipRevokeCheck = true (diset manual).
-		if HV.SharedEnv.HanxVipRevokeCheck == true then
-			pcall(HV.checkVipRevoked)
-		end
+		pcall(HV.checkVipRevoked)
 	end
 end)
 
@@ -5125,25 +5122,32 @@ function HV.runAutoActivate()
 	end)
 end
 
--- Pantau pembayaran: selama belum VIP, cek auto-activate tiap 30 detik.
+-- Pantau pembayaran: selama belum VIP, cek hanx_get_active_key tiap 15 detik.
 -- Begitu order PAID yang belum expired ketemu, VIP aktif tanpa perlu reload.
+-- Loop tetap hidup saat VIP aktif (dilewati saja), supaya kalau VIP dicabut lalu
+-- pembeli bayar lagi, VIP bisa aktif otomatis lagi tanpa buka ulang script.
 function HV.startPaidWatch()
 	task.spawn(function()
 		while not HV.unloaded do
-			task.wait(30)
-			if HV.unloaded or HV.State.IsVip == true then return end
-			if not HV.isTokenValid() then return end
-			local ok, data = HV.httpRequestJson(HV.HANX_ENDPOINTS.auto_activate, {
-				userId = LocalPlayer.UserId,
-				username = LocalPlayer.Name,
-			})
-			if ok and type(data) == "table" and HV.isPayloadVipSuccess(data) then
-				local expClock = HV.extractExpiryClock(data)
-				if expClock ~= -1 then
-					local k = (type(data.key) == "string" and data.key ~= "") and string.upper(data.key) or HV.State.Key
-					HV.activateVipSession(k, expClock, data.message or "Pembayaran terdeteksi, VIP aktif")
-					invokeCallback("Home / AutoActivate", data)
-					return
+			task.wait(15)
+			if HV.unloaded then return end
+			if HV.State.IsVip ~= true and HV.isTokenValid() then
+				local ok, data = HV.supabaseRpc("hanx_get_active_key", {
+					p_roblox_username = LocalPlayer.Name,
+				})
+				if ok and type(data) == "table" and data.ok == true and data.found == true and data.key_code then
+					local expClock = nil
+					if data.expires_at then
+						local ts = HV.parseIsoToUnix(data.expires_at)
+						if ts then
+							local diff = ts - os.time()
+							if diff > 0 then expClock = os.clock() + diff end
+						end
+					end
+					if expClock then
+						HV.activateVipSession(string.upper(data.key_code), expClock, "Pembayaran terdeteksi, VIP aktif", data.days or 1)
+						invokeCallback("Home / AutoActivate", data)
+					end
 				end
 			end
 		end
