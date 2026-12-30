@@ -25562,8 +25562,9 @@ function HV.buildSurvivor()
 			t = latency + (pos - origin).Magnitude / speed
 		end
 		local offset = pos - anchorPos
-		-- [HANX PATCH] ANTI MISS: batasi lead maksimal 18 stud supaya tidak menembak ke depan target
-		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
+		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak terlalu jauh ke depan target,
+		-- tapi tetap cukup untuk jarak jauh + killer cepat (dulu 18 stud, bisa kurang untuk tembakan jauh).
+		local maxLead = math.min(26, math.max(4, (anchorPos - origin).Magnitude * 0.35))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
