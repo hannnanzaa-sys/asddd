@@ -25017,7 +25017,7 @@ function HV.buildSurvivor()
 		if (not entry or not entry.gui or not entry.gui.Parent) and create then
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "HanxHub_TofHitTag"
-			bb.Size = UDim2.fromOffset(190, 32)
+			bb.Size = UDim2.fromOffset(230, 32)
 			bb.StudsOffset = Vector3.new(0, 3.2, 0)
 			bb.AlwaysOnTop = true
 			bb.MaxDistance = HV.safeClamp(getVipRange() + 80, 150, 1200)
@@ -25043,7 +25043,7 @@ function HV.buildSurvivor()
 			local icon = HV.addIcon(pill, "clock", 14, Color3.fromRGB(224, 130, 255), UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
 
 			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(1, -34, 1, 0)
+			lbl.Size = UDim2.new(1, -36, 1, 0)
 			lbl.Position = UDim2.fromOffset(27, 0)
 			lbl.BackgroundTransparency = 1
 			lbl.Font = Enum.Font.GothamBold
@@ -25108,7 +25108,7 @@ function HV.buildSurvivor()
 				if text == "STUN" then iconName = "zap"
 				elseif text == "HIT" then iconName = "check"
 				elseif text == "SERVER REJECTED" then iconName = "ban"
-				elseif text == "MISS" then iconName = "x" end
+				elseif string.sub(text, 1, 4) == "MISS" then iconName = "x" end
 				pcall(HV.setIconGlyph, entry.icon, iconName, 14, c)
 				setShotIconAlpha(entry.icon, 0)
 			end
@@ -25467,7 +25467,11 @@ function HV.buildSurvivor()
 			local lv = hrp.AssemblyLinearVelocity
 			local flatMag = Vector3.new(lv.X, 0, lv.Z).Magnitude
 			if flatMag >= 0.5 and flatMag < 150 then
-				return Vector3.new(lv.X, lv.Y * 0.35, lv.Z)
+				-- [HANX PATCH] ANTI MISS: kecepatan aneh (kena knockback / teleport) dibatasi
+				-- supaya lead tidak melompat jauh ke depan killer.
+				local flat = Vector3.new(lv.X, 0, lv.Z)
+				if flat.Magnitude > 40 then flat = flat.Unit * 40 end
+				return Vector3.new(flat.X, lv.Y * 0.35, flat.Z)
 			end
 		end
 		local list = velHist[kc]
@@ -25536,6 +25540,12 @@ function HV.buildSurvivor()
 		return HV.safeClamp(tonumber(HV.FeatureState.TofVipBulletSpeed) or 800, 200, 3000)
 	end
 	
+	-- [HANX PATCH] KALIBRASI LEAD OTOMATIS: faktor ini menyesuaikan panjang lead dari hasil tembakan.
+	-- Tembakan meleset karena peluru kelebihan lead -> faktor turun.
+	-- Meleset karena peluru kurang lead -> faktor naik. Faktor dibatasi 0.55 - 1.45.
+	local tofLeadCalib = 1.0
+	HV.SharedEnv.HanxTofLeadCalib = function() return tofLeadCalib end
+
 	local pingCache, pingAt = 0, 0
 	local function getLatency()
 		local now = os.clock()
@@ -25548,7 +25558,8 @@ function HV.buildSurvivor()
 			pingCache = math.clamp((tonumber(ms) or 0) / 1000, 0, 0.6)
 		end
 		local comp = HV.safeClamp(tonumber(HV.FeatureState.TofVipPingComp) or 60, 0, 200) / 100
-		return pingCache * comp
+		-- [HANX PATCH] ANTI MISS: saat ping naik mendadak, lead jangan ikut meledak.
+		return math.min(pingCache * comp, 0.25)
 	end
 	
 	-- Titik temu peluru (kecepatan tetap) dengan target bergerak lurus; waktu terbang dihitung ulang tiap iterasi
@@ -25562,9 +25573,12 @@ function HV.buildSurvivor()
 			t = latency + (pos - origin).Magnitude / speed
 		end
 		local offset = pos - anchorPos
-		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak terlalu jauh ke depan target,
-		-- tapi tetap cukup untuk jarak jauh + killer cepat (dulu 18 stud, bisa kurang untuk tembakan jauh).
-		local maxLead = math.min(26, math.max(4, (anchorPos - origin).Magnitude * 0.35))
+		if tofLeadCalib ~= 1 then
+			offset = offset * tofLeadCalib
+		end
+		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
+		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
+		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -25591,6 +25605,15 @@ function HV.buildSurvivor()
 		local flight = latency + math.max(0, d) / speed
 		local arrival = os.clock() + flight
 		local deadline = arrival + 1.0
+		-- Arah lead saat tembakan dibuat (untuk kalibrasi otomatis di bawah)
+		local leadVec = Vector3.zero
+		do
+			local _, p0 = getKillerAnchor(kc)
+			if typeof(p0) == "Vector3" and typeof(aimPos) == "Vector3" then
+				local lx, lz = aimPos.X - p0.X, aimPos.Z - p0.Z
+				leadVec = Vector3.new(lx, 0, lz)
+			end
+		end
 		showShotTag(kc, "SHOOTING...", Color3.fromRGB(196, 188, 235), 0, aimPos)
 		task.spawn(function()
 			local result, errXZ = nil, nil
@@ -25620,8 +25643,10 @@ function HV.buildSurvivor()
 			if shotWatchSeq[kc] ~= seq then return end
 			if not (kc and kc.Parent) then return end
 			if result == "stun" then
+				tofLeadCalib = tofLeadCalib + (1 - tofLeadCalib) * 0.05
 				showShotTag(kc, "STUN", Color3.fromRGB(120, 255, 150), 1.6, aimPos)
 			elseif result == "damage" then
+				tofLeadCalib = tofLeadCalib + (1 - tofLeadCalib) * 0.05
 				showShotTag(kc, "HIT", Color3.fromRGB(120, 255, 150), 1.6, aimPos)
 			else
 				if not errXZ then
@@ -25634,7 +25659,32 @@ function HV.buildSurvivor()
 				if errXZ and errXZ <= 4.0 then
 					showShotTag(kc, "SERVER REJECTED", Color3.fromRGB(255, 90, 100), 2.0, aimPos)
 				else
-					showShotTag(kc, "MISS", Color3.fromRGB(255, 185, 70), 1.6, aimPos)
+					-- Kalibrasi lead + info arah meleset: cek posisi killer saat peluru sampai terhadap titik bidik.
+					local missNote = ""
+					if errXZ and errXZ > 4.0 then
+						local _, pNow = getKillerAnchor(kc)
+						if typeof(pNow) == "Vector3" and typeof(aimPos) == "Vector3" then
+							local errVec = Vector3.new(pNow.X - aimPos.X, 0, pNow.Z - aimPos.Z)
+							if leadVec.Magnitude > 0.5 then
+								local along = errVec:Dot(leadVec.Unit) -- > 0: killer masih di depan titik bidik (lead kurang)
+								local sideErr = math.sqrt(math.max(0, errXZ * errXZ - along * along))
+								if along > 0.8 then
+									-- Titik bidik ada di belakang killer: peluru lewat BELAKANG killer
+									missNote = string.format(" · BEHIND %.1f", math.abs(along))
+									tofLeadCalib = HV.safeClamp(tofLeadCalib * 1.06, 0.55, 1.45)
+								elseif along < -0.8 then
+									-- Titik bidik ada di depan killer: peluru lewat DEPAN killer
+									missNote = string.format(" · AHEAD %.1f", math.abs(along))
+									tofLeadCalib = HV.safeClamp(tofLeadCalib * 0.94, 0.55, 1.45)
+								else
+									missNote = string.format(" · SIDE %.1f", sideErr)
+								end
+							else
+								missNote = " · NO LEAD"
+							end
+						end
+					end
+					showShotTag(kc, "MISS" .. missNote, Color3.fromRGB(255, 185, 70), 1.6, aimPos)
 				end
 			end
 		end)
