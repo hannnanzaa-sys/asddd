@@ -18379,10 +18379,14 @@ HanxAutoParry = (function()
 	-- Aturan per tier; nilai yang tidak ditulis di sini diambil dari TUNE
 	-- VIP jauh lebih ketat terhadap fake hit
 	local function rules(t) return setmetatable(t, { __index = TUNE }) end
+	-- AimDecideSec & MaxFireTp dinaikin dikit dari versi sebelumnya: window lama kelewat
+	-- sempit buat killer yang muter badan pas windup / anim yang belum ke-learn, bikin
+	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
+	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.08, PointBlank = 3.2, MaxFireTp = 0.28, FakeConfirmSec = 0.05 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.10, PointBlank = 4.0, MaxFireTp = 0.32, FakeConfirmSec = 0.04 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.14, PointBlank = 5.0, MaxFireTp = 0.42, FakeConfirmSec = 0.02 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	local LEARN_MIN_SAMPLES = 3
@@ -19199,7 +19203,9 @@ HanxAutoParry = (function()
 		end
 
 		-- Mode normal (harus mengarah ke badan)
-		local minDot = vipStrict and 0.40 or (tune.MinAimDot or 0.25)
+		-- vipStrict dulu ngoverride total ke 0.40, ngebunuh beda Aman/Seimbang/Agresif
+		-- (Agresif = 0.22 jadi ketat 0.40). Sekarang cuma naikin dikit dari mode yg dipilih.
+		local minDot = (tune.MinAimDot or 0.25) + (vipStrict and 0.05 or 0)
 		if aimDot < minDot then return false end
 		return true
 	end
@@ -19491,7 +19497,10 @@ HanxAutoParry = (function()
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
 						)
 					-- VIP: jangan fire terlalu dekat ke akhir anim (cegah miss karena telat)
-					if vipStrict and data and tp > (data.tp * 0.92) then
+					-- dulu cutoff di 92% dari data.tp doang -> nyisain ~0.02s window sementara
+					-- lastTp = data.tp+0.1 ngasih kesan boleh lebih lambat. Window nyata
+					-- sekarang di tengah antara data.tp dan lastTp (~0.05-0.08s, muat 3-5 frame).
+					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
 						connects = false
 					end
 					if connects then
@@ -19639,30 +19648,94 @@ HanxAutoParry = (function()
 	end)
 
 	-- ===== RING VISUAL: adornment tipis, tanpa Part, cukup ubah CFrame per frame =====
+	-- ===== RING VISUAL: radar-style, dua skema warna (Free = teal, VIP = teal+violet dual-sweep) =====
 	local RING_NAME = "HanxAutoParryRing"
 	local RING_Y = -2.55
 	local RING_WIDTH = 0.12
-	local ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
+	local ringFolder, ringBase, ringGlowOut, ringGlowIn, ringTickFolder, ringGeoFolder = nil, nil, nil, nil, nil, nil
+	local ringTicks = {}
+	local SWEEP_SEGS = 6 -- potongan per ekor komet, makin banyak makin mulus gradasinya
+	local ringSweepA, ringSweepB = {}, {} -- arm A = teal (selalu nyala), arm B = violet (VIP doang)
+	-- sigil dalem: segitiga A selalu ada (minimalis), segitiga B (jadi hexagram penuh) VIP doang
+	local ringHexA, ringHexB = {}, {}
 	local ringT = 0
+	local ringR = nil -- radius yang udah di-lerp, biar resize slider gak ngesnap kasar
+	-- animasi buka/tutup: "hidden" -> "opening" -> "shown" -> "closing" -> "hidden"
+	local ringState = "hidden"
+	local ringAnimT = 0 -- 0 = ketutup penuh/invisible, 1 = kebuka penuh
+	local RING_OPEN_SEC = 0.35
+	local RING_CLOSE_SEC = 0.28
+	local ringLastCenterPos = nil -- posisi terakhir yg valid, dipakai pas nutup kalau char udah mati/ilang
 
 	local function hideRing()
 		if ringFolder then
 			pcall(function() ringFolder:Destroy() end)
 		end
-		ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
+		ringFolder, ringBase, ringGlowOut, ringGlowIn, ringTickFolder, ringGeoFolder = nil, nil, nil, nil, nil, nil
+		ringTicks, ringSweepA, ringSweepB, ringHexA, ringHexB = {}, {}, {}, {}, {}
+		ringR = nil
+		ringState = "hidden"
+		ringAnimT = 0
+		ringLastCenterPos = nil
 	end
 
-	local function newRing(name, color, transparency, angle)
+	-- smoothstep: start/end pelan, tengah cepet - kerasa "buka"/"tutup" bukan linear kaku
+	local function ease(t)
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+
+	local function newRing(parent, name, color, transparency, angle, height)
 		local ad = Instance.new("CylinderHandleAdornment")
 		ad.Name = name
 		ad.Adornee = workspace.Terrain
 		ad.Color3 = color
 		ad.Transparency = transparency
 		ad.Angle = angle
-		ad.Height = 0.04
+		ad.Height = height or 0.04
+		ad.AlwaysOnTop = false
 		ad.ZIndex = 1
-		ad.Parent = ringFolder
+		ad.Parent = parent
 		return ad
+	end
+
+	-- garis lurus (BoxHandleAdornment) buat sigil/hexagram - CylinderHandleAdornment cuma bisa
+	-- lengkung, garis lurus antar titik butuh box tipis yang di-orient manual.
+	local function newBox(parent, name, color, transparency)
+		local ad = Instance.new("BoxHandleAdornment")
+		ad.Name = name
+		ad.Adornee = workspace.Terrain
+		ad.Color3 = color
+		ad.Transparency = transparency
+		ad.AlwaysOnTop = false
+		ad.ZIndex = 1
+		ad.Parent = parent
+		return ad
+	end
+	local function setLine(ad, posA, posB, thickness)
+		local dir = posB - posA
+		local len = dir.Magnitude
+		if len < 0.01 then ad.Size = Vector3.new(thickness, thickness, 0.01); ad.CFrame = CFrame.new(posA); return end
+		ad.Size = Vector3.new(thickness, thickness, len)
+		ad.CFrame = CFrame.new((posA + posB) * 0.5, posB)
+	end
+	local function circlePoint(centerPos, r, ang)
+		return centerPos + Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r)
+	end
+
+	-- ekor komet: beberapa segmen kecil di belakang kepala, transparansi naik bertahap
+	-- biar kesannya ngabur/fading, bukan satu blok warna solid kaku.
+	local function buildSweepArm(parent, prefix, color)
+		local segs = {}
+		local headAngle = 360 / SWEEP_SEGS * 0.9
+		local ad = newRing(parent, prefix .. "Head", color, 0.08, headAngle, 0.06)
+		segs[1] = ad
+		for i = 2, SWEEP_SEGS do
+			local fade = (i - 1) / SWEEP_SEGS
+			local tailColor = color:Lerp(Color3.fromRGB(10, 14, 20), fade * 0.55)
+			segs[i] = newRing(parent, prefix .. "Tail" .. i, tailColor, 0.25 + fade * 0.65, headAngle, 0.05)
+		end
+		return segs
 	end
 
 	local function buildRing()
@@ -19670,10 +19743,35 @@ HanxAutoParry = (function()
 		ringFolder = Instance.new("Folder")
 		ringFolder.Name = RING_NAME
 		ringFolder.Parent = workspace.CurrentCamera
-		ringBase = newRing("Base", Color3.fromRGB(150, 240, 255), 0.6, 360)
-		ringArc = newRing("Arc", Color3.fromRGB(90, 240, 255), 0, 85)
-		ringArc2 = newRing("Arc2", Color3.fromRGB(180, 130, 255), 0, 85)
-		ringGlow = newRing("Glow", Color3.fromRGB(120, 180, 255), 0.82, 360)
+		-- base: band solid tipis, tegas, jadi anchor visual
+		ringBase = newRing(ringFolder, "Base", Color3.fromRGB(150, 235, 255), 0.25, 360, 0.05)
+		-- glow dipisah jauh dari base (radius lebih gede, lembut, lebar) biar bukan "dua garis sejajar"
+		-- melainkan satu halo lebar yang beneran kebaca sebagai cahaya, bukan ring kedua.
+		ringGlowOut = newRing(ringFolder, "GlowOut", Color3.fromRGB(100, 200, 255), 0.88, 360, 1.1)
+		ringGlowIn  = newRing(ringFolder, "GlowIn", Color3.fromRGB(150, 220, 255), 0.9, 360, 0.5)
+		-- dua lengan komet: teal selalu nyala (Free+VIP), violet nyala tambahan pas VIP
+		ringSweepA = buildSweepArm(ringFolder, "SweepA", Color3.fromRGB(120, 235, 255))
+		ringSweepB = buildSweepArm(ringFolder, "SweepB", Color3.fromRGB(205, 140, 255))
+		for _, s in ipairs(ringSweepB) do s.Visible = false end
+		-- tick mark radial gede & jelas tiap 45° biar kerasa HUD radar, bukan lingkaran doang
+		ringTickFolder = Instance.new("Folder")
+		ringTickFolder.Name = "Ticks"
+		ringTickFolder.Parent = ringFolder
+		for i = 1, 8 do
+			local tick = newRing(ringTickFolder, "Tick" .. i, Color3.fromRGB(200, 245, 255), 0.25, 10, 0.07)
+			ringTicks[i] = tick
+		end
+		-- sigil dalem: segitiga ganda (hexagram) gaya "containment circle" tapi neon/geometris,
+		-- bukan merah-emas klasik. segitiga A tetap jalan di Free (versi minimalis satu segitiga),
+		-- segitiga B nambah jadi hexagram penuh pas VIP.
+		ringGeoFolder = Instance.new("Folder")
+		ringGeoFolder.Name = "Sigil"
+		ringGeoFolder.Parent = ringFolder
+		for i = 1, 3 do
+			ringHexA[i] = newBox(ringGeoFolder, "HexA" .. i, Color3.fromRGB(140, 235, 255), 0.3)
+			ringHexB[i] = newBox(ringGeoFolder, "HexB" .. i, Color3.fromRGB(205, 140, 255), 0.3)
+			ringHexB[i].Visible = false
+		end
 	end
 
 	local function setRing(ad, cf, radius, width)
@@ -19682,30 +19780,126 @@ HanxAutoParry = (function()
 		ad.CFrame = cf
 	end
 
+	-- dir = arah putaran (+1/-1), biar ekor komet selalu jatuh DI BELAKANG kepala,
+	-- gak peduli lengan ini muter searah atau kebalikan jarum jam.
+	local function placeSweepArm(segs, center, flat, radius, baseAngle, spin, spacingDeg, dir)
+		for i, seg in ipairs(segs) do
+			local offset = -dir * (i - 1) * math.rad(spacingDeg)
+			setRing(seg, center * CFrame.Angles(0, baseAngle + spin + offset, 0) * flat, radius, 0.3)
+		end
+	end
+
+	-- fade satu adornment relatif ke transparency dasarnya: ease=0 -> full invisible,
+	-- ease=1 -> transparency aslinya. base diambil SEBELUM dipanggil (lihat pemakaian di bawah).
+	local function fadeTo(ad, baseTransparency, easeVal)
+		ad.Transparency = 1 - (1 - baseTransparency) * easeVal
+	end
+
 	local function updateRingVisual(dt)
 		local tier = activeTier()
 		local char = LP.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0) then
-			if ringFolder then hideRing() end
-			return
+		local wantShown = tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0
+
+		if wantShown then
+			if ringState == "hidden" then
+				buildRing()
+				ringState = "opening"
+				ringAnimT = 0
+			elseif ringState == "closing" then
+				ringState = "opening" -- dibalik di tengah jalan, tetep mulus dari progress sekarang
+			end
+		else
+			if ringState == "opening" or ringState == "shown" then
+				ringState = "closing"
+			elseif ringState == "hidden" then
+				return -- udah ketutup, gak perlu ngapa-ngapain
+			end
 		end
-		if not (ringFolder and ringFolder.Parent) then buildRing() end
-		local radius = math.clamp(T[tier].Range, 2, 34)
-		local center = CFrame.new(hrp.Position + Vector3.new(0, RING_Y, 0))
+
+		if not (ringFolder and ringFolder.Parent) then return end
+
+		if ringState == "opening" then
+			ringAnimT = math.min(1, ringAnimT + dt / RING_OPEN_SEC)
+			if ringAnimT >= 1 then ringState = "shown" end
+		elseif ringState == "closing" then
+			ringAnimT = math.max(0, ringAnimT - dt / RING_CLOSE_SEC)
+			if ringAnimT <= 0 then
+				hideRing()
+				return
+			end
+		end
+		local openEase = ease(ringAnimT)
+
+		local targetRadius = math.clamp(T[tier or "free"].Range, 2, 34)
+		ringR = ringR and (ringR + (targetRadius - ringR) * math.min(1, dt * 6)) or targetRadius
+		-- radius visual "ngembang" dari kecil ke penuh pas buka, "ngempis" pas tutup
+		local radius = ringR * (0.35 + 0.65 * openEase)
+		-- pas closing, char/hrp bisa udah ilang (mati/respawn) - pakai posisi terakhir biar
+		-- animasi nutup tetep jalan mulus di tempat, bukan error/ngilang mendadak.
+		local centerPos = hrp and (hrp.Position + Vector3.new(0, RING_Y, 0)) or ringLastCenterPos
+		if not centerPos then return end
+		ringLastCenterPos = centerPos
+		local center = CFrame.new(centerPos)
 		-- sumbu silinder adornment = Z, diputar supaya rebah di lantai
 		local flat = CFrame.Angles(math.rad(90), 0, 0)
+		-- muter lebih kenceng pas masih kecil/baru buka, kesan "spin-up" baru nyala
+		ringT = (ringT + dt * (1 + (1 - openEase) * 1.8)) % (math.pi * 20)
+
 		setRing(ringBase, center * flat, radius)
+		fadeTo(ringBase, 0.25, openEase)
+		local breathe = 0.5 + 0.5 * math.sin(ringT * 1.6) -- nafas pelan, hidup walau diem
+		setRing(ringGlowOut, center * flat, radius + 0.55, 2.2)
+		setRing(ringGlowIn, center * flat, radius - 0.25, 1.0)
+		fadeTo(ringGlowOut, 0.84 + 0.08 * breathe, openEase)
+		fadeTo(ringGlowIn, 0.86 + 0.06 * breathe, openEase)
+
 		local vip = tier == "vip"
-		ringArc.Visible, ringArc2.Visible, ringGlow.Visible = vip, vip, vip
+		for _, s in ipairs(ringSweepB) do s.Visible = vip end
+		local spin = ringT * (vip and 1.4 or 0.9)
+		placeSweepArm(ringSweepA, center, flat, radius + 0.03, 0, spin, 10, 1)
 		if vip then
-			ringT = (ringT + dt) % (math.pi * 20)
-			local spin = ringT * 1.6
-			setRing(ringArc, center * CFrame.Angles(0, spin, 0) * flat, radius + 0.02, 0.22)
-			setRing(ringArc2, center * CFrame.Angles(0, spin + math.pi, 0) * flat, radius + 0.02, 0.22)
-			setRing(ringGlow, center * flat, radius - 0.15, 0.7)
-			ringGlow.Transparency = 0.83 + 0.07 * math.sin(ringT * 2.4)
+			placeSweepArm(ringSweepB, center, flat, radius + 0.03, math.pi, -spin, 10, -1)
+		end
+		for i, seg in ipairs(ringSweepA) do fadeTo(seg, (i == 1) and 0.08 or (0.25 + (i - 1) / SWEEP_SEGS * 0.65), openEase) end
+		if vip then
+			for i, seg in ipairs(ringSweepB) do fadeTo(seg, (i == 1) and 0.08 or (0.25 + (i - 1) / SWEEP_SEGS * 0.65), openEase) end
+		end
+
+		-- tick ring: muter lambat berlawanan arah dari sweep, kesan radar HUD yang hidup
+		local tickSpin = -ringT * 0.3
+		for i, tick in ipairs(ringTicks) do
+			local ang = tickSpin + (i - 1) * (math.pi * 2 / #ringTicks)
+			local cf = center * CFrame.Angles(0, ang, 0) * flat
+			setRing(tick, cf, radius - 0.08, 0.06)
+			fadeTo(tick, 0.3 + 0.15 * math.sin(ringT * 2 + i), openEase)
+		end
+
+		-- sigil dalem: segitiga ganda muter pelan, arah berlawanan satu sama lain (gaya gear
+		-- astrolab/containment circle). hexR relatif ke radius biar ikut gede/kecil pas resize.
+		local hexR = radius * 0.56
+		local hexSpinA = ringT * 0.22
+		local hexSpinB = -ringT * 0.22 + math.pi / 6 -- offset 30° biar dua segitiga gak numpuk pas vip nyala
+		local function hexPoints(spin)
+			local p = {}
+			for i = 1, 6 do p[i] = circlePoint(centerPos, hexR, spin + (i - 1) * (math.pi / 3)) end
+			return p
+		end
+		local pA = hexPoints(hexSpinA)
+		local edgesA = { { 1, 3 }, { 3, 5 }, { 5, 1 } }
+		for i, e in ipairs(edgesA) do
+			setLine(ringHexA[i], pA[e[1]], pA[e[2]], 0.08)
+			fadeTo(ringHexA[i], 0.3, openEase)
+		end
+		for _, b in ipairs(ringHexB) do b.Visible = vip end
+		if vip then
+			local pB = hexPoints(hexSpinB)
+			local edgesB = { { 2, 4 }, { 4, 6 }, { 6, 2 } }
+			for i, e in ipairs(edgesB) do
+				setLine(ringHexB[i], pB[e[1]], pB[e[2]], 0.08)
+				fadeTo(ringHexB[i], 0.3, openEase)
+			end
 		end
 	end
 
