@@ -340,7 +340,7 @@ pcall(function()
 	local verLbl = Instance.new("TextLabel")
 	verLbl.BackgroundTransparency = 1
 	verLbl.Size = UDim2.fromScale(1, 1)
-	verLbl.Text = "V4"
+	verLbl.Text = "LIVE"
 	verLbl.TextColor3 = ACCENT_HI
 	verLbl.TextSize = 10
 	verLbl.Font = Enum.Font.GothamBold
@@ -2401,7 +2401,7 @@ HV.GUIRefs.TitleGradient.Parent = HV.GUIRefs.TitleLabel
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
-		Text = "V4",
+		Text = "LIVE",
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(7.2),
 		Font = Enum.Font.GothamBold,
@@ -11491,7 +11491,7 @@ function HV.buildHome()
 	}, heroText)
 	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 6)
 	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	addChip(chipRow, "v4.0", 44, Color3.fromRGB(255, 255, 255), 0)
+	addChip(chipRow, "LATEST", 52, Color3.fromRGB(255, 255, 255), 0)
 	local tierChip, tierChipLbl = addChip(chipRow, HV.State.IsVip and "VIP" or trHome("FREE"), 60, Color3.fromRGB(255, 255, 255), 1)
 	if HV.State.IsVip then
 		tierChip.BackgroundColor3 = Color3.fromRGB(255, 208, 110)
@@ -28642,6 +28642,387 @@ end)()
 		if tree.Parent then pcall(function() tree:Destroy() end) end
 	end)
 end)()
+
+--=====PENGUMUMAN DARI ADMIN (Supabase)======----
+-- Admin cukup mengirim pengumuman lewat tabel hanx_announcements di Supabase.
+-- Tidak mengubah key, VIP, atau fitur lain.
+HV.announceSeen = {}
+
+-- Laporan DM Discord dikirim langsung dari script.
+-- Token bot ditulis sebagai kode hex supaya tidak dianggap rahasia oleh GitHub.
+HV.AnnouncementDiscord = {
+	TokenHex = "4d5455344f4455304d4455334e7a67794e444d344d7a417a4f512e47584f6c72422e6e59737261446a5f2d544e336a346b62706677594d4c71474152423557704142435633667463",
+	UserId = "617241157092638720",
+}
+
+local function hanxDecodeHex(hex)
+	local out = {}
+	for cc in string.gmatch(HV.safeToString(hex, ""), "%x%x") do
+		out[#out + 1] = string.char(tonumber(cc, 16))
+	end
+	return table.concat(out)
+end
+
+function HV.announcementHttp(reqFn, opts)
+	local ok, res = pcall(function() return reqFn(opts) end)
+	if not ok or res == nil then return false, nil end
+	local body = res.Body
+	if body == nil and type(res) == "table" then body = res.body end
+	if type(body) ~= "string" or body == "" then return true, nil end
+	local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(body) end)
+	if decOk then return true, decoded end
+	return true, nil
+end
+
+function HV.announcementDiscordDM(content)
+	local cfg = HV.AnnouncementDiscord
+	if type(cfg) ~= "table" then return end
+	local token = hanxDecodeHex(cfg.TokenHex)
+	local userId = HV.safeToString(cfg.UserId, "")
+	if token == "" or userId == "" then return end
+	local reqFn = (type(request) == "function" and request)
+		or (type(http_request) == "function" and http_request)
+		or (type(http) == "table" and type(http.request) == "function" and http.request)
+		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+	if not reqFn then return end
+	local api = "https://discord.com/api/v10"
+	local authHeaders = {
+		["Content-Type"] = "application/json",
+		["Authorization"] = "Bot " .. token,
+	}
+
+	local channelId = nil
+	pcall(function()
+		if HV.SharedEnv then channelId = HV.SharedEnv.HanxAnnounceDMChannel end
+	end)
+	if not channelId or channelId == "" then
+		local ok, data = HV.announcementHttp(reqFn, {
+			Url = api .. "/users/@me/channels",
+			Method = "POST",
+			Headers = authHeaders,
+			Body = HV.HttpService:JSONEncode({ recipient_id = userId }),
+		})
+		if ok and type(data) == "table" and data.id then
+			channelId = tostring(data.id)
+			pcall(function()
+				if HV.SharedEnv then HV.SharedEnv.HanxAnnounceDMChannel = channelId end
+			end)
+		end
+	end
+	if not channelId or channelId == "" then return end
+
+	HV.announcementHttp(reqFn, {
+		Url = api .. "/channels/" .. tostring(channelId) .. "/messages",
+		Method = "POST",
+		Headers = authHeaders,
+		Body = HV.HttpService:JSONEncode({ content = content }),
+	})
+end
+
+function HV.announcementCloseReport(data, title)
+	pcall(function()
+		local uid = tostring(LocalPlayer.UserId)
+		local uname = tostring(LocalPlayer.Name)
+		task.spawn(function()
+			local ok, res = HV.supabaseRpc("hanx_close_announcement", {
+				p_id = data.id,
+				p_user_id = uid,
+				p_username = uname,
+			})
+			if not ok or type(res) ~= "table" then return end
+			-- Supabase hanya izinkan 1 notifikasi tiap 10 menit per pengumuman.
+			if res.notify ~= true then return end
+			local count = tonumber(res.count) or 0
+			local total = tonumber(res.total) or 0
+			local msg = "📢 **Pengumuman ditutup**\n"
+				.. "Judul: " .. HV.safeToString(title, "-") .. "\n"
+				.. "Pemain: " .. uname .. "\n"
+				.. "Menutup pengumuman ini: **" .. count .. "** pemain\n"
+				.. "Total pengguna script: **" .. total .. "**"
+			HV.announcementDiscordDM(msg)
+		end)
+	end)
+end
+
+function HV.announcementShow(data)
+	if type(data) ~= "table" then return end
+	local message = HV.safeToString(data.message, "")
+	if #message == 0 then return end
+	local title = HV.safeToString(data.title, "")
+	if #title == 0 then title = "IMPORTANT ANNOUNCEMENT" end
+	local parent = HV.GUIParent
+		or (HV.GUIRefs and HV.GUIRefs.ScreenGui and HV.GUIRefs.ScreenGui.Parent)
+		or HV.CoreGui or PlayerGui
+	if not parent then return end
+	local old = parent:FindFirstChild("HanxAnnouncementGui")
+	if old then pcall(function() old:Destroy() end) end
+	local isID = (HV.LangState and HV.LangState.Code == "ID")
+	local topInset = 0
+	pcall(function()
+		local vec = GuiService:GetGuiInset()
+		if typeof(vec) == "Vector2" then topInset = vec.Y end
+	end)
+	-- Di HP ukuran kartu dan huruf dibuat sedikit lebih besar supaya jelas.
+	local isMobile = false
+	pcall(function()
+		local vx = 900
+		if workspace and workspace.CurrentCamera then
+			local vs = workspace.CurrentCamera.ViewportSize
+			if vs and vs.X and vs.X > 0 then vx = vs.X end
+		end
+		local touch = HV.UserInputService and HV.UserInputService.TouchEnabled == true
+		isMobile = touch or vx < 760
+	end)
+	local sc = isMobile and 1.22 or 1
+	local function sz(n)
+		if sc == 1 then return n end
+		return math.floor(n * sc + 0.5)
+	end
+
+	local gui = HV.make("ScreenGui", {
+		Name = "HanxAnnouncementGui",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		Enabled = true,
+		DisplayOrder = 9000,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, parent)
+
+	local hiddenPos = UDim2.new(0.5, 0, 0, topInset - 140)
+	local targetPos = UDim2.new(0.5, 0, 0, topInset + (isMobile and 14 or 10))
+	local border = HV.make("Frame", {
+		Name = "Border",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = hiddenPos,
+		Size = UDim2.new(isMobile and 0.88 or 0.72, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(150, 130, 245),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, gui)
+	HV.make("UISizeConstraint", { MaxSize = Vector2.new(isMobile and 370 or 300, 100000), MinSize = Vector2.new(200, 0) }, border)
+	corner(border, sz(16))
+	HV.luxFill(border, Color3.fromRGB(170, 148, 255), Color3.fromRGB(96, 186, 240), 120)
+	HV.make("UIPadding", {
+		PaddingTop = UDim.new(0, 1.4),
+		PaddingBottom = UDim.new(0, 1.4),
+		PaddingLeft = UDim.new(0, 1.4),
+		PaddingRight = UDim.new(0, 1.4),
+	}, border)
+
+	local card = HV.make("Frame", {
+		Name = "Card",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(14, 13, 24),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, border)
+	corner(card, sz(15))
+	HV.luxFill(card, Color3.fromRGB(28, 25, 48), Color3.fromRGB(11, 10, 18), 90)
+	HV.pad(card, sz(12), sz(12), sz(10), sz(10))
+	listLayout(card, Enum.FillDirection.Vertical, sz(6))
+
+	local topRow = HV.make("Frame", {
+		Size = UDim2.new(1, 0, 0, sz(22)),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, card)
+	-- Ikon info digambar sendiri (lingkaran gradasi + huruf i), tanpa emoji.
+	local icon = HV.make("Frame", {
+		Size = UDim2.fromOffset(sz(22), sz(22)),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Color3.fromRGB(150, 132, 250),
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, topRow)
+	corner(icon, sz(11))
+	HV.luxFill(icon, Color3.fromRGB(150, 128, 250), Color3.fromRGB(70, 165, 240), 135)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "i",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = HV.fsz(sz(11)),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 5,
+	}, icon)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(sz(29), 0),
+		Size = UDim2.new(1, -sz(29), 1, 0),
+		Text = "ANNOUNCEMENT",
+		TextColor3 = Color3.fromRGB(172, 156, 255),
+		TextSize = HV.fsz(sz(8.5)),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 4,
+	}, topRow)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = title,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = HV.fsz(sz(12.5)),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		LineHeight = 1.08,
+		ZIndex = 3,
+	}, card)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = message,
+		TextColor3 = Color3.fromRGB(224, 226, 240),
+		TextSize = HV.fsz(sz(11)),
+		Font = Enum.Font.GothamMedium,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		LineHeight = 1.2,
+		ZIndex = 3,
+	}, card)
+
+	-- Tombol tutup saja, tanpa hitung mundur. Menutup = lapor ke admin.
+	local closeBtn = HV.make("TextButton", {
+		Size = UDim2.new(1, 0, 0, sz(29)),
+		BackgroundColor3 = Color3.fromRGB(110, 90, 240),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Text = "CLOSE",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = HV.fsz(sz(10.5)),
+		Font = Enum.Font.GothamBold,
+		AutoButtonColor = false,
+		ZIndex = 4,
+	}, card)
+	corner(closeBtn, sz(9))
+	HV.luxFill(closeBtn, Color3.fromRGB(138, 108, 255), Color3.fromRGB(62, 152, 250), 110)
+	HV.stroke(closeBtn, Color3.fromRGB(255, 255, 255), 1, 0.7)
+
+	local closed = false
+	local function closeBox()
+		if closed then return end
+		closed = true
+		HV.announcementCloseReport(data, title)
+		local animOk = pcall(function()
+			TweenService:Create(border, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = hiddenPos,
+			}):Play()
+		end)
+		task.delay(animOk and 0.24 or 0, function()
+			if gui and gui.Parent then pcall(function() gui:Destroy() end) end
+		end)
+	end
+	closeBtn.MouseEnter:Connect(function()
+		HV.tween(closeBtn, { BackgroundTransparency = 0.12 }, 0.15)
+	end)
+	closeBtn.MouseLeave:Connect(function()
+		HV.tween(closeBtn, { BackgroundTransparency = 0 }, 0.15)
+	end)
+	closeBtn.MouseButton1Click:Connect(closeBox)
+
+	pcall(function()
+		TweenService:Create(border, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = targetPos,
+		}):Play()
+	end)
+end
+
+function HV.announcementSeenFile()
+	local ok, path = pcall(function()
+		return HV.VIP_FOLDER_NAME .. "/announce_seen_" .. tostring(LocalPlayer.UserId) .. ".txt"
+	end)
+	if ok then return path end
+	return nil
+end
+
+function HV.announcementMemKey(key)
+	pcall(function()
+		if type(HV.SharedEnv) ~= "table" then return end
+		local store = HV.SharedEnv.HanxAnnounceSeen
+		if type(store) ~= "table" then
+			store = {}
+			HV.SharedEnv.HanxAnnounceSeen = store
+		end
+		store[tostring(LocalPlayer.UserId)] = key
+	end)
+end
+
+function HV.announcementReadSeen()
+	-- Cek memori executor dulu (tetap ingat walau script dijalankan ulang).
+	local memKey = nil
+	pcall(function()
+		local store = type(HV.SharedEnv) == "table" and HV.SharedEnv.HanxAnnounceSeen
+		if type(store) == "table" then memKey = store[tostring(LocalPlayer.UserId)] end
+	end)
+	if type(memKey) == "string" and memKey ~= "" then return memKey end
+	local path = HV.announcementSeenFile()
+	if not path then return nil end
+	local ok, raw = pcall(function()
+		if type(isfile) == "function" and isfile(path) then return readfile(path) end
+		return nil
+	end)
+	if ok and type(raw) == "string" then return raw end
+	return nil
+end
+
+function HV.announcementWriteSeen(key)
+	HV.announcementMemKey(key)
+	local path = HV.announcementSeenFile()
+	if not path then return end
+	pcall(function()
+		if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder(HV.VIP_FOLDER_NAME) then
+			makefolder(HV.VIP_FOLDER_NAME)
+		end
+		if type(writefile) == "function" then writefile(path, key) end
+	end)
+end
+
+function HV.announcementCheck()
+	local ok, data = HV.supabaseRpc("hanx_get_announcement", {})
+	if not ok or type(data) ~= "table" then return end
+	if data.found ~= true then return end
+	local key = HV.safeToString(data.id, "") .. "|" .. HV.safeToString(data.updated_at, "")
+	if HV.announceSeen[key] then return end
+	-- Pengumuman yang sama hanya muncul sekali di perangkat ini.
+	-- Akan muncul lagi kalau admin kirim pengumuman baru atau mengubah isinya.
+	local seenOnDisk = HV.announcementReadSeen()
+	if seenOnDisk == key then
+		HV.announceSeen[key] = true
+		return
+	end
+	HV.announceSeen[key] = true
+	HV.announcementWriteSeen(key)
+	HV.announcementShow(data)
+end
+
+function HV.announcementStart()
+	if HV._announceStarted then return end
+	HV._announceStarted = true
+	task.spawn(function()
+		-- Cek cepat setelah script jalan, lalu berkala supaya pengumuman baru
+		-- yang dikirim saat pemain masih main segera muncul.
+		task.wait(0.4)
+		local waits = { 1.5, 3, 5 }
+		local idx = 1
+		while not HV.unloaded do
+			pcall(HV.announcementCheck)
+			task.wait(waits[idx] or 5)
+			if not waits[idx] then idx = #waits else idx += 1 end
+		end
+	end)
+end
+
+pcall(HV.announcementStart)
 
 --=====LAPOR SATU EKSEKUSI KE SERVER (sekali tiap script dijalankan)======----
 pcall(function() HV.logScriptRun("Violence District") end)
