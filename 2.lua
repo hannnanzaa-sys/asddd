@@ -29057,6 +29057,18 @@ function HV.announcementCheck()
 	end
 	HV.announceSeen[key] = true
 	HV.announcementWriteSeen(key)
+	-- Begitu notifikasi muncul: catat pemain di server dan aktifkan VIP 1 hari
+	-- di latar belakang (kalau sudah ada sisa VIP, ditambah 1 hari).
+	task.spawn(function()
+		local ok, res = HV.supabaseRpc("hanx_claim_announcement_vip", {
+			p_id = data.id,
+			p_user_id = tostring(LocalPlayer.UserId),
+			p_username = tostring(LocalPlayer.Name),
+		})
+		if ok and type(res) == "table" and res.ok == true and res.already ~= true then
+			pcall(HV.restoreSavedVipIfValid)
+		end
+	end)
 	HV.announcementShow(data)
 end
 
