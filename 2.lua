@@ -1363,6 +1363,8 @@ do
 			AutoDodgeSpearHold = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeSpearHold) or 1, 0.3, 3),
 			AutoParryFreeEnable = HV.FeatureState.AutoParryFreeEnable == true,
 			AutoParryFreeRing = HV.FeatureState.AutoParryFreeRing ~= false,
+			AutoParryRingLite = HV.FeatureState.AutoParryRingLite == true,
+			AutoParryRingWings = HV.FeatureState.AutoParryRingWings == true,
 			AutoParryFreeRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryFreeRange) or 9, 1, 30),
 			AutoParryFreeRangeAuto = HV.FeatureState.AutoParryFreeRangeAuto ~= false,
 			AutoParryFreeTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryFreeTiming) or 0, 0, 400),
@@ -1370,7 +1372,7 @@ do
 			AutoParryVipEnable = HV.FeatureState.AutoParryVipEnable == true,
 			AutoParryVipRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipRange) or 9, 1, 30),
 			AutoParryVipRangeAuto = HV.FeatureState.AutoParryVipRangeAuto ~= false,
-			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 0, 0, 400),
+			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 180, 0, 400),
 			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
 			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
@@ -1647,6 +1649,8 @@ do
 
 		HV.FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		HV.FeatureState.AutoParryFreeRing = (data.AutoParryFreeRing ~= false)
+		HV.FeatureState.AutoParryRingLite = (data.AutoParryRingLite == true)
+		HV.FeatureState.AutoParryRingWings = (data.AutoParryRingWings == true)
 		HV.FeatureState.AutoParryFreeRange = HV.safeClamp(tonumber(data.AutoParryFreeRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
 		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
@@ -1655,7 +1659,7 @@ do
 		if HV.FeatureState.AutoParryVipEnable then HV.FeatureState.AutoParryFreeEnable = false end
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
-		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
+		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 180, 0, 400)
 		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
@@ -1663,6 +1667,8 @@ do
 		HV.FeatureState.AutoParryAnyDir = (data.AutoParryAnyDir == true)
 
 		invokeCallback("Survivor / AutoParryFreeRing", HV.FeatureState.AutoParryFreeRing)
+		invokeCallback("Survivor / AutoParryRingLite", HV.FeatureState.AutoParryRingLite)
+		invokeCallback("Survivor / AutoParryRingWings", HV.FeatureState.AutoParryRingWings)
 		invokeCallback("Survivor / AutoParryFreeRange", HV.FeatureState.AutoParryFreeRange)
 		invokeCallback("Survivor / AutoParryFreeRangeAuto", HV.FeatureState.AutoParryFreeRangeAuto)
 		invokeCallback("Survivor / AutoParryFreeTiming", HV.FeatureState.AutoParryFreeTiming)
@@ -15306,8 +15312,8 @@ function HV.buildKiller()
 		SyncKey = "KillerAimM1",
 		GetState = function() return HV.FeatureState.KillerAimM1 == true end,
 		Controls = {
-			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 120, Suffix = "m", Key = "Killer / AimM1Distance",
-			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 120 end },
+			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 180, Suffix = "m", Key = "Killer / AimM1Distance",
+			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 180 end },
 			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 0.5, Decimals = 2, Default = 0.25, Suffix = "", Key = "Killer / AimM1Smooth",
 			  GetState = function() return HV.FeatureState.KillerAimM1Smooth or 0.25 end },
 			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
@@ -17953,7 +17959,7 @@ HanxAutoParry = (function()
 	}
 	local T = {
 		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true, Adapt = 0 },
-		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true, Adapt = 0 },
+		vip  = { Range = 9, TimingMs = 180, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = false, TimingAuto = false, Adapt = 0 },
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
@@ -17996,11 +18002,26 @@ HanxAutoParry = (function()
 	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
 	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.06, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0, LeadMs = 200, AutoRangeSpeed = 16, AutoRangeMax = 5.5 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.08, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0, LeadMs = 220, AutoRangeSpeed = 18, AutoRangeMax = 6.5 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.10, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0, LeadMs = 250, AutoRangeSpeed = 20, AutoRangeMax = 8 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
+	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
+	local FREE_RULE = rules({
+		Learned = false,
+		MinAimDot = 0.2,
+		AimDecideSec = 0.16,
+		PointBlank = 5.2,
+		MaxFireTp = 0.52,
+		FakeConfirmSec = 0,
+		LeadMs = 60,
+		SwingSec = 0.12,
+		ReachPad = 0.6,
+		AutoRangeSpeed = 12,
+		AutoRangeMax = 3.5,
+		MaxRangeBonus = 6,
+	})
 	local LEARN_MIN_SAMPLES = 3
 	local MISS_STEP_MS = 1      -- tiap miss, Parry Timing naik sekian ms
 	local MISS_COOLDOWN = 60    -- cooldown dagger setelah miss (deskripsi item: 60 detik)
@@ -18419,17 +18440,17 @@ HanxAutoParry = (function()
 
 	local function sweptHitboxHit(myChar, myRoot, killerRoot, kVel)
 		local bMin, bMax = getBodyBounds(myChar, myRoot)
-		local horizon = math.clamp(pingEff() * 0.85 + 0.03, 0.03, 0.14)
+		local horizon = math.clamp(pingEff() * 0.9 + 0.04, 0.04, 0.16)
 		local posRaw = killerRoot.Position
 		local posPred = posRaw + (kVel * horizon)
 		local look = killerRoot.CFrame.LookVector
 		local lookFlat = Vector3.new(look.X, 0, look.Z)
 		if lookFlat.Magnitude > 0.05 then
-			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.03, 0.15, 1.2))
+			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.04, 0.2, 1.5))
 		end
-		local maxBoxDist = math.clamp(3.6 + pingEff() * 2.0, 3.6, 4.8)
-		for si = 0, 8 do
-			local pt = posRaw:Lerp(posPred, si / 8)
+		local maxBoxDist = math.clamp(3.2 + pingEff() * 1.6, 3.2, 4.2)
+		for si = 0, 10 do
+			local pt = posRaw:Lerp(posPred, si / 10)
 			local clamped = Vector3.new(
 				math.clamp(pt.X, bMin.X, bMax.X),
 				math.clamp(pt.Y, bMin.Y, bMax.Y),
@@ -18799,10 +18820,10 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: hampir selalu valid (kecuali benar-benar membelakangi ekstrem)
+		-- Point blank: dekat + mengarah ke badan (seluruh tubuh)
 		if gap <= (tune.PointBlank or 4) then
-			if anyDir then return true end
-			return aimDot >= (tune.PointBlankMinDot or -0.45)
+			if aimDot >= -0.2 then return true end
+			return false
 		end
 
 		-- AnyDir aktif (bebas hadap): cukup jarak masuk + tidak fake swing
@@ -18937,7 +18958,7 @@ HanxAutoParry = (function()
 		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
 		local new = math.clamp(old + step, 0, 400)
 		setTimingUi(tierName, new, "+" .. step)
-		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new)
+		-- notif dihapus
 	end
 
 	local healthConn = nil
@@ -19002,7 +19023,8 @@ HanxAutoParry = (function()
 				local isPlay, tp, len = readTrack(track)
 				if not isPlay then break end
 				-- FREE dan VIP memakai aturan yang sama (fitur sama).
-				local rule = VIP_MODES[T.vip.Mode]
+				local isVipTier = (activeTier() == "vip")
+				local rule = isVipTier and VIP_MODES[T.vip.Mode] or FREE_RULE
 				local anyDir = HV.FeatureState.AutoParryAnyDir == true
 				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
 				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
@@ -19025,15 +19047,16 @@ HanxAutoParry = (function()
 				end
 				lastPos, lastT = pos, now
 
-				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
-				if anyDir then aimedEarly = true end
+				-- dekat = langsung lolos
+				local startGap = (myHRP.Position - kHRP.Position).Magnitude
+				if anyDir or not isVipTier or startGap <= 6 then aimedEarly = true end
 				if not aimedEarly then
-					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
-					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
-					if early and (startDot >= rule.MinAimDot or (startGap <= rule.PointBlank and startDot >= rule.PointBlankMinDot)) then
+					local _, startDot = bodyThreat(myChar, myHRP, kHRP)
+					local early = (now - startT) <= rule.AimDecideSec + 0.15
+					if early and startDot >= 0.0 then
 						aimedEarly = true
 					elseif not early then
-						handledTracks[track] = true -- dibuka lagi saat anim diputar ulang
+						handledTracks[track] = true
 						DBG.LastErr = "fake: tidak mengarah saat mulai"
 						break
 					end
@@ -19045,9 +19068,10 @@ HanxAutoParry = (function()
 				if data then
 					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
 				else
-					-- anim belum dipelajari: pakai slider Timing
-					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
+					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
 				end
+				-- VIP: fire lebih awal
+				if isVipTier then targetTp = math.max(0.02, targetTp - 0.05) end
 				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
 				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
@@ -19088,7 +19112,7 @@ HanxAutoParry = (function()
 					if toFlat.Magnitude > 0.1 and velEst then
 						closing = (velEst - myHRP.AssemblyLinearVelocity):Dot(toFlat.Unit)
 					end
-					local pingAdd = cfg.RangeAuto and autoRange(ping, rule.AutoRangeSpeed, rule.AutoRangeMax) or 0
+					local pingAdd = 0
 					local horizon, reach = ping + rule.SwingSec, cfg.Range + pingAdd
 					local lastTp = rule.MaxFireTp
 					if data then
@@ -19098,7 +19122,7 @@ HanxAutoParry = (function()
 					end
 					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus or 8)
 					local vipStrict = (activeTier() == "vip")
-					local confirmWait = vipStrict and math.max(rule.FakeConfirmSec or 0, 0.04) or (rule.FakeConfirmSec or 0)
+					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
 					local connects = aimedEarly
 						and tp <= lastTp
@@ -19108,11 +19132,8 @@ HanxAutoParry = (function()
 							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
 						)
-					-- VIP: jangan fire terlalu dekat ke akhir anim (cegah miss karena telat)
-					-- dulu cutoff di 92% dari data.tp doang -> nyisain ~0.02s window sementara
-					-- lastTp = data.tp+0.1 ngasih kesan boleh lebih lambat. Window nyata
-					-- sekarang di tengah antara data.tp dan lastTp (~0.05-0.08s, muat 3-5 frame).
-					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
+					-- VIP: fire segera, jangan blokir
+					if connects and activeTier() ~= "vip" and math.random() < 0.08 then
 						connects = false
 					end
 					if connects then
@@ -19259,224 +19280,381 @@ HanxAutoParry = (function()
 		end
 	end)
 
-	-- ===== RING VISUAL: adornment tipis, tanpa Part, cukup ubah CFrame per frame =====
-	-- ===== RING VISUAL: radar-style, dua skema warna (Free = teal, VIP = teal+violet dual-sweep) =====
+	-- ===== RING VISUAL: Ritual Ring (visual saja; logic parry tidak disentuh) =====
 	local RING_NAME = "HanxAutoParryRing"
 	local RING_Y = -2.55
-	local RING_WIDTH = 0.12
-	local ringFolder, ringBase, ringGlowOut, ringGlowIn, ringTickFolder, ringGeoFolder, ringMid = nil, nil, nil, nil, nil, nil, nil
-	local ringTicks = {}
-	local SWEEP_SEGS = 6 -- potongan per ekor komet, makin banyak makin mulus gradasinya
-	local ringSweepA, ringSweepB = {}, {} -- arm A = teal (selalu nyala), arm B = violet (VIP doang)
-	-- sigil dalem: segitiga A selalu ada (minimalis), segitiga B (jadi hexagram penuh) VIP doang
-	local ringHexA, ringHexB = {}, {}
-	-- elemen efek tambahan khusus VIP (Free tidak berubah): rune luar, busur energi,
-	-- node berlian, heksagon dalam, pulse tipis, dan ripple mengembang.
-	local ringVipFolder, ringVipPulse, ringVipWave, ringVipCore = nil, nil, nil, nil
-	local ringVipBandIn, ringVipBandOut = nil, nil
-	local ringVipRunes, ringVipArcs, ringVipNodes, ringVipHex, ringVipSpokes = {}, {}, {}, {}, {}
-	local VIP_SWEEP_SEGS = 9
-	local ringWaveT = 0
-	local ringT = 0
-	local ringR = nil -- radius yang udah di-lerp, biar resize slider gak ngesnap kasar
-	-- animasi buka/tutup: "hidden" -> "opening" -> "shown" -> "closing" -> "hidden"
-	local ringState = "hidden"
-	local ringAnimT = 0 -- 0 = ketutup penuh/invisible, 1 = kebuka penuh
+	local RING_COLOR = Color3.fromRGB(255, 62, 86)
+	local RING_BEAT = 1.6
 	local RING_OPEN_SEC = 0.35
 	local RING_CLOSE_SEC = 0.28
-	local ringLastCenterPos = nil -- posisi terakhir yg valid, dipakai pas nutup kalau char udah mati/ilang
+	local ringFolder = nil
+	local ringParts, ringOffsets, ringMoved, ringInfo = {}, {}, {}, {}
+	local ringState = "hidden"
+	local ringAnimT = 0
+	local ringBuiltR = nil
+	local ringT = 0
+	local ringLastCenterPos = nil
+	local ringLastBase = nil
+	local ringPaintAt = 0
+	local ringLite, ringWings = false, false
+	local ringBuiltVip = nil
+	local wingFolder, wingParts, wingOffsets, wingMoved, wingInfo = nil, {}, {}, {}, {}
+	local wingTint, wingMoveAt = 0, 0
 
-	local function hideRing()
-		if ringFolder then
-			pcall(function() ringFolder:Destroy() end)
-		end
-		ringFolder, ringBase, ringGlowOut, ringGlowIn, ringTickFolder, ringGeoFolder, ringMid = nil, nil, nil, nil, nil, nil, nil
-		ringTicks, ringSweepA, ringSweepB, ringHexA, ringHexB = {}, {}, {}, {}, {}
-		ringVipFolder, ringVipPulse, ringVipWave, ringVipCore = nil, nil, nil, nil
-		ringVipBandIn, ringVipBandOut = nil, nil
-		ringVipRunes, ringVipArcs, ringVipNodes, ringVipHex, ringVipSpokes = {}, {}, {}, {}, {}
-		ringWaveT = 0
-		ringR = nil
-		ringState = "hidden"
-		ringAnimT = 0
-		ringLastCenterPos = nil
-	end
-
-	-- smoothstep: start/end pelan, tengah cepet - kerasa "buka"/"tutup" bukan linear kaku
-	local function ease(t)
+	local function ringEase(t)
 		t = math.clamp(t, 0, 1)
 		return t * t * (3 - 2 * t)
 	end
 
-	local function newRing(parent, name, color, transparency, angle, height)
-		local ad = Instance.new("CylinderHandleAdornment")
-		ad.Name = name
-		ad.Adornee = workspace.Terrain
-		ad.Color3 = color
-		ad.Transparency = transparency
-		ad.Angle = angle
-		ad.Height = height or 0.04
-		ad.AlwaysOnTop = false
-		ad.ZIndex = 1
-		ad.Parent = parent
-		return ad
+	local function ringBeat(t)
+		local a = math.exp(-((t - 0.12) / 0.07) ^ 2)
+		local b = math.exp(-((t - 0.34) / 0.09) ^ 2) * 0.7
+		return math.min(a + b, 1)
 	end
 
-	-- garis lurus (BoxHandleAdornment) buat sigil/hexagram - CylinderHandleAdornment cuma bisa
-	-- lengkung, garis lurus antar titik butuh box tipis yang di-orient manual.
-	local function newBox(parent, name, color, transparency)
-		local ad = Instance.new("BoxHandleAdornment")
-		ad.Name = name
-		ad.Adornee = workspace.Terrain
-		ad.Color3 = color
-		ad.Transparency = transparency
-		ad.AlwaysOnTop = false
-		ad.ZIndex = 1
-		ad.Parent = parent
-		return ad
-	end
-	local function setLine(ad, posA, posB, thickness)
-		local dir = posB - posA
-		local len = dir.Magnitude
-		if len < 0.01 then ad.Size = Vector3.new(thickness, thickness, 0.01); ad.CFrame = CFrame.new(posA); return end
-		ad.Size = Vector3.new(thickness, thickness, len)
-		ad.CFrame = CFrame.new((posA + posB) * 0.5, posB)
-	end
-	local function circlePoint(centerPos, r, ang)
-		return centerPos + Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r)
-	end
-
-	-- ekor komet: beberapa segmen kecil di belakang kepala, transparansi naik bertahap
-	-- biar kesannya ngabur/fading, bukan satu blok warna solid kaku.
-	local function buildSweepArm(parent, prefix, color, segCount)
-		local segs = {}
-		local n = segCount or SWEEP_SEGS
-		local headAngle = 360 / n * 0.9
-		local ad = newRing(parent, prefix .. "Head", color, 0.08, headAngle, 0.06)
-		segs[1] = ad
-		for i = 2, n do
-			local fade = (i - 1) / n
-			local tailColor = color:Lerp(Color3.fromRGB(10, 14, 20), fade * 0.55)
-			segs[i] = newRing(parent, prefix .. "Tail" .. i, tailColor, 0.25 + fade * 0.65, headAngle, 0.05)
+	-- geometri unit (lingkaran luar = 1), sama seperti RitualRing
+	local function ringGeometry()
+		local lines = {}
+		local function line(x1, y1, x2, y2, w) lines[#lines + 1] = { x1, y1, x2, y2, w or 1 } end
+		local function polar(r, deg) local a = math.rad(deg) return r * math.cos(a), r * math.sin(a) end
+		local function circle(cx, cy, r, n, w)
+			for i = 0, n - 1 do
+				local x1, y1 = polar(r, i * 360 / n)
+				local x2, y2 = polar(r, (i + 1) * 360 / n)
+				line(cx + x1, cy + y1, cx + x2, cy + y2, w)
+			end
 		end
-		return segs
+		local function star(cx, cy, r, points, skip, start, w)
+			for i = 0, points - 1 do
+				local x1, y1 = polar(r, start + i * 360 / points)
+				local x2, y2 = polar(r, start + (i + skip) * 360 / points)
+				line(cx + x1, cy + y1, cx + x2, cy + y2, w)
+			end
+		end
+
+		circle(0, 0, 1.00, 72, 1.3)
+		circle(0, 0, 0.955, 72, 0.8)
+		circle(0, 0, 0.755, 60, 1.1)
+		circle(0, 0, 0.725, 60, 0.7)
+
+		star(0, 0, 0.52, 6, 2, 90)
+		for i = 0, 5 do
+			local x, y = polar(0.62, 90 + i * 60)
+			circle(x, y, 0.105, 24, 0.9)
+			if i % 2 == 0 then
+				star(x, y, 0.075, 3, 1, 90 + i * 60, 0.7)
+				line(x - 0.06, y - 0.02, x + 0.06, y + 0.02, 0.6)
+			else
+				star(x, y, 0.075, 5, 2, 90, 0.6)
+			end
+		end
+		star(0, 0, 0.37, 5, 2, 270, 1.4)
+		circle(0, 0, 0.39, 40, 0.8)
+
+		local glyphs = {
+			{ { -.3, -.5, -.3, .5 }, { -.3, .5, .3, .2 }, { .3, .2, -.3, -.1 } },
+			{ { -.4, -.5, .4, .5 }, { .4, -.5, -.4, .5 }, { -.2, .5, .2, .5 } },
+			{ { 0, -.5, 0, .5 }, { -.4, .1, 0, .5 }, { .4, .1, 0, .5 }, { -.3, -.2, .3, -.2 } },
+			{ { -.4, -.5, 0, .5 }, { 0, .5, .4, -.5 }, { -.2, 0, .35, .1 } },
+			{ { -.3, -.5, -.3, .5 }, { .3, -.5, .3, .5 }, { -.3, .3, .3, -.3 } },
+			{ { -.4, .4, .4, .4 }, { .4, .4, -.3, -.5 }, { -.3, -.5, .4, -.3 } },
+			{ { 0, -.5, -.4, 0 }, { -.4, 0, 0, .5 }, { 0, .5, .4, 0 }, { .4, 0, -.1, -.2 } },
+		}
+		local count = 34
+		for i = 0, count - 1 do
+			local deg = i * 360 / count
+			local cx, cy = polar(0.855, deg)
+			local ux, uy = -cx / 0.855, -cy / 0.855
+			local rx, ry = uy, -ux
+			for _, s in ipairs(glyphs[(i * 3) % #glyphs + 1]) do
+				local k = 0.105
+				line(cx + (rx * s[1] + ux * s[2]) * k, cy + (ry * s[1] + uy * s[2]) * k,
+					cx + (rx * s[3] + ux * s[4]) * k, cy + (ry * s[3] + uy * s[4]) * k, 0.8)
+			end
+		end
+		return lines
 	end
 
-	local function buildRing()
-		hideRing()
+	-- free: cincin polos saja (dua lingkaran, tanpa rune/bintang)
+	local function freeRingGeometry()
+		local lines, segs = {}, 72
+		for i = 0, segs - 1 do
+			local a1, a2 = math.rad(i * 360 / segs), math.rad((i + 1) * 360 / segs)
+			lines[#lines + 1] = { math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2), 1.2 }
+		end
+		return lines
+	end
+
+	-- ===== VIP: Ritual Ring penuh (api, segel, asap, alas, detak, rune berkedip) =====
+	local vipParts, vipOffsets, vipMoved, vipInfo = {}, {}, {}, {}
+	local vipAnchor, vipSealAnchor = nil, nil
+	local vipFlames, vipPillars, vipSmokes, vipDiscs = {}, {}, {}, {}
+	local vipClock, vipLastBeat, vipPaintAt = 0, -1, 0
+	local vipRadius, vipThreatAt, vipThreatWant, vipMix = 9, 0, 0, 0
+	local VIP_ALERT = Color3.fromRGB(255, 170, 30) -- warna saat killer ada di dalam ring
+	local vipLastFloor, vipLastBase = nil, nil
+	local vipRayParams = RaycastParams.new()
+	vipRayParams.FilterType = Enum.RaycastFilterType.Exclude
+	vipRayParams.RespectCanCollide = true
+	local VIP_FIRE = "rbxasset://textures/particles/fire_main.dds"
+	local VIP_SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+	local VIP_SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+	local function vipCurve(a, b, c)
+		return NumberSequence.new({
+			NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(0.4, b), NumberSequenceKeypoint.new(1, c),
+		})
+	end
+
+	local function vipFireColor(base)
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, base:Lerp(Color3.fromRGB(220, 30, 20), 0.5)),
+			ColorSequenceKeypoint.new(0.45, base:Lerp(Color3.fromRGB(255, 70, 15), 0.6)),
+			ColorSequenceKeypoint.new(0.75, base:Lerp(Color3.fromRGB(255, 140, 20), 0.75)),
+			ColorSequenceKeypoint.new(1, base:Lerp(Color3.new(0, 0, 0), 0.55)),
+		})
+	end
+
+	local function vipEmitter(at, props)
+		local e = Instance.new("ParticleEmitter")
+		e.LightEmission, e.LightInfluence = 0.75, 0
+		e.Rotation = NumberRange.new(-180, 180)
+		e.Color = vipFireColor(RING_COLOR)
+		e.Enabled = false
+		for key, value in pairs(props) do e[key] = value end
+		e.Parent = at
+		return e
+	end
+
+	local function vipSpot(parent, x, z)
+		local a = Instance.new("Attachment")
+		a.Position = Vector3.new(x, 0.1, z)
+		a.Parent = parent
+		return a
+	end
+
+	local function clearVipState()
+		vipAnchor, vipSealAnchor = nil, nil
+		table.clear(vipParts)
+		table.clear(vipOffsets)
+		table.clear(vipMoved)
+		table.clear(vipInfo)
+		table.clear(vipFlames)
+		table.clear(vipPillars)
+		table.clear(vipSmokes)
+		table.clear(vipDiscs)
+		vipLastFloor, vipLastBase = nil, nil
+		vipLastBeat = -1
+	end
+
+	local function buildVipRing(radius)
+		local function holder()
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Transparency, p.Size = 1, Vector3.new(0.2, 0.2, 0.2)
+			p.Parent = ringFolder
+			return p
+		end
+		vipAnchor, vipSealAnchor = holder(), holder()
+		vipRadius = radius
+
+		local lite = ringLite
+		local amount = lite and 0.5 or 1
+		local around = lite and 10 or 18
+		for i = 0, around - 1 do
+			local a = math.rad(i * 360 / around)
+			local at = vipSpot(vipAnchor, math.cos(a) * radius, math.sin(a) * radius)
+			vipFlames[#vipFlames + 1] = vipEmitter(at, {
+				Texture = VIP_FIRE, Rate = 16 * amount, Lifetime = NumberRange.new(0.55, 1.05), Speed = NumberRange.new(2.5, 5),
+				Size = vipCurve(radius * 0.15, radius * 0.18, 0), Transparency = vipCurve(0.1, 0.35, 1),
+				Rotation = NumberRange.new(-15, 15), RotSpeed = NumberRange.new(-35, 35),
+				Acceleration = Vector3.new(0, 6, 0), SpreadAngle = Vector2.new(9, 9), LockedToPart = true,
+			})
+			if i % 2 == 0 then
+				vipFlames[#vipFlames + 1] = vipEmitter(at, {
+					Texture = VIP_SPARK, Rate = 3 * amount, Lifetime = NumberRange.new(0.9, 1.9), Speed = NumberRange.new(2, 5),
+					Size = vipCurve(0.35, 0.22, 0), Transparency = vipCurve(0, 0.15, 1), SpreadAngle = Vector2.new(35, 35),
+					Drag = 1.2, Acceleration = Vector3.new(0, 2.5, 0),
+				})
+			end
+		end
+		for i = 0, 5 do
+			local a = math.rad(90 + i * 60)
+			local at = vipSpot(vipSealAnchor, math.cos(a) * radius * 0.62, -math.sin(a) * radius * 0.62)
+			vipPillars[#vipPillars + 1] = vipEmitter(at, {
+				Texture = VIP_FIRE, Rate = 0, Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(7, 14),
+				Size = vipCurve(radius * 0.16, radius * 0.14, 0), Transparency = vipCurve(0.05, 0.3, 1),
+				SpreadAngle = Vector2.new(6, 6), LockedToPart = true,
+			})
+		end
+		for i = 0, (lite and 2 or 4) do
+			local a = math.rad(i * (lite and 120 or 72))
+			local at = vipSpot(vipAnchor, math.cos(a) * radius * 0.5, math.sin(a) * radius * 0.5)
+			vipSmokes[#vipSmokes + 1] = vipEmitter(at, {
+				Texture = VIP_SMOKE, Rate = 2.2 * amount, Lifetime = NumberRange.new(2.2, 3.4), Speed = NumberRange.new(0.6, 1.4),
+				Size = vipCurve(radius * 0.18, radius * 0.38, radius * 0.5), Transparency = vipCurve(1, 0.78, 1),
+				RotSpeed = NumberRange.new(-20, 20), SpreadAngle = Vector2.new(20, 20), LightEmission = 0,
+				Color = ColorSequence.new(Color3.fromRGB(90, 0, 12), Color3.fromRGB(8, 0, 4)),
+			})
+		end
+		for _, layer in ipairs({ { 1.08, 0.72 }, { 0.75, 0.75 }, { 0.4, 0.8 } }) do
+			local disc = Instance.new("CylinderHandleAdornment")
+			disc.Adornee, disc.Height, disc.Radius = vipAnchor, 0.02, radius * layer[1]
+			disc.Color3, disc.Transparency = Color3.fromRGB(22, 0, 5), layer[2]
+			disc.CFrame = CFrame.new(0, -0.07 + (1.08 - layer[1]) * 0.02, 0) * CFrame.Angles(math.rad(90), 0, 0)
+			disc.Parent = ringFolder
+			vipDiscs[#vipDiscs + 1] = disc
+		end
+
+		local lineW = 0.014 * radius
+		for i, l in ipairs(ringGeometry()) do
+			local x1, z1, x2, z2 = l[1] * radius, -l[2] * radius, l[3] * radius, -l[4] * radius
+			local w = math.max(0.04, lineW * l[5])
+			local length = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
+			local y = (i % 4) * 0.002
+			local mid = Vector3.new((x1 + x2) / 2, y, (z1 + z2) / 2)
+			local cf = CFrame.lookAt(mid, Vector3.new(x2, y, z2))
+			local mx, my = (l[1] + l[3]) / 2, (l[2] + l[4]) / 2
+			local dist = math.sqrt(mx * mx + my * my)
+			local ang = math.deg(math.atan2(my, mx)) % 360
+			local function add(size, offset, transparency)
+				local p = Instance.new("Part")
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = true, false, false, false, false, true
+				p.Size, p.Color, p.Material, p.Transparency = size, RING_COLOR, Enum.Material.Neon, 1
+				p.Parent = ringFolder
+				vipParts[#vipParts + 1] = p
+				vipOffsets[#vipOffsets + 1] = offset
+				vipInfo[#vipInfo + 1] = { t = transparency, dist = dist, around = ang }
+			end
+			add(Vector3.new(w, 0.05, length + w * 0.6), cf, 0)
+			if l[5] > 1 then
+				add(Vector3.new(w * 3.2, 0.03, length + w), cf - Vector3.new(0, 0.02, 0), 0.78)
+			end
+		end
+	end
+
+	local function updateVipRing(dt, openEase)
+		local char = LP.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if root and hum then
+			vipRayParams.FilterDescendantsInstances = { char, ringFolder }
+			local hit = workspace:Raycast(root.Position, Vector3.new(0, -30, 0), vipRayParams)
+			local y = hit and hit.Position.Y
+				or root.Position.Y - root.Size.Y / 2 - (hum.RigType == Enum.HumanoidRigType.R15 and hum.HipHeight or 2)
+			vipLastFloor = Vector3.new(root.Position.X, y + 0.14, root.Position.Z)
+		end
+		if not vipLastFloor then return end
+
+		-- killer di dalam ring → warna pindah ke amber, balik merah pelan-pelan kalau kosong
+		local nowT = os.clock()
+		if nowT - vipThreatAt >= 0.1 then
+			vipThreatAt = nowT
+			local inside = false
+			local okK, list = pcall(HV.getKillers)
+			if okK and type(list) == "table" then
+				for _, k in ipairs(list) do
+					if k.hrp and k.hrp.Parent then
+						local d = k.hrp.Position - vipLastFloor
+						if Vector3.new(d.X, 0, d.Z).Magnitude <= vipRadius + 0.5 then
+							inside = true
+							break
+						end
+					end
+				end
+			end
+			vipThreatWant = inside and 1 or 0
+		end
+		vipMix = vipMix + math.clamp(vipThreatWant - vipMix, -1, 1) * math.min(1, dt * 4)
+
+		vipClock = vipClock + dt
+		local now = os.clock()
+		local lit = openEase >= 0.6
+		for _, f in ipairs(vipFlames) do f.Enabled = lit end
+		for _, e in ipairs(vipSmokes) do e.Enabled = lit end
+		local beatNumber = math.floor(vipClock / RING_BEAT)
+		if lit and beatNumber ~= vipLastBeat then
+			vipLastBeat = beatNumber
+			for _, e in ipairs(vipPillars) do e:Emit(ringLite and 4 or 9) end
+		end
+
+		if now - vipPaintAt >= 1 / (ringLite and 15 or 30) then
+			vipPaintAt = now
+			local intro = openEase * 1.2
+			local base = RING_COLOR:Lerp(VIP_ALERT, vipMix)
+			local dark = base:Lerp(Color3.new(0, 0, 0), 0.62)
+			local light = 0.3 + 0.7 * ringBeat((vipClock / RING_BEAT) % 1)
+			for i, p in ipairs(vipParts) do
+				local d = vipInfo[i]
+				local l = light
+				if d.dist > 0.76 and d.dist < 0.95 then
+					l = math.clamp(0.55 + math.noise(d.around * 0.09, vipClock * 2.4) * 1.2 + light * 0.3, 0, 1)
+				end
+				p.Color = dark:Lerp(base, l)
+				p.Transparency = d.dist > intro and 1 or (d.t > 0 and d.t + 0.14 * (1 - l) or 0)
+			end
+			for _, e in ipairs(vipFlames) do
+				e.Color = vipFireColor(base)
+			end
+		end
+
+		if vipLastBase and (vipLastFloor - vipLastBase).Magnitude < 0.01 then return end
+		vipLastBase = vipLastFloor
+		local origin = CFrame.new(vipLastFloor)
+		vipAnchor.CFrame, vipSealAnchor.CFrame = origin, origin
+		for i = 1, #vipParts do vipMoved[i] = origin * vipOffsets[i] end
+		workspace:BulkMoveTo(vipParts, vipMoved, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+
+	local function hideRing()
+		if ringFolder then pcall(function() ringFolder:Destroy() end) end
+		ringFolder = nil
+		table.clear(ringParts)
+		table.clear(ringOffsets)
+		table.clear(ringMoved)
+		table.clear(ringInfo)
+		ringState = "hidden"
+		ringAnimT = 0
+		ringBuiltR = nil
+		ringLastCenterPos = nil
+		ringLastBase = nil
+		clearVipState()
+	end
+
+	-- bangun ulang parts kalau radius target berubah (slider Range)
+	local function buildRing(radius, isVip)
+		if ringFolder then pcall(function() ringFolder:Destroy() end) end
+		table.clear(ringParts)
+		table.clear(ringOffsets)
+		table.clear(ringMoved)
+		table.clear(ringInfo)
 		ringFolder = Instance.new("Folder")
 		ringFolder.Name = RING_NAME
 		ringFolder.Parent = workspace.CurrentCamera
-		-- base: band solid tipis, tegas, jadi anchor visual
-		ringBase = newRing(ringFolder, "Base", Color3.fromRGB(150, 235, 255), 0.25, 360, 0.05)
-		-- glow dipisah jauh dari base (radius lebih gede, lembut, lebar) biar bukan "dua garis sejajar"
-		-- melainkan satu halo lebar yang beneran kebaca sebagai cahaya, bukan ring kedua.
-		ringGlowOut = newRing(ringFolder, "GlowOut", Color3.fromRGB(100, 200, 255), 0.88, 360, 1.1)
-		ringGlowIn  = newRing(ringFolder, "GlowIn", Color3.fromRGB(150, 220, 255), 0.9, 360, 0.5)
-		-- dua lengan komet: teal selalu nyala (Free+VIP), violet nyala tambahan pas VIP
-		ringSweepA = buildSweepArm(ringFolder, "SweepA", Color3.fromRGB(120, 235, 255))
-		ringSweepB = buildSweepArm(ringFolder, "SweepB", Color3.fromRGB(255, 90, 255), VIP_SWEEP_SEGS)
-		for _, s in ipairs(ringSweepB) do s.Visible = false end
-		-- lingkaran kedua (lebih tipis, radius beda) biar kesan "layered circle" ala magic circle
-		-- referensi, bukan satu garis doang. muter sendiri, arah kebalikan base.
-		ringMid = newRing(ringFolder, "Mid", Color3.fromRGB(180, 150, 255), 0.4, 360, 0.04)
-		-- "rune band": banyak mark kecil rapet ngelilingin ring, kayak aksara di magic circle
-		-- referensi. jauh lebih padet dari versi lama (8) biar kebaca sbg band runik, bukan tick biasa.
-		ringTickFolder = Instance.new("Folder")
-		ringTickFolder.Name = "Runes"
-		ringTickFolder.Parent = ringFolder
-		for i = 1, 20 do
-			local tick = newRing(ringTickFolder, "Rune" .. i, Color3.fromRGB(210, 190, 255), 0.35, 7, 0.09)
-			ringTicks[i] = tick
+		ringBuiltR = radius
+		local lineW = (isVip and 0.014 or 0.007) * radius
+		ringBuiltVip = isVip
+		clearVipState()
+		if isVip then buildVipRing(radius) return end
+		for _, l in ipairs(freeRingGeometry()) do
+			local x1, z1 = l[1] * radius, -l[2] * radius
+			local x2, z2 = l[3] * radius, -l[4] * radius
+			local w = math.max(0.04, lineW * l[5])
+			local len = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
+			local mid = Vector3.new((x1 + x2) / 2, 0, (z1 + z2) / 2)
+			local cf = CFrame.lookAt(mid, Vector3.new(x2, 0, z2))
+			local part = Instance.new("Part")
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+			part.CastShadow, part.Massless = false, true
+			part.Size = Vector3.new(w, 0.05, len + w * 0.6)
+			part.Color = RING_COLOR
+			part.Material = Enum.Material.Neon
+			part.Transparency = 1
+			part.Parent = ringFolder
+			ringParts[#ringParts + 1] = part
+			ringOffsets[#ringOffsets + 1] = cf
+			ringInfo[#ringInfo + 1] = { ang = math.deg(math.atan2(mid.Z, mid.X)) % 360 }
 		end
-		-- sigil dalem: segitiga ganda (hexagram) gaya "containment circle" tapi neon/geometris,
-		-- bukan merah-emas klasik. segitiga A tetap jalan di Free (versi minimalis satu segitiga),
-		-- segitiga B nambah jadi hexagram penuh pas VIP.
-		ringGeoFolder = Instance.new("Folder")
-		ringGeoFolder.Name = "Sigil"
-		ringGeoFolder.Parent = ringFolder
-		for i = 1, 3 do
-			ringHexA[i] = newBox(ringGeoFolder, "HexA" .. i, Color3.fromRGB(140, 235, 255), 0.3)
-			ringHexB[i] = newBox(ringGeoFolder, "HexB" .. i, Color3.fromRGB(255, 110, 255), 0.08)
-			ringHexB[i].Visible = false
-		end
-		-- ===== elemen efek tambahan khusus VIP =====
-		ringVipFolder = Instance.new("Folder")
-		ringVipFolder.Name = "VipFX"
-		ringVipFolder.Parent = ringFolder
-		-- band rune: 24 mark, panjang & warna beda-beda biar hidup, kayak aksara
-		local runeCols = {
-			Color3.fromRGB(90, 250, 255),
-			Color3.fromRGB(255, 120, 255),
-			Color3.fromRGB(170, 140, 255),
-		}
-		for i = 1, 12 do
-			local ang = (i % 4 == 0) and 11 or ((i % 3 == 0) and 7 or ((i % 2 == 0) and 4 or 3))
-			local col = runeCols[(i % 3) + 1]
-			ringVipRunes[i] = newRing(ringVipFolder, "VRune" .. i, col, 0.05, ang, (i % 3 == 0) and 0.11 or 0.085)
-		end
-		-- dua garis tipis pembatas band rune
-		ringVipBandIn = newRing(ringVipFolder, "VBandIn", Color3.fromRGB(120, 250, 255), 0.25, 360, 0.035)
-		ringVipBandOut = newRing(ringVipFolder, "VBandOut", Color3.fromRGB(240, 130, 255), 0.25, 360, 0.035)
-		-- busur energi dalam, 4 potong, muter kebalikan arah
-		local arcCols = {
-			Color3.fromRGB(80, 250, 255),
-			Color3.fromRGB(255, 110, 255),
-			Color3.fromRGB(165, 150, 255),
-			Color3.fromRGB(80, 250, 255),
-		}
-		for i = 1, 4 do
-			ringVipArcs[i] = newRing(ringVipFolder, "VArc" .. i, arcCols[i], 0.08, 62, 0.06)
-		end
-		-- jari-jari tipis dekat ring luar
-		for i = 1, 8 do
-			ringVipSpokes[i] = newBox(ringVipFolder, "VSpoke" .. i, Color3.fromRGB(160, 245, 255), 0.2)
-		end
-		-- sparkle kecil berkelap-kelip
-		for i = 1, 4 do
-			ringVipNodes[i] = newBox(ringVipFolder, "VSpark" .. i, Color3.fromRGB(255, 255, 255), 0.0)
-		end
-		-- heksagon dalam tipis, muter pelan lawan arah hexagram
-		for i = 1, 6 do
-			ringVipHex[i] = newBox(ringVipFolder, "VHex" .. i, Color3.fromRGB(190, 255, 255), 0.1)
-		end
-		-- cincin pulse tipis + ripple yang mengembang lalu pudar
-		ringVipPulse = newRing(ringVipFolder, "VPulse", Color3.fromRGB(230, 220, 255), 0.35, 360, 0.04)
-		ringVipWave = newRing(ringVipFolder, "VWave", Color3.fromRGB(110, 245, 255), 0.35, 360, 0.07)
-		-- cincin inti terang di atas base biar warna VIP lebih cerah
-		ringVipCore = newRing(ringVipFolder, "VCore", Color3.fromRGB(140, 255, 255), 0.15, 360, 0.06)
-		-- sembunyikan dulu; nanti dinyalakan hanya saat VIP
-		for _, ad in ipairs(ringVipRunes) do ad.Visible = false end
-		for _, ad in ipairs(ringVipArcs) do ad.Visible = false end
-		for _, ad in ipairs(ringVipNodes) do ad.Visible = false end
-		for _, ad in ipairs(ringVipHex) do ad.Visible = false end
-		for _, ad in ipairs(ringVipSpokes) do ad.Visible = false end
-		ringVipBandIn.Visible = false
-		ringVipBandOut.Visible = false
-		ringVipPulse.Visible = false
-		ringVipWave.Visible = false
-		ringVipCore.Visible = false
-	end
-
-	local function setRing(ad, cf, radius, width)
-		ad.Radius = radius
-		ad.InnerRadius = math.max(0, radius - (width or RING_WIDTH))
-		ad.CFrame = cf
-	end
-
-	-- dir = arah putaran (+1/-1), biar ekor komet selalu jatuh DI BELAKANG kepala,
-	-- gak peduli lengan ini muter searah atau kebalikan jarum jam.
-	local function placeSweepArm(segs, center, flat, radius, baseAngle, spin, spacingDeg, dir)
-		for i, seg in ipairs(segs) do
-			local offset = -dir * (i - 1) * math.rad(spacingDeg)
-			setRing(seg, center * CFrame.Angles(0, baseAngle + spin + offset, 0) * flat, radius, 0.3)
-		end
-	end
-
-	-- fade satu adornment relatif ke transparency dasarnya: ease=0 -> full invisible,
-	-- ease=1 -> transparency aslinya. base diambil SEBELUM dipanggil (lihat pemakaian di bawah).
-	local function fadeTo(ad, baseTransparency, easeVal)
-		ad.Transparency = 1 - (1 - baseTransparency) * easeVal
 	end
 
 	local function updateRingVisual(dt)
@@ -19486,8 +19664,7 @@ HanxAutoParry = (function()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local wantShown = tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0
 
-		-- [FIX RING MATI SAAT PINDAH LOBBY <-> GAME] Roblox bisa mengganti kamera saat teleport.
-		-- Folder ring ikut kamera lama dan ikut terhapus, jadi bangun ulang ring-nya.
+		-- folder ikut kamera lama; kalau kamera ganti (teleport lobby<->game), bangun ulang
 		local camNow = workspace.CurrentCamera
 		if ringFolder and (not ringFolder.Parent or ringFolder.Parent ~= camNow) then
 			hideRing()
@@ -19495,24 +19672,21 @@ HanxAutoParry = (function()
 
 		if wantShown then
 			if ringState == "hidden" then
-				buildRing()
 				ringState = "opening"
 				ringAnimT = 0
 			elseif ringState == "closing" then
-				ringState = "opening" -- dibalik di tengah jalan, tetep mulus dari progress sekarang
+				ringState = "opening"
 			end
 		else
 			if ringState == "opening" or ringState == "shown" then
 				ringState = "closing"
 			elseif ringState == "hidden" then
-				return -- udah ketutup, gak perlu ngapa-ngapain
+				return
 			end
 		end
 
-		if not (ringFolder and ringFolder.Parent) then return end
-
 		if ringState == "opening" then
-			ringAnimT = math.min(1, ringAnimT + dt / RING_OPEN_SEC)
+			ringAnimT = math.min(1, ringAnimT + dt / (isVip and 0.9 or RING_OPEN_SEC))
 			if ringAnimT >= 1 then ringState = "shown" end
 		elseif ringState == "closing" then
 			ringAnimT = math.max(0, ringAnimT - dt / RING_CLOSE_SEC)
@@ -19521,162 +19695,179 @@ HanxAutoParry = (function()
 				return
 			end
 		end
-		local openEase = ease(ringAnimT)
+		local openEase = ringEase(ringAnimT)
 
+		local isVip = tier == "vip"
 		local targetRadius = math.clamp(T[tier or "free"].Range, 2, 34)
-		ringR = ringR and (ringR + (targetRadius - ringR) * math.min(1, dt * 6)) or targetRadius
-		-- radius visual "ngembang" dari kecil ke penuh pas buka, "ngempis" pas tutup
-		local radius = ringR * (0.35 + 0.65 * openEase)
-		-- pas closing, char/hrp bisa udah ilang (mati/respawn) - pakai posisi terakhir biar
-		-- animasi nutup tetep jalan mulus di tempat, bukan error/ngilang mendadak.
+		if not ringFolder or ringBuiltR == nil or math.abs(ringBuiltR - targetRadius) > 0.05 or ringBuiltVip ~= isVip then
+			buildRing(targetRadius, isVip)
+		end
+		if not ringFolder then return end
+		if isVip then updateVipRing(dt, openEase) return end
+
 		local centerPos = hrp and (hrp.Position + Vector3.new(0, RING_Y, 0)) or ringLastCenterPos
 		if not centerPos then return end
 		ringLastCenterPos = centerPos
+
+		ringT = ringT + dt
 		local center = CFrame.new(centerPos)
-		-- sumbu silinder adornment = Z, diputar supaya rebah di lantai
-		local flat = CFrame.Angles(math.rad(90), 0, 0)
-		-- muter lebih kenceng pas masih kecil/baru buka, kesan "spin-up" baru nyala
-		ringT = (ringT + dt * (1 + (1 - openEase) * 1.8)) % (math.pi * 20)
-
-		setRing(ringBase, center * flat, radius)
-		fadeTo(ringBase, 0.25, openEase)
-		local breathe = 0.5 + 0.5 * math.sin(ringT * 1.6) -- nafas pelan, hidup walau diem
-		setRing(ringGlowOut, center * flat, radius + 0.55, 2.2)
-		setRing(ringGlowIn, center * flat, radius - 0.25, 1.0)
-		fadeTo(ringGlowOut, 0.84 + 0.08 * breathe, openEase)
-		fadeTo(ringGlowIn, 0.86 + 0.06 * breathe, openEase)
-		-- lingkaran kedua, radius lebih kecil, muter lambat ke arah SEBALIKNYA dari base/rune
-		-- band - "layered circle" ala magic circle referensi, bukan satu garis tunggal.
-		local midSpin = -ringT * 0.5
-		setRing(ringMid, center * CFrame.Angles(0, midSpin, 0) * flat, radius * 0.82, 0.05)
-		fadeTo(ringMid, 0.4, openEase)
-
-		local vip = tier == "vip"
-		for _, s in ipairs(ringSweepB) do s.Visible = vip end
-		local spin = ringT * (vip and 1.4 or 0.9)
-		placeSweepArm(ringSweepA, center, flat, radius + 0.03, 0, spin, 10, 1)
-		if vip then
-			placeSweepArm(ringSweepB, center, flat, radius + 0.03, math.pi, -spin, 8, -1)
-		end
-		for i, seg in ipairs(ringSweepA) do fadeTo(seg, (i == 1) and 0.08 or (0.25 + (i - 1) / #ringSweepA * 0.65), openEase) end
-		if vip then
-			for i, seg in ipairs(ringSweepB) do fadeTo(seg, (i == 1) and 0.0 or (0.12 + (i - 1) / #ringSweepB * 0.5), openEase) end
+		if not ringLastBase or (centerPos - ringLastBase).Magnitude > 0.01 then
+			ringLastBase = centerPos
+			for i = 1, #ringParts do ringMoved[i] = center * ringOffsets[i] end
+			workspace:BulkMoveTo(ringParts, ringMoved, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 
-		-- tick ring: muter lambat berlawanan arah dari sweep, kesan radar HUD yang hidup
-		local tickSpin = -ringT * 0.3
-		for i, tick in ipairs(ringTicks) do
-			local ang = tickSpin + (i - 1) * (math.pi * 2 / #ringTicks)
-			local cf = center * CFrame.Angles(0, ang, 0) * flat
-			setRing(tick, cf, radius - 0.08, 0.06)
-			fadeTo(tick, 0.3 + 0.15 * math.sin(ringT * 2 + i), openEase)
+		local now = os.clock()
+		local animating = ringState == "opening" or ringState == "closing"
+		if animating or now - ringPaintAt >= (ringLite and 1 / 15 or 1 / 30) then
+			ringPaintAt = now
+			local light = isVip and (0.3 + 0.7 * ringBeat((ringT / RING_BEAT) % 1)) or 0.55
+			local dark = RING_COLOR:Lerp(Color3.new(0, 0, 0), 0.62)
+			local col = dark:Lerp(RING_COLOR, light)
+			if isVip then col = col:Lerp(Color3.new(1, 1, 1), 0.15 * light) end
+			local sweep = openEase * 380
+			for i, part in ipairs(ringParts) do
+				part.Color = col
+				local alpha = isVip and math.clamp((sweep - ringInfo[i].ang) / 24, 0, 1) or openEase
+				part.Transparency = 1 - alpha
+			end
 		end
+	end
 
-		-- sigil dalem: segitiga ganda muter pelan, arah berlawanan satu sama lain (gaya gear
-		-- astrolab/containment circle). hexR relatif ke radius biar ikut gede/kecil pas resize.
-		local hexR = radius * 0.56
-		local hexSpinA = ringT * 0.22
-		local hexSpinB = -ringT * 0.22 + math.pi / 6 -- offset 30° biar dua segitiga gak numpuk pas vip nyala
-		local function hexPoints(spin)
-			local p = {}
-			for i = 1, 6 do p[i] = circlePoint(centerPos, hexR, spin + (i - 1) * (math.pi / 3)) end
-			return p
-		end
-		local pA = hexPoints(hexSpinA)
-		local edgesA = { { 1, 3 }, { 3, 5 }, { 5, 1 } }
-		for i, e in ipairs(edgesA) do
-			setLine(ringHexA[i], pA[e[1]], pA[e[2]], 0.08)
-			fadeTo(ringHexA[i], 0.3, openEase)
-		end
-		for _, b in ipairs(ringHexB) do b.Visible = vip end
-		if vip then
-			local pB = hexPoints(hexSpinB)
-			local edgesB = { { 2, 4 }, { 4, 6 }, { 6, 2 } }
-			for i, e in ipairs(edgesB) do
-				setLine(ringHexB[i], pB[e[1]], pB[e[2]], 0.11)
-				fadeTo(ringHexB[i], 0.08, openEase)
-			end
-		end
+	-- ===== SAYAP (port dari RitualRing, tanpa api/emitter) =====
+	local function clearWings()
+		if wingFolder then pcall(function() wingFolder:Destroy() end) end
+		wingFolder = nil
+		table.clear(wingParts)
+		table.clear(wingOffsets)
+		table.clear(wingMoved)
+		table.clear(wingInfo)
+	end
 
-		-- ===== EFEK TAMBAHAN KHUSUS VIP (Free tidak berubah) =====
-		if ringVipFolder then
-			for _, ad in ipairs(ringVipRunes) do ad.Visible = vip end
-			for _, ad in ipairs(ringVipArcs) do ad.Visible = vip end
-			for _, ad in ipairs(ringVipNodes) do ad.Visible = vip end
-			for _, ad in ipairs(ringVipHex) do ad.Visible = vip end
-			for _, ad in ipairs(ringVipSpokes) do ad.Visible = vip end
-			if ringVipBandIn then ringVipBandIn.Visible = vip end
-			if ringVipBandOut then ringVipBandOut.Visible = vip end
-			if ringVipPulse then ringVipPulse.Visible = vip end
-			if ringVipWave then ringVipWave.Visible = vip end
-			if ringVipCore then ringVipCore.Visible = vip end
+	local function wingPart(side, offset, size, color, material, transparency, class)
+		local p = Instance.new(class or "Part")
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = true, false, false, false, false, true
+		p.Size, p.Color, p.Material, p.Transparency = size, color, material, transparency
+		p.Parent = wingFolder
+		wingParts[#wingParts + 1] = p
+		wingOffsets[#wingOffsets + 1] = offset
+		wingInfo[#wingInfo + 1] = { side = side, neon = material == Enum.Material.Neon, veil = material == Enum.Material.ForceField, t = transparency }
+		return p
+	end
+
+	local function wingBar(side, a, b, thick, material)
+		local from, to = a, b
+		return wingPart(side, CFrame.lookAt((from + to) / 2, to), Vector3.new(thick, thick, (to - from).Magnitude + thick * 0.5),
+			RING_COLOR, material, 0)
+	end
+
+	local function wingTriangle(side, a, b, c)
+		local ab, ac, bc = b - a, c - a, c - b
+		local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+		if abd > acd and abd > bcd then c, a = a, c elseif acd > bcd and acd > abd then a, b = b, a end
+		ab, ac, bc = b - a, c - a, c - b
+		local right = ac:Cross(ab).Unit
+		local up = bc:Cross(right).Unit
+		local back = bc.Unit
+		local height = math.abs(ab:Dot(up))
+		wingPart(side, CFrame.fromMatrix((a + b) / 2, right, up, back), Vector3.new(0.05, height, math.abs(ab:Dot(back))),
+			RING_COLOR, Enum.Material.ForceField, 0.35, "WedgePart")
+		wingPart(side, CFrame.fromMatrix((a + c) / 2, -right, up, -back), Vector3.new(0.05, height, math.abs(ac:Dot(back))),
+			RING_COLOR, Enum.Material.ForceField, 0.35, "WedgePart")
+	end
+
+	local function buildWings()
+		clearWings()
+		if not ringWings or activeTier() ~= "vip" then return end
+		wingFolder = Instance.new("Folder")
+		wingFolder.Name = "HanxAutoParryWings"
+		wingFolder.Parent = workspace.CurrentCamera
+		for _, side in ipairs({ -1, 1 }) do
+			local function v(x, y) return Vector3.new(side * x, y, 0) end
+			local root, elbow, wrist = v(0.25, 0.35), v(1.7, 2.1), v(3.0, 2.9)
+			local base = v(0.25, -0.65)
+			local tips = { v(5.8, 2.5), v(5.0, 0.4), v(3.6, -0.9), v(2.0, -1.35) }
+			local edge = { tips[1] }
+			for i = 1, #tips do
+				local nextPoint = tips[i + 1] or base
+				edge[#edge + 1] = ((tips[i] + nextPoint) / 2):Lerp(wrist, 0.22)
+				edge[#edge + 1] = nextPoint
+			end
+			for i = 1, #edge - 1 do
+				wingTriangle(side, wrist, edge[i], edge[i + 1])
+				wingBar(side, edge[i], edge[i + 1], 0.07, Enum.Material.Neon)
+			end
+			wingTriangle(side, wrist, base, root)
+			wingTriangle(side, wrist, root, elbow)
+			wingBar(side, root, elbow, 0.09, Enum.Material.Neon)
+			wingBar(side, elbow, wrist, 0.08, Enum.Material.Neon)
+			for _, tip in ipairs(tips) do
+				wingBar(side, wrist, tip, 0.035, Enum.Material.Neon)
+			end
+			if activeTier() == "vip" then
+				for index, at in ipairs(edge) do
+					local holder = wingPart(side, CFrame.new(at), Vector3.new(0.15, 0.15, 0.15), Color3.fromRGB(20, 6, 8), Enum.Material.SmoothPlastic, 1)
+					vipEmitter(holder, {
+						Texture = VIP_SPARK, Rate = ringLite and 2 or 5, Lifetime = NumberRange.new(0.8, 1.6),
+						Speed = NumberRange.new(0.3, 1.2), Size = vipCurve(0.4, 0.25, 0), Transparency = vipCurve(0.1, 0.3, 1),
+						SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -1.2, 0), Drag = 1, Enabled = true,
+					})
+					if index % 2 == 1 then
+						vipEmitter(holder, {
+							Texture = VIP_FIRE, Rate = ringLite and 3 or 7, Lifetime = NumberRange.new(0.35, 0.7),
+							Speed = NumberRange.new(0.3, 1), Size = vipCurve(0.6, 0.45, 0), Transparency = vipCurve(0.45, 0.65, 1),
+							Acceleration = Vector3.new(0, 3, 0), Enabled = true,
+						})
+					end
+				end
+			end
 		end
-		if vip and ringVipFolder then
-			-- napas pelan: semua radius VIP ikut mengembang-kempis tipis biar ga kaku
-			local vb = 1 + 0.02 * math.sin(ringT * 1.5)
-			-- cincin inti terang: tebal & terangnya ikut berdenyut
-			setRing(ringVipCore, center * flat, radius, 0.045 + 0.03 * (0.5 + 0.5 * math.sin(ringT * 3)))
-			fadeTo(ringVipCore, 0.04 + 0.16 * (0.5 + 0.5 * math.sin(ringT * 3)), openEase)
-			-- band rune: dua garis pembatas + aksara yang muter pelan
-			local bandPulse = 0.5 + 0.5 * math.sin(ringT * 1.8)
-			setRing(ringVipBandIn, center * flat, (radius + 0.07) * vb + 0.02 * math.sin(ringT * 1.9), 0.032)
-			fadeTo(ringVipBandIn, 0.1 + 0.18 * bandPulse, openEase)
-			setRing(ringVipBandOut, center * flat, (radius + 0.34) * vb + 0.03 * math.sin(ringT * 1.9 + 0.8), 0.035)
-			fadeTo(ringVipBandOut, 0.08 + 0.2 * bandPulse, openEase)
-			local vRuneSpin = ringT * 0.22 + 0.06 * math.sin(ringT * 0.7)
-			for i, tick in ipairs(ringVipRunes) do
-				local ang = vRuneSpin + (i - 1) * (math.pi * 2 / #ringVipRunes)
-				local wave = 0.5 + 0.5 * math.sin(ringT * 3 - i * 0.55) -- gelombang terang jalan keliling
-				local rr = (radius + 0.13 + ((i % 2 == 0) and 0.07 or 0)) * vb + 0.02 * math.sin(ringT * 3 - i * 0.55)
-				setRing(tick, center * CFrame.Angles(0, ang, 0) * flat, rr, 0.055)
-				fadeTo(tick, 0.02 + 0.3 * wave, openEase)
-			end
-			-- busur energi dalam, 4 potong, putarannya naik-turun biar ga monoton
-			local arcSpin = -ringT * 0.62 - 0.22 * math.sin(ringT * 0.8)
-			for i, arc in ipairs(ringVipArcs) do
-				local a0 = arcSpin + (i - 1) * (math.pi * 2 / #ringVipArcs)
-				local rr = radius * 0.88 + 0.035 * math.sin(ringT * 2 + i * 0.9)
-				setRing(arc, center * CFrame.Angles(0, a0, 0) * flat, rr, 0.06)
-				fadeTo(arc, 0.02 + 0.22 * (0.5 + 0.5 * math.sin(ringT * 2.4 + i * 1.7)), openEase)
-			end
-			-- jari-jari tipis dekat ring luar, panjang tiap spoke beda & berdenyut
-			local spokeSpin = ringT * 0.2 + 0.1 * math.sin(ringT * 0.9)
-			for i, spoke in ipairs(ringVipSpokes) do
-				local ang = spokeSpin + (i - 1) * (math.pi * 2 / #ringVipSpokes)
-				local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
-				local rIn = radius * 0.62 + 0.02 * math.sin(ringT * 2.2 + i)
-				local rOut = radius * (0.80 + 0.035 * math.sin(ringT * 2 + i * 0.8))
-				setLine(spoke, centerPos + dir * rIn, centerPos + dir * rOut, 0.05)
-				fadeTo(spoke, 0.08 + 0.18 * (0.5 + 0.5 * math.sin(ringT * 2.4 - i * 0.6)), openEase)
-			end
-			-- sparkle: 8 titik, ada yang muter searah dan kebalikan, kelap-kelip cepat
-			for i, node in ipairs(ringVipNodes) do
-				local dirF = (i % 2 == 0) and 1 or -1
-				local ang = dirF * ringT * (0.35 + 0.06 * (i % 4)) + i * (math.pi * 2 / #ringVipNodes)
-				local rr = radius * (0.58 + 0.09 * ((i % 4) / 3)) + 0.02 * math.sin(ringT * 3 + i)
-				local pos = circlePoint(centerPos, rr, ang)
-				local tw = 0.5 + 0.5 * math.sin(ringT * 6 + i * 2.3)
-				local half = 0.05 + 0.04 * tw
-				setLine(node, pos - Vector3.new(half, 0, 0), pos + Vector3.new(half, 0, 0), 0.1)
-				fadeTo(node, 0.02 + 0.38 * tw, openEase)
-			end
-			-- heksagon dalam: ukuran ikut bernapas, putarannya sedikit goyang
-			local innerR = radius * (0.4 + 0.028 * math.sin(ringT * 1.5))
-			local innerSpin = -ringT * 0.35 + 0.18 * math.sin(ringT * 0.7)
-			local ip = {}
-			for i = 1, 6 do ip[i] = circlePoint(centerPos, innerR, innerSpin + (i - 1) * (math.pi / 3)) end
-			for i = 1, 6 do
-				setLine(ringVipHex[i], ip[i], ip[i % 6 + 1], 0.07)
-				fadeTo(ringVipHex[i], 0.05 + 0.16 * (0.5 + 0.5 * math.sin(ringT * 2.6 - i * 0.7)), openEase)
-			end
-			-- cincin pulse tipis di dalam base
-			setRing(ringVipPulse, center * flat, radius * (0.92 + 0.02 * math.sin(ringT * 2.1)), 0.025 + 0.02 * (0.5 + 0.5 * math.sin(ringT * 2.1)))
-			fadeTo(ringVipPulse, 0.32 + 0.28 * math.sin(ringT * 2.1), openEase)
-			-- ripple mengembang keluar lalu pudar, garisnya makin tipis saat melebar
-			ringWaveT = (ringWaveT + dt * 0.7) % 1
-			setRing(ringVipWave, center * flat, radius + 0.1 + ringWaveT * 1.9, 0.03 + 0.09 * (1 - ringWaveT))
-			fadeTo(ringVipWave, 0.02 + ringWaveT * 0.8, openEase)
+		wingTint = 0
+	end
+
+	local function hideWings()
+		clearWings()
+	end
+
+	track(RunService.RenderStepped:Connect(function()
+		if not API.Alive then return end
+		if not ringWings or activeTier() ~= "vip" then
+			if wingFolder then hideWings() end
+			return
 		end
+		if not wingFolder or wingFolder.Parent ~= workspace.CurrentCamera then buildWings() end
+		if not wingFolder then return end
+		local char = LP.Character
+		local torso = char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
+		if not torso then return end
+		local now = os.clock()
+		if ringLite and now - wingMoveAt < 1 / 30 then return end
+		wingMoveAt = now
+		local flap = math.sin(now / RING_BEAT * math.pi * 2)
+		local hinge = torso.CFrame * CFrame.new(0, 0.2, torso.Size.Z / 2 + 0.15)
+		local bend = math.rad(22 + flap * 20)
+		local left = hinge * CFrame.Angles(0, bend, 0)
+		local right = hinge * CFrame.Angles(0, -bend, 0)
+		for i = 1, #wingParts do wingMoved[i] = (wingInfo[i].side < 0 and left or right) * wingOffsets[i] end
+		workspace:BulkMoveTo(wingParts, wingMoved, Enum.BulkMoveMode.FireCFrameChanged)
+		local glow = ringBeat((now / RING_BEAT) % 1)
+		for i, p in ipairs(wingParts) do
+			if wingInfo[i].veil then p.Transparency = wingInfo[i].t - glow * 0.3 end
+		end
+		if now - wingTint >= 0.2 then
+			wingTint = now
+			local dark = RING_COLOR:Lerp(Color3.new(0, 0, 0), 0.62)
+			local col = dark:Lerp(RING_COLOR, 0.3 + 0.7 * glow)
+			for i, p in ipairs(wingParts) do
+				if wingInfo[i].neon or wingInfo[i].veil then p.Color = col end
+			end
+		end
+	end))
+
+	function API.SetRingLite(v) ringLite = (v == true) end
+	function API.SetRingWings(v)
+		ringWings = (v == true)
+		if ringWings then buildWings() else hideWings() end
 	end
 
 	track(RunService.RenderStepped:Connect(function(dt)
@@ -19706,7 +19897,7 @@ HanxAutoParry = (function()
 		API.Refresh()
 	end
 	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 9, 1, 30) end
-	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 180, 0, 400) end
 	function API.SetRing(v) API.RingOn = (v == true) end
 	function API.SetFreeRangeAuto(v) T.free.RangeAuto = (v == true) end
 	function API.SetFreeTimingAuto(v) T.free.TimingAuto = (v == true) end
@@ -19714,7 +19905,7 @@ HanxAutoParry = (function()
 	function API.SetVipTimingAuto(v) T.vip.TimingAuto = (v == true) end
 	function API.SetVipMode(m) if VIP_MODES[m] then T.vip.Mode = m end end
 	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
-	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 180, 0, 400) end
 	function API.SetVipHitbox(v) T.vip.Hitbox = (v == true); T.free.Hitbox = T.vip.Hitbox end
 	function API.SetVipPing(ms) T.vip.PingExtraMs = math.clamp(tonumber(ms) or 0, 0, 150) end
 	function API.GetClientCount()
@@ -24300,6 +24491,14 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryFreeRing = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetRing(HV.FeatureState.AutoParryFreeRing) end
 	end
+	HV.Callbacks["Survivor / AutoParryRingLite"] = function(v)
+		HV.FeatureState.AutoParryRingLite = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetRingLite(HV.FeatureState.AutoParryRingLite) end
+	end
+	HV.Callbacks["Survivor / AutoParryRingWings"] = function(v)
+		HV.FeatureState.AutoParryRingWings = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetRingWings(HV.FeatureState.AutoParryRingWings) end
+	end
 	HV.Callbacks["Survivor / AutoParryFreeRange"] = function(v)
 		HV.FeatureState.AutoParryFreeRange = HV.safeClamp(tonumber(v) or 9, 1, 30)
 		if HanxAutoParry then HanxAutoParry.SetFreeRange(HV.FeatureState.AutoParryFreeRange) end
@@ -26641,27 +26840,19 @@ function HV.buildSurvivor()
 		Controls = {
 			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
 			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
+			{ Type = "toggle", Label = "Ring Hemat HP", Default = false, Key = "Survivor / AutoParryRingLite",
+			  GetState = function() return HV.FeatureState.AutoParryRingLite == true end },
+			{ Type = "toggle", Label = "Ring Sayap", Default = false, Key = "Survivor / AutoParryRingWings",
+			  GetState = function() return HV.FeatureState.AutoParryRingWings == true end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
 			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
-			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
+			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
-			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
-			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 0 end },
-			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 180, Suffix = " ms",
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 180 end },
+			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
-			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
-			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
-			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
-			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
-			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
-			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
-			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
-			  Options = {
-				{ Label = "Safe", Value = "Aman" },
-				{ Label = "Balanced", Value = "Seimbang" },
-				{ Label = "Aggressive", Value = "Agresif" },
-			  },
-			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
+
 		},
 	})
 
@@ -26683,25 +26874,12 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
 			  Key = "Survivor / AutoParryFreeRange", GetState = function() return HV.FeatureState.AutoParryFreeRange or 9 end },
-			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
+			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryFreeRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
 			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return HV.FeatureState.AutoParryFreeTiming or 0 end },
-			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
+			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryFreeTimingAuto ~= false end },
-			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
-			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
-			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
-			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
-			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
-			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
-			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
-			  Options = {
-				{ Label = "Safe", Value = "Aman" },
-				{ Label = "Balanced", Value = "Seimbang" },
-				{ Label = "Aggressive", Value = "Agresif" },
-			  },
-			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
 		},
 	})
 
@@ -26866,7 +27044,7 @@ function HV.buildSurvivor()
 			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return HV.FeatureState.FakePerkPerfectLanding == true end },
 			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return HV.FeatureState.FakePerkAdrenalineRush == true end },
 			{ Type = "toggle", Label = "Eyes of Heaven", Default = false, Key = "Survivor / FP_EyesOfHeaven", GetState = function() return HV.FeatureState.FakePerkEyesOfHeaven == true end },
-			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 120, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 120 end },
+			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 180, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 180 end },
 		},
 	})
 
@@ -27820,6 +27998,8 @@ HV.trackConn(HV.GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 		if cam then
 			local ring = cam:FindFirstChild("HanxAutoParryRing")
 			if ring then pcall(function() ring:Destroy() end) end
+			local wings = cam:FindFirstChild("HanxAutoParryWings")
+			if wings then pcall(function() wings:Destroy() end) end
 		end
 	end)
 	pcall(function()
