@@ -18808,6 +18808,17 @@ HanxAutoParry = (function()
 	local pendingTracks = setmetatable({}, { __mode = "k" })
 	local watchedChars = setmetatable({}, { __mode = "k" })
 	local HANDLED_TIMEOUT = 1.5 -- reset handled setelah 1.5 detik
+	DBG.Reasons = DBG.Reasons or {}
+	local lastWhy, lastWhyAt = nil, 0
+	local function noteReject(why)
+		local now = os.clock()
+		if why == lastWhy and now - lastWhyAt < 0.5 then return end
+		lastWhy, lastWhyAt = why, now
+		local list = DBG.Reasons
+		list[#list + 1] = string.format("%.1f %s", now, why)
+		while #list > 8 do table.remove(list, 1) end
+		DBG.LastReject = why
+	end
 
 	local function readTrack(t)
 		local ok, playing, tp, len = pcall(function()
@@ -19012,11 +19023,8 @@ HanxAutoParry = (function()
 					pcall(learnFromHit)
 					pcall(adaptOnHit)
 					-- Kena hit setelah parry sukses: mulai cooldown 60s
-					if daggerUsed then
-						daggerUsed = false
-						daggerCooldownEnd = os.clock() + DAGGER_COOLDOWN
-						DBG.LastErr = "kena hit, cooldown 60s"
-					end
+					-- cooldown kena hit DIHAPUS (tebakan hub). kalau game tetep ngunci dagger, parry ditolak dan kecatat di DBG.Reasons.
+					daggerUsed = false
 				end
 			end))
 		end)
@@ -19037,6 +19045,8 @@ HanxAutoParry = (function()
 		if not playing then return end
 		pendingTracks[track] = true
 		local startT = os.clock()
+		-- watchdog: kalau loop parry gagal sebelum ngebersihin flag, track jangan nyangkut selamanya
+		task.delay(3, function() pendingTracks[track] = nil end)
 		local trackAnimId = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
 		if trackAnimId ~= "" then
 			DBG.LastAnimId = trackAnimId
@@ -19128,6 +19138,13 @@ HanxAutoParry = (function()
 						end
 					end
 				end
+				-- FOKUS: selama serangan, badan hadap ke killer (yaw saja, posisi tetap)
+				if HV.FeatureState.AutoParryFocus == true then
+					local flatK = Vector3.new(kHRP.Position.X - myHRP.Position.X, 0, kHRP.Position.Z - myHRP.Position.Z)
+					if flatK.Magnitude > 0.1 then
+						myHRP.CFrame = CFrame.lookAt(myHRP.Position, myHRP.Position + flatK.Unit)
+					end
+				end
 				-- bulatkan ke frame terdekat
 				if tp + frameDt * speed * 0.5 >= targetTp then
 					local gap, aimDot, toFlat = bodyThreat(myChar, myHRP, kHRP)
@@ -19159,10 +19176,15 @@ HanxAutoParry = (function()
 					if connects and activeTier() ~= "vip" and math.random() < 0.08 then
 						connects = false
 					end
+					if not connects then
+						noteReject(not aimedEarly and "fake: ga mengarah saat mulai" or ((os.clock() - startT) < confirmWait and "tunggu confirm" or "jangkauan/arah ga kena"))
+					end
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
 						DBG.LastAttemptAt = os.clock()
-						if ExecuteLegitParry(kHRP) then
+						local fired = ExecuteLegitParry(kHRP)
+						if not fired then noteReject("parry ditolak (cooldown/dagger/game)") end
+						if fired then
 							handledTracks[track] = true
 							handledAt[track] = os.clock()
 							DBG.LastSuccessAnim = trackAnimId
@@ -24623,6 +24645,9 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryVipHitbox = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetVipHitbox(HV.FeatureState.AutoParryVipHitbox) end
 	end
+	HV.Callbacks["Survivor / AutoParryFocus"] = function(v)
+		HV.FeatureState.AutoParryFocus = (v == true)
+	end
 	HV.Callbacks["Survivor / AutoParryChase"] = function(v)
 		HV.FeatureState.AutoParryChase = (v == true)
 	end
@@ -27235,6 +27260,8 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
 			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
 			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
+			{ Type = "toggle", Label = "Fokus Killer", Default = false, Key = "Survivor / AutoParryFocus",
+			  GetState = function() return HV.FeatureState.AutoParryFocus == true end },
 			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
 			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
 			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
