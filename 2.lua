@@ -5425,6 +5425,7 @@ HV.fpsEffectClean = function(inst)
 	if not inst or HV.fpsDone[inst] then return end
 	local ok, cn = pcall(function() return inst.ClassName end)
 	if not ok or type(cn) ~= "string" then return end
+	-- Lighting effects
 	if cn == "BloomEffect" or cn == "BlurEffect" or cn == "DepthOfFieldEffect"
 		or cn == "SunRaysEffect" or cn == "ColorCorrectionEffect" or cn == "Clouds" then
 		HV.fpsDone[inst] = true
@@ -5438,6 +5439,21 @@ HV.fpsEffectClean = function(inst)
 			if inst.Glare ~= 0 then HV.fpsRemember(inst, "Glare", 0) end
 			if inst.Haze ~= 0 then HV.fpsRemember(inst, "Haze", 0) end
 		end)
+	-- Particles
+	elseif cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles" then
+		HV.fpsDone[inst] = true
+		pcall(function()
+			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
+		end)
+	-- Trails and beams
+	elseif cn == "Trail" or cn == "Beam" then
+		HV.fpsDone[inst] = true
+		pcall(function()
+			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
+		end)
+	-- Decals and textures (optional, might affect gameplay)
+	elseif cn == "Decal" or cn == "Texture" then
+		-- Skip, might be needed for gameplay
 	end
 end
 
@@ -5498,6 +5514,22 @@ function HV.fpsOnRun()
 		if s and s.Rendering then HV.fpsQualitySaved = s.Rendering.QualityLevel end
 	end)
 	setGraphicsQuality(Enum.QualityLevel.Level01)
+	-- Stabilkan jaringan: kurangi streaming radius
+	pcall(function()
+		local ps = game:GetService("PhysicsSettings")
+		if ps then
+			HV.fpsRemember(ps, "PhysicsEnvironmentalThrottle", Enum.EnviromentalPhysicsThrottle.Disabled)
+		end
+	end)
+	pcall(function()
+		workspace.StreamingEnabled = true
+		if workspace.StreamingMinRadius > 64 then
+			HV.fpsRemember(workspace, "StreamingMinRadius", 64)
+		end
+		if workspace.StreamingTargetRadius > 256 then
+			HV.fpsRemember(workspace, "StreamingTargetRadius", 256)
+		end
+	end)
 	HV.fpsLightingOn()
 	HV.fpsTerrainOn()
 	HV.fpsScan(workspace)
@@ -11196,7 +11228,11 @@ function HV.start()
     active = true
     scan()
     conns[#conns + 1] = workspace.DescendantAdded:Connect(HV.addPallet)
-    conns[#conns + 1] = RunService.Heartbeat:Connect(function() pcall(step) end)
+    local palletTick = 0
+    conns[#conns + 1] = RunService.Heartbeat:Connect(function()
+        palletTick = palletTick + 1
+        if palletTick % 3 == 0 then pcall(step) end -- 20fps, lebih ringan
+    end)
     conns[#conns + 1] = LP.CharacterAdded:Connect(function() used, tries = {}, {} end)
 end
 
@@ -13724,6 +13760,28 @@ function HV.ensureObjectCache()
 		HV.cacheObject(descendants[i])
 	end
 end
+
+-- Reset cache saat masuk game baru (lobby -> game)
+local lastMap = nil
+task.spawn(function()
+	while not HV.unloaded do
+		local map = HV.Workspace:FindFirstChild("Map")
+		if map ~= lastMap then
+			lastMap = map
+			if map then
+				-- Map baru muncul, reset cache
+				HV.HanxFullVisuals.CacheReady = false
+				HV.HanxFullVisuals.CachedPallet = {}
+				HV.HanxFullVisuals.CachedSCP = {}
+				HV.HanxFullVisuals.CachedBearTrap = {}
+				HV.HanxFullVisuals.CachedVault = {}
+				pcall(HV.clearPlayerESP)
+			end
+		end
+		task.wait(1)
+	end
+end)
+
 
 -- Default NYALA. Pallet asli punya PalletPoint / PalletPointSlide di induknya
 -- (sama seperti definisi pallet di Auto Pallet), hiasan rak gudang tidak.
@@ -17963,7 +18021,13 @@ HanxAutoParry = (function()
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
+	-- singleton: matiin instance hub lama kalau di-execute lagi
+	pcall(function()
+		if type(getgenv().HanxKillPrev) == "function" then getgenv().HanxKillPrev() end
+		getgenv().HanxKillPrev = function() API.Alive = false; API.Enabled = false end
+	end)
 	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, LastFireAt = 0, SeenAnims = {}, LastErr = "" }
+	pcall(function() getgenv().HanxParryDBG = DBG end) -- bisa dibaca dari console executor
 
 	-- Nilai tuning. Dioptimasi anti-fake-hit + support ping tinggi + prioritas VIP.
 	local TUNE = {
@@ -18495,7 +18559,11 @@ HanxAutoParry = (function()
 	local busy = false
 	local daggerCooldownEnd = 0
 	local daggerUsed = false -- true jika parry sukses, harus kena hit dulu
+	local daggerUsedAt = 0
+	local parryPendingAt = 0 -- kapan parry terakhir dikirim; hasil final dari parryResult game
+	local DAGGER_USED_TIMEOUT = 20 -- fallback: kalau hit ga kedeteksi, dagger balik setelah 20 dtk
 	local DAGGER_COOLDOWN = 60
+	local DEBUG_PARRY_PATH = true -- log jalur parry + dagger di tangan. set false kalau udah ga perlu
 
 	local faceToken = 0
 	local function faceKiller(myRoot, killerRoot)
@@ -18506,6 +18574,94 @@ HanxAutoParry = (function()
 			myRoot.CFrame = CFrame.lookAt(myRoot.Position, myRoot.Position + flat)
 		end
 	end
+	-- REMOTE SPY (log-only, default mati). aktifin: getgenv().HanxRemoteSpy = true sebelum jalanin hub
+	do
+		if getgenv().HanxRemoteSpy == true then
+			local lastSeen, hooked = {}, 0
+			local function hookRemote(r)
+				if hooked > 400 then return end
+				if not (r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent")) then return end
+				hooked = hooked + 1
+				r.OnClientEvent:Connect(function()
+					local now = os.clock()
+					if now - (lastSeen[r] or 0) > 0.3 then
+						lastSeen[r] = now
+						print(string.format("[REMOTE] %.2f %s", now, r:GetFullName()))
+					end
+				end)
+			end
+			local function scan(root)
+				if not root then return end
+				for _, r in ipairs(root:GetDescendants()) do hookRemote(r) end
+				root.DescendantAdded:Connect(hookRemote)
+			end
+			local okS, errS = pcall(function()
+				scan(game:GetService("ReplicatedStorage"))
+				scan(game:GetService("Workspace"))
+			end)
+			print("[REMOTE] spy aktif, hooked=" .. tostring(hooked) .. (okS and "" or (" err=" .. tostring(errS))))
+		end
+	end
+	-- parryResult dari game: sumber kebenaran sukses/gagal. kalau argumen pertama boolean, dipake langsung.
+	pcall(function()
+		local items = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+		items = items and items:FindFirstChild("Items")
+		local dag = items and items:FindFirstChild("Parrying Dagger")
+		local res = dag and dag:FindFirstChild("parryResult")
+		if res and res:IsA("RemoteEvent") then
+			res.OnClientEvent:Connect(function(...)
+				if not API.Alive then return end
+				local args = {...}
+				local okv = args[1]
+				DBG.LastParryResult = tostring(okv)
+				print("[PARRY RESULT] " .. tostring(okv) .. " (" .. #args .. " arg)")
+				if os.clock() - parryPendingAt < 1.5 then
+					parryPendingAt = 0
+					if okv == true then
+						daggerUsed = true
+						daggerUsedAt = os.clock()
+						DBG.LastFireAt = os.clock()
+						DBG.LastSuccessAt = os.clock()
+					elseif okv == false then
+						daggerUsed = false
+						daggerCooldownEnd = os.clock() + DAGGER_COOLDOWN
+						DBG.LastErr = "miss, cooldown 60s"
+					end
+				end
+			end)
+		end
+	end)
+	local faceTarget, faceUntil, autoRotOff = nil, 0, false
+	RunService.Heartbeat:Connect(function()
+		local c = LP.Character
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		local hrp = c and c:FindFirstChild("HumanoidRootPart")
+		-- lagi diangkat / ragdoll / di-weld: jangan ganggu CFrame (bikin badan muter)
+		local carried = not hrp or not hum or hum.Health <= 0 or hum.PlatformStand or hum.Sit
+			or hrp.Anchored or hrp:FindFirstChildWhichIsA("WeldConstraint") ~= nil
+		if carried then
+			faceTarget = nil
+		end
+		-- killer udah dalam 8 stud: kunci hadap duluan (hanya jika Fokus Killer ON)
+		if API.Enabled and HV.FeatureState.AutoParryFocus == true and not carried and hrp and hum and hum.Health > 0 then
+			for _, e in ipairs(HV.getKillers()) do
+				if e.hrp and e.hrp.Parent and (e.hrp.Position - hrp.Position).Magnitude <= 8 then
+					faceTarget = e.hrp
+					faceUntil = os.clock() + 0.15
+					break
+				end
+			end
+		end
+		local active = not carried and faceTarget and faceTarget.Parent and os.clock() < faceUntil and hrp and hum and hum.Health > 0
+		if active then
+			if not autoRotOff then hum.AutoRotate = false; autoRotOff = true end
+			faceKiller(hrp, faceTarget)
+		elseif autoRotOff then
+			if hum then hum.AutoRotate = true end
+			autoRotOff = false
+			faceTarget = nil
+		end
+	end)
 	local function holdFace(killerRoot)
 		faceToken = faceToken + 1
 		local mine = faceToken
@@ -18533,7 +18689,22 @@ HanxAutoParry = (function()
 				return false 
 			end
 			if ctrl.isParryResolving == true then blocked = true; DBG.LastErr = "resolving"; return false end
-			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then blocked = true; DBG.LastErr = "CanUse=false"; return false end
+			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then
+				blocked = true; DBG.LastErr = "CanUse=false"
+				if DEBUG_PARRY_PATH and (os.clock() - (DBG.CanUseDumpAt or 0)) > 5 then
+					DBG.CanUseDumpAt = os.clock()
+					print("[CANUSE DUMP] ----")
+					for k, v in pairs(ctrl) do
+						local t = type(v)
+						if t ~= "function" and t ~= "table" and t ~= "userdata" then print("[CANUSE DUMP] " .. tostring(k) .. " = " .. tostring(v)) end
+					end
+					local hum = char and char:FindFirstChildOfClass("Humanoid")
+					print("[CANUSE DUMP] humanoid state = " .. tostring(hum and hum:GetState()))
+					print("[CANUSE DUMP] char attrs: " .. tostring(char and next(char:GetAttributes()) ~= nil))
+					if char then for k, v in pairs(char:GetAttributes()) do print("[CANUSE DUMP] attr " .. tostring(k) .. " = " .. tostring(v)) end end
+				end
+				return false
+			end
 			return ctrl:Parry()
 		end)
 		if ok and res ~= false then return true, false end
@@ -18705,6 +18876,19 @@ HanxAutoParry = (function()
 		if carryBlocked() then DBG.LastErr = "digendong / baru lepas"; return false end
 		if busy or not API.Enabled or not LP.Character then return false end
 		local now = os.clock()
+		-- lagi knocked: game ga bisa parry, jangan nyoba
+		do
+			local kc = LP.Character
+			if kc and (kc:GetAttribute("Knocked") == true or kc:GetAttribute("ActionState") == "knocked") then
+				DBG.LastErr = "knocked"
+				return false
+			end
+		end
+		-- tahan fire selama parry sebelumnya belum dibales game (max 0.5 dtk)
+		if parryPendingAt > 0 and (now - parryPendingAt) < 0.5 then
+			DBG.LastErr = "nunggu hasil game"
+			return false
+		end
 		-- Cek cooldown dagger
 		if now < daggerCooldownEnd then
 			DBG.LastErr = "cooldown " .. math.ceil(daggerCooldownEnd - now) .. "s"
@@ -18712,8 +18896,11 @@ HanxAutoParry = (function()
 		end
 		-- Cek dagger sudah dipakai (harus kena hit dulu)
 		if daggerUsed then
-			DBG.LastErr = "dagger used, tunggu kena hit"
-			return false
+			if now - daggerUsedAt < DAGGER_USED_TIMEOUT then
+				DBG.LastErr = "dagger used, tunggu kena hit"
+				return false
+			end
+			daggerUsed = false -- fallback: hit ga kedeteksi, dagger dianggap siap
 		end
 		if (now - lastTry) < 0.012 then return false end
 		if (now - lastParryAttempt) < TUNE.RelockSec then return false end
@@ -18738,11 +18925,12 @@ HanxAutoParry = (function()
 			faceKiller(char:FindFirstChild("HumanoidRootPart"), killerRoot)
 
 			local success, blocked = false, false
+			local path = "?" -- DEBUG_PARRY_PATH
 			local function tryAll()
 				for _, ctrl in ipairs(cachedParryControllers) do
 					local good, wait = tryClientParry(ctrl, char)
 					blocked = blocked or wait
-					if good then success = true; return end
+					if good then success = true; path = "controller"; return end
 				end
 			end
 			tryAll()
@@ -18751,23 +18939,25 @@ HanxAutoParry = (function()
 				tryAll()
 			end
 
-			if not success and not blocked then
+			if not success and not blocked and #cachedParryControllers == 0 then
 				DBG.LastErr = (DBG.LastErr or "?") .. " | fb"
 				success = fallbackParry(char, dagger)
+				path = "remote"
 			end
 
+			if DEBUG_PARRY_PATH then
+				print("[PARRY PATH] " .. path .. " | success=" .. tostring(success) .. " | dagger held=" .. tostring(dagger ~= nil and dagger.Parent == char))
+			end
 			if success then
 				didParry = true
-				daggerUsed = true -- parry sukses, harus kena hit dulu
-				DBG.LastFireAt = os.clock()
-				DBG.LastSuccessAt = os.clock()
+				parryPendingAt = os.clock() -- terkirim; daggerUsed & cooldown ditentuin parryResult
+				DBG.LastErr = "terkirim, nunggu parryResult"
 				local cfgNow = curCfg()
 				if cfgNow then cfgNow.Adapt = (cfgNow.Adapt or 0) * 0.97 end
 				holdFace(killerRoot)
 			else
-				-- Miss: langsung cooldown 60s
-				daggerCooldownEnd = os.clock() + DAGGER_COOLDOWN
-				DBG.LastErr = "miss, cooldown 60s"
+				-- ga kekirim sama sekali: ga ada cooldown, ga ada daggerUsed
+				DBG.LastErr = DBG.LastErr or "game nolak"
 			end
 		end)
 		if not okRun then DBG.LastErr = "exec: " .. tostring(runErr) end
@@ -18810,12 +19000,17 @@ HanxAutoParry = (function()
 	local HANDLED_TIMEOUT = 1.5 -- reset handled setelah 1.5 detik
 	DBG.Reasons = DBG.Reasons or {}
 	local lastWhy, lastWhyAt = nil, 0
+	local FIRE_TOLERANCE = 0.1 -- detik; loop ngecek tiap frame/ping, window 20ms kelewat terus
+	local FAR_TRACK_GAP = 30 -- stud; killer lebih jauh dari ini = bukan serangan ke lu, jangan parry/hadap
+	local CLOSE_BONUS_MAX = 1.5 -- stud; bonus jarak dari killer yang lagi ngedeket. set 0 buat mati
 	local function noteReject(why)
 		local now = os.clock()
-		if why == lastWhy and now - lastWhyAt < 0.5 then return end
-		lastWhy, lastWhyAt = why, now
+		local key = why:match("^[^:(]+") or why
+		if key == lastWhy and now - lastWhyAt < 0.5 then return end
+		lastWhy, lastWhyAt = key, now
 		local list = DBG.Reasons
 		list[#list + 1] = string.format("%.1f %s", now, why)
+		print("[HANX parry] " .. why)
 		while #list > 8 do table.remove(list, 1) end
 		DBG.LastReject = why
 	end
@@ -19030,7 +19225,13 @@ HanxAutoParry = (function()
 		end)
 	end
 	if LP.Character then watchHealth(LP.Character) end
-	track(LP.CharacterAdded:Connect(watchHealth))
+	track(LP.CharacterAdded:Connect(function(char)
+		-- round/respawn baru: dagger siap lagi (sesuai game)
+		daggerUsed = false
+		for t in pairs(handledTracks) do handledTracks[t] = nil end
+		for t in pairs(handledAt) do handledAt[t] = nil end
+		watchHealth(char)
+	end))
 
 	local function monitorAttack(char, track)
 		if not API.Enabled or not char or not char.Parent then return end
@@ -19139,14 +19340,14 @@ HanxAutoParry = (function()
 					end
 				end
 				-- FOKUS: selama serangan, badan hadap ke killer (yaw saja, posisi tetap)
-				if HV.FeatureState.AutoParryFocus == true then
-					local flatK = Vector3.new(kHRP.Position.X - myHRP.Position.X, 0, kHRP.Position.Z - myHRP.Position.Z)
-					if flatK.Magnitude > 0.1 then
-						myHRP.CFrame = CFrame.lookAt(myHRP.Position, myHRP.Position + flatK.Unit)
-					end
+				if HV.FeatureState.AutoParryFocus == true and (kHRP.Position - myHRP.Position).Magnitude <= FAR_TRACK_GAP then
+					faceTarget = kHRP
+					faceUntil = os.clock() + 0.25
 				end
 				-- bulatkan ke frame terdekat
-				if tp + frameDt * speed * 0.5 >= targetTp then
+				-- slider ga boleh lewat batas telat (MaxFireTp), kalau lewat parry ga pernah nyala
+				local fireAt = math.min(targetTp, rule.MaxFireTp - 0.02)
+				if tp + frameDt * speed * 0.5 >= fireAt then
 					local gap, aimDot, toFlat = bodyThreat(myChar, myHRP, kHRP)
 					local closing = 0
 					if toFlat.Magnitude > 0.1 and velEst then
@@ -19160,30 +19361,77 @@ HanxAutoParry = (function()
 						reach = math.max(cfg.Range, data.reach + rule.ReachPad) + pingAdd
 						lastTp = data.tp + 0.1
 					end
-					DBG.RangeBonus = 0 -- manual: tanpa bonus jangkauan otomatis
+					local closeBonus = math.min(math.max(closing, 0) * horizon, CLOSE_BONUS_MAX)
+					DBG.RangeBonus = closeBonus
+					local effGap = gap - closeBonus
+					local farTrack = gap > FAR_TRACK_GAP
+					-- hadap killer hanya jika Fokus Killer ON DAN ada animasi serangan
+					if HV.FeatureState.AutoParryFocus == true and not farTrack and gap <= 12 then
+						local hum2 = char:FindFirstChildOfClass("Humanoid")
+						local anim2 = hum2 and hum2:FindFirstChildOfClass("Animator")
+						local attacking = false
+						if anim2 then
+							for _, t in ipairs(anim2:GetPlayingAnimationTracks()) do
+								local isPlay, tp2 = readTrack(t)
+								if isPlay and tp2 < 0.5 then
+									local id2 = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
+									if IsAttackAnim(id2) then attacking = true; break end
+								end
+							end
+						end
+						if attacking then
+							faceTarget = kHRP
+							faceUntil = os.clock() + 0.3
+						end
+					end
 					local vipStrict = (activeTier() == "vip")
 					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
 					local connects = aimedEarly
-						and tp <= lastTp
+						and not farTrack
+						and tp <= lastTp + FIRE_TOLERANCE
 						and (os.clock() - startT) >= confirmWait
 						and not isCancelled(track)
 						and (
-							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
-							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
+							attackReachesMe(effGap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
+							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and effGap <= reach * 1.1)
 						)
 					-- VIP: fire segera, jangan blokir
-					if connects and activeTier() ~= "vip" and math.random() < 0.08 then
+					local droppedRandom = false
+					-- no-miss: fire cuma kalau yakin kena (jarak + hadap + window jelas)
+					if connects and (effGap > reach or aimDot < 0.5 or tp > lastTp) then
 						connects = false
 					end
 					if not connects then
-						noteReject(not aimedEarly and "fake: ga mengarah saat mulai" or ((os.clock() - startT) < confirmWait and "tunggu confirm" or "jangkauan/arah ga kena"))
+						local why
+						if farTrack then
+							why = string.format("target jauh, bukan ke lu (gap %.0f)", gap)
+						elseif not aimedEarly then
+							why = "fake: ga mengarah saat mulai"
+						elseif (os.clock() - startT) < confirmWait then
+							why = "tunggu confirm"
+						elseif droppedRandom then
+							why = "acak 8% (free)"
+						elseif tp > lastTp + FIRE_TOLERANCE then
+							why = string.format("telat: tp %.2f > batas %.2f", tp, lastTp)
+						elseif closing < -2.5 and effGap > 7 then
+							why = "menjauh cepat (fake swing)"
+						elseif effGap > reach then
+							why = string.format("jauh: gap %.1f > reach %.1f", effGap, reach)
+						else
+							why = string.format("arah: aimDot %.2f", aimDot)
+						end
+						noteReject(why)
 					end
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
 						DBG.LastAttemptAt = os.clock()
+						DBG.LastErr = ""
 						local fired = ExecuteLegitParry(kHRP)
-						if not fired then noteReject("parry ditolak (cooldown/dagger/game)") end
+						if not fired then
+							local err = DBG.LastErr
+							noteReject("parry ditolak: " .. ((err ~= nil and err ~= "") and err or "game nolak"))
+						end
 						if fired then
 							handledTracks[track] = true
 							handledAt[track] = os.clock()
@@ -19326,7 +19574,98 @@ HanxAutoParry = (function()
 		end
 	end)
 
-	-- ===== RING VISUAL: Ritual Ring (visual saja; logic parry tidak disentuh) =====
+	
+	-- ===== FAST TAP PARRY =====
+	-- Deteksi animasi serangan di awal (tp < 0.1), fire langsung
+	-- Tidak fire kalau killer tidak serang
+	local fastParryCooldown = 0
+	local FAST_RANGE = 10 -- lebih jauh
+	local FAST_AIMDOT = 0.15 -- lebih longgar
+	local FAST_COOLDOWN = 0.3 -- lebih cepat
+	local FAST_TP_MAX = 0.35 -- lebih longgar, kurang miss
+
+	task.spawn(function()
+		while true do
+			if not API.Alive then task.wait(0.5); continue end
+			if API.Enabled and activeTier() == "vip" and os.clock() > fastParryCooldown then
+				pcall(function()
+					local myChar = LP.Character
+					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+					if not myRoot then return end
+
+					-- Bersihkan char yang sudah tidak valid
+					for char in pairs(watchedChars) do
+						if not char.Parent then watchedChars[char] = nil end
+					end
+
+					for char in pairs(watchedChars) do
+						if not char.Parent then continue end
+						local kRoot = char:FindFirstChild("HumanoidRootPart")
+						if not kRoot then continue end
+
+						local gap, aimDot = bodyThreat(myChar, myRoot, kRoot)
+						local anyDir = HV.FeatureState.AutoParryAnyDir == true
+						if gap > FAST_RANGE then continue end
+						if not anyDir and aimDot < FAST_AIMDOT then continue end
+
+						-- Cek dinding: multi-ray untuk pastikan tidak terhalang
+						local rayParams = RaycastParams.new()
+						rayParams.FilterType = Enum.RaycastFilterType.Exclude
+						rayParams.FilterDescendantsInstances = {myChar, char}
+						rayParams.IgnoreWater = true
+						
+						local blocked = false
+						local checkPoints = {
+							myRoot.Position,
+							myRoot.Position + Vector3.new(0, 1.5, 0), -- kepala
+							myRoot.Position + Vector3.new(0, -1, 0), -- kaki
+						}
+						for _, origin in ipairs(checkPoints) do
+							local dir = kRoot.Position - origin
+							local result = workspace:Raycast(origin, dir, rayParams)
+							if result and result.Instance and result.Instance.CanCollide then
+								blocked = true
+								break
+							end
+						end
+						if blocked then continue end -- ada dinding
+
+						-- Cek animasi serangan yang baru mulai
+						local hum = char:FindFirstChildOfClass("Humanoid")
+						local anim = hum and hum:FindFirstChildOfClass("Animator")
+						if not anim then continue end
+
+						for _, track in ipairs(anim:GetPlayingAnimationTracks()) do
+							local isPlay, tp = readTrack(track)
+							if not isPlay or tp > FAST_TP_MAX then continue end
+
+							local id = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
+							if id == "" then continue end
+
+							-- Cek apakah ini animasi serangan
+							if not IsAttackAnim(id) then
+								local safe, sid = isSafeKillerAttack(track, char)
+								if not safe then continue end
+								id = sid
+							end
+
+							-- Animasi serangan baru mulai + dekat + hadap = fire
+							local fired = ExecuteLegitParry(kRoot)
+							if fired then
+								fastParryCooldown = os.clock() + FAST_COOLDOWN
+								DBG.LastSuccessAnim = id
+								DBG.LastSuccessTp = tp
+								break
+							end
+						end
+					end
+				end)
+			end
+			task.wait(0.02) -- ~50fps
+		end
+	end)
+
+-- ===== RING VISUAL: Ritual Ring (visual saja; logic parry tidak disentuh) =====
 	local RING_NAME = "HanxAutoParryRing"
 	local RING_Y = -2.55
 	local RING_COLOR = Color3.fromRGB(255, 62, 86)
@@ -23186,9 +23525,11 @@ HanxAntiSlowVault = (function()
 		API.On = on
 		local cs = game:GetService("CollectionService")
 		if on then
+			local removed = 0
 			for _, v in ipairs(cs:GetTagged("SlowVault")) do
-				pcall(function() cs:RemoveTag(v, "SlowVault") end)
+				pcall(function() cs:RemoveTag(v, "SlowVault"); removed = removed + 1 end)
 			end
+			print("[AntiSlowVault] Removed " .. removed .. " tags")
 			if API.TagConn then pcall(function() API.TagConn:Disconnect() end) end
 			API.TagConn = cs:GetInstanceAddedSignal("SlowVault"):Connect(function(inst)
 				if API.On then pcall(function() cs:RemoveTag(inst, "SlowVault") end) end
@@ -23196,7 +23537,8 @@ HanxAntiSlowVault = (function()
 		else
 			if API.TagConn then pcall(function() API.TagConn:Disconnect() end); API.TagConn = nil end
 		end
-		applyForceFast(on)
+		local ok = pcall(applyForceFast, on)
+		print("[AntiSlowVault] Hook: " .. tostring(ok) .. " | Mod: " .. tostring(API.Mod ~= nil))
 	end
 
 	HV.SharedEnv.HanxAntiSlowVault = API
