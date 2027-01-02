@@ -20415,13 +20415,18 @@ HanxFakePerks = (function()
 		return total
 	end
 
+	local lastSpeedChar, lastSpeedValue = nil, nil
 	local function applySpeed()
 		if isKiller() then return end
 		local char = LocalPlayer.Character
 		local total = totalBuff()
 		if char then
+			local value = total > 0 and 1 + total / 14 or 1
+			-- tulis attribute cuma kalau nilainya berubah (heartbeat manggil ini tiap 0.1 dtk; nulis terus bikin jalan kedut)
+			if char == lastSpeedChar and value == lastSpeedValue then return end
+			lastSpeedChar, lastSpeedValue = char, value
 			pcall(function()
-				char:SetAttribute("speedboost", total > 0 and 1 + total / 14 or 1)
+				char:SetAttribute("speedboost", value)
 			end)
 		end
 	end
@@ -20555,7 +20560,7 @@ HanxFakePerks = (function()
 			local function onEvent(_, sprintFlag)
 				if not API.On.QuickRecovery then return end
 				if sprintFlag ~= true then return end
-				tryBuff("QuickRecovery", 5.6, 3)
+				tryBuff("QuickRecovery", 2.8, 3) -- 1 + 2.8/14 = +20%
 			end
 			pcall(function()
 				local remotes = ReplicatedStorage:FindFirstChild("Remotes")
