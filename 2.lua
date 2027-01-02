@@ -18493,6 +18493,9 @@ HanxAutoParry = (function()
 	local lastParryAttempt = 0
 	local lastTry = 0
 	local busy = false
+	local daggerCooldownEnd = 0
+	local daggerUsed = false -- true jika parry sukses, harus kena hit dulu
+	local DAGGER_COOLDOWN = 60
 
 	local faceToken = 0
 	local function faceKiller(myRoot, killerRoot)
@@ -18524,7 +18527,11 @@ HanxAutoParry = (function()
 			if cc ~= nil and cc ~= char and type(ctrl._bindCharacter) == "function" then
 				pcall(ctrl._bindCharacter, ctrl, char)
 			end
-			if ctrl.isParryOnCooldown == true then blocked = true; DBG.LastErr = "cooldown"; return false end
+			if ctrl.isParryOnCooldown == true then 
+				blocked = true
+				DBG.LastErr = "cooldown"
+				return false 
+			end
 			if ctrl.isParryResolving == true then blocked = true; DBG.LastErr = "resolving"; return false end
 			if type(ctrl.CanUse) == "function" and ctrl:CanUse() == false then blocked = true; DBG.LastErr = "CanUse=false"; return false end
 			return ctrl:Parry()
@@ -18698,10 +18705,21 @@ HanxAutoParry = (function()
 		if carryBlocked() then DBG.LastErr = "digendong / baru lepas"; return false end
 		if busy or not API.Enabled or not LP.Character then return false end
 		local now = os.clock()
+		-- Cek cooldown dagger
+		if now < daggerCooldownEnd then
+			DBG.LastErr = "cooldown " .. math.ceil(daggerCooldownEnd - now) .. "s"
+			return false
+		end
+		-- Cek dagger sudah dipakai (harus kena hit dulu)
+		if daggerUsed then
+			DBG.LastErr = "dagger used, tunggu kena hit"
+			return false
+		end
 		if (now - lastTry) < 0.012 then return false end
 		if (now - lastParryAttempt) < TUNE.RelockSec then return false end
 		lastTry = now
 		busy = true
+		local busyStart = os.clock()
 		local didParry = false
 
 		local okRun, runErr = pcall(function()
@@ -18740,22 +18758,56 @@ HanxAutoParry = (function()
 
 			if success then
 				didParry = true
+				daggerUsed = true -- parry sukses, harus kena hit dulu
 				DBG.LastFireAt = os.clock()
 				DBG.LastSuccessAt = os.clock()
 				local cfgNow = curCfg()
 				if cfgNow then cfgNow.Adapt = (cfgNow.Adapt or 0) * 0.97 end
 				holdFace(killerRoot)
+			else
+				-- Miss: langsung cooldown 60s
+				daggerCooldownEnd = os.clock() + DAGGER_COOLDOWN
+				DBG.LastErr = "miss, cooldown 60s"
 			end
 		end)
 		if not okRun then DBG.LastErr = "exec: " .. tostring(runErr) end
 		busy = false
 		return didParry
 	end
+	-- Safety: reset busy jika stuck lebih dari 2 detik
+	local handledTracks = setmetatable({}, { __mode = "k" }) -- sudah diparry pada putaran anim ini
+	local handledAt = setmetatable({}, { __mode = "k" }) -- waktu handled
+	local lastCooldownState = false
+	track(RunService.Heartbeat:Connect(function()
+		if busy and busyStart and (os.clock() - busyStart) > 2 then
+			busy = false
+			DBG.LastErr = "busy timeout reset"
+		end
+		-- Reset handled tracks saat cooldown selesai
+		local inCooldown = os.clock() < daggerCooldownEnd
+		if inCooldown and not lastCooldownState then
+			local rem = math.ceil(daggerCooldownEnd - os.clock())
+			local reason = daggerUsed and "kena hit" or "miss"
+			pcall(function()
+				if HV.notify then HV.notify("Dagger Cooldown", reason .. " - " .. rem .. "s", 3) end
+			end)
+		end
+		if lastCooldownState and not inCooldown then
+			for t in pairs(handledTracks) do handledTracks[t] = nil end
+			for t in pairs(handledAt) do handledAt[t] = nil end
+			daggerUsed = false
+			DBG.LastErr = "cooldown selesai, reset"
+			pcall(function()
+				if HV.notify then HV.notify("Dagger Ready", "Bisa parry lagi", 2) end
+			end)
+		end
+		lastCooldownState = inCooldown
+	end))
 
 	-- ===== TRIGGER: tunggu momen pukulan (cek tiap frame) =====
 	local pendingTracks = setmetatable({}, { __mode = "k" })
-	local handledTracks = setmetatable({}, { __mode = "k" }) -- sudah diparry pada putaran anim ini
 	local watchedChars = setmetatable({}, { __mode = "k" })
+	local HANDLED_TIMEOUT = 1.5 -- reset handled setelah 1.5 detik
 
 	local function readTrack(t)
 		local ok, playing, tp, len = pcall(function()
@@ -18812,7 +18864,7 @@ HanxAutoParry = (function()
 	-- PURE: serangan benar-benar mengancam badan (anti buang dagger)
 	-- anyDir = true → boleh dari arah mana pun (termasuk ngejar dari belakang)
 	local function attackReachesMe(gap, aimDot, closing, horizon, reach, tune, vipStrict, anyDir)
-		local predicted = gap - rangeBonus(closing, horizon, tune.MaxRangeBonus or 8)
+		local predicted = gap -- manual: tanpa bonus jangkauan otomatis
 		if predicted > reach then return false end
 
 		-- Fake swing di tempat / menjauh jauh → selalu tolak (buang dagger)
@@ -18956,7 +19008,16 @@ HanxAutoParry = (function()
 			healthConn = track(hum.HealthChanged:Connect(function(h)
 				local dropped = h < last
 				last = h
-				if dropped and API.Alive then pcall(learnFromHit); pcall(adaptOnHit) end
+				if dropped and API.Alive then 
+					pcall(learnFromHit)
+					pcall(adaptOnHit)
+					-- Kena hit setelah parry sukses: mulai cooldown 60s
+					if daggerUsed then
+						daggerUsed = false
+						daggerCooldownEnd = os.clock() + DAGGER_COOLDOWN
+						DBG.LastErr = "kena hit, cooldown 60s"
+					end
+				end
 			end))
 		end)
 	end
@@ -18965,6 +19026,11 @@ HanxAutoParry = (function()
 
 	local function monitorAttack(char, track)
 		if not API.Enabled or not char or not char.Parent then return end
+		-- Reset handled jika sudah timeout
+		if handledTracks[track] and handledAt[track] and (os.clock() - handledAt[track]) > HANDLED_TIMEOUT then
+			handledTracks[track] = nil
+			handledAt[track] = nil
+		end
 		if pendingTracks[track] or handledTracks[track] then return end
 		if not curCfg() then return end
 		local playing = select(1, readTrack(track))
@@ -18972,27 +19038,6 @@ HanxAutoParry = (function()
 		pendingTracks[track] = true
 		local startT = os.clock()
 		local trackAnimId = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
-		-- rekomendasi sebelum hit: hanya kalau killer dekat (<= 40 studs) dan mengarah ke kita
-		local recNear = false
-		do
-			local myCharRec = LP.Character
-			local myRootRec = myCharRec and myCharRec:FindFirstChild("HumanoidRootPart")
-			local kRootRec = char:FindFirstChild("HumanoidRootPart")
-			if myRootRec and kRootRec then
-				local gapRec, dotRec = bodyThreat(myCharRec, myRootRec, kRootRec)
-				recNear = gapRec <= 40 and dotRec >= 0.3
-			end
-		end
-		-- rekomendasi sebelum hit: anim yang sudah dipelajari -> Timing diset ke waktu hit yang tercatat
-		do
-			local tierNow = activeTier()
-			local recData = HIT_DATA[trackAnimId]
-			if recNear and tierNow and recData and (recData.n or 0) >= LEARN_MIN_SAMPLES then
-				local recMs = math.clamp(math.floor(recData.tp * 1000 + 0.5), 0, 400)
-				setTimingUi(tierNow, recMs, "rec " .. recMs .. " ms")
-				adaptNotify("rekomendasi " .. recMs .. " ms (anim sudah dipelajari)")
-			end
-		end
 		if trackAnimId ~= "" then
 			DBG.LastAnimId = trackAnimId
 			DBG.LastAnimAt = os.clock()
@@ -19011,7 +19056,7 @@ HanxAutoParry = (function()
 				local isVipTier = (activeTier() == "vip")
 				local rule = isVipTier and VIP_MODES[T.vip.Mode] or FREE_RULE
 				local anyDir = HV.FeatureState.AutoParryAnyDir == true
-				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
+				local data = nil -- manual: timing cuma dari slider
 				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
 				local maxTp = data and math.max(1.25, data.tp + 0.1) or 1.25
 				if (os.clock() - startT) > maxTp + 0.35 then break end
@@ -19049,15 +19094,8 @@ HanxAutoParry = (function()
 
 				local ping = pingEff()
 				local speed = trackSpeed(track)
-				local targetTp
-				if data then
-					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
-				else
-					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
-				end
-				-- VIP: fire lebih awal
-				if isVipTier then targetTp = math.max(0.02, targetTp - 0.05) end
-				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
+				local sliderMs = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
+				local targetTp = sliderMs / 1000 -- manual: slider saja
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
 				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
 				-- - dalam jangkauan: strafe melingkar kiri/kanan bergantian biar ga diem di garis pukulan
@@ -19105,7 +19143,7 @@ HanxAutoParry = (function()
 						reach = math.max(cfg.Range, data.reach + rule.ReachPad) + pingAdd
 						lastTp = data.tp + 0.1
 					end
-					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus or 8)
+					DBG.RangeBonus = 0 -- manual: tanpa bonus jangkauan otomatis
 					local vipStrict = (activeTier() == "vip")
 					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
@@ -19126,6 +19164,7 @@ HanxAutoParry = (function()
 						DBG.LastAttemptAt = os.clock()
 						if ExecuteLegitParry(kHRP) then
 							handledTracks[track] = true
+							handledAt[track] = os.clock()
 							DBG.LastSuccessAnim = trackAnimId
 							DBG.LastSuccessTp = tp
 							break
@@ -24526,10 +24565,6 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(v) or 0, 0, 400)
 		if HanxAutoParry then HanxAutoParry.SetFreeTiming(HV.FeatureState.AutoParryFreeTiming) end
 	end
-	HV.Callbacks["Survivor / AutoParryFreeTimingAuto"] = function(v)
-		HV.FeatureState.AutoParryFreeTimingAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(HV.FeatureState.AutoParryFreeTimingAuto) end
-	end
 	HV.Callbacks["Survivor / KillerCD"] = function(v)
 		HV.FeatureState.KillerCDEnable = (v == true)
 		if v then
@@ -24578,10 +24613,6 @@ function HV.buildSurvivor()
 	HV.Callbacks["Survivor / AutoParryVipTiming"] = function(v)
 		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(v) or 0, 0, 400)
 		if HanxAutoParry then HanxAutoParry.SetVipTiming(HV.FeatureState.AutoParryVipTiming) end
-	end
-	HV.Callbacks["Survivor / AutoParryVipTimingAuto"] = function(v)
-		HV.FeatureState.AutoParryVipTimingAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetVipTimingAuto(HV.FeatureState.AutoParryVipTimingAuto) end
 	end
 	HV.Callbacks["Survivor / AutoParryVipHitbox"] = function(v)
 		HV.FeatureState.AutoParryVipHitbox = (v == true)
@@ -27195,8 +27226,6 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 180, Suffix = " ms",
 			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 180 end },
-			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
-			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
 			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
 			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
@@ -27235,8 +27264,6 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryFreeRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
 			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return HV.FeatureState.AutoParryFreeTiming or 0 end },
-			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
-			  GetState = function() return HV.FeatureState.AutoParryFreeTimingAuto ~= false end },
 		},
 	})
 
