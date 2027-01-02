@@ -24413,9 +24413,38 @@ function HV.buildSurvivor()
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local rawSpawn = task.spawn
 
+	-- Killer CD Tracker (Free)
+	print("[HanxHub] Building Killer CD Tracker section...")
+	local killerCDSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "KILLER CD TRACKER")
+	print("[HanxHub] Killer CD section created:", killerCDSec ~= nil)
+	HV.addFeatureRow(killerCDSec, {
+		Title = "Killer CD Tracker",
+		Subtitle = "Track killer skill cooldowns • FREE",
+		Icon = "clock",
+		Key = "Survivor / KillerCD",
+		Vip = false,
+		SyncKey = "KillerCDEnable",
+		GetState = function() return HV.FeatureState.KillerCDEnable == true end,
+		OnToggle = function(v)
+			HV.FeatureState.KillerCDEnable = (v == true)
+			if v then
+				if not HV._killerCDGui then
+					HV._killerCDGui = HV.createKillerCDGui()
+				end
+				if HV._killerCDGui then HV._killerCDGui.Enabled = true end
+			else
+				if HV._killerCDGui then HV._killerCDGui.Enabled = false end
+			end
+		end,
+		Controls = {
+			{ Type = "toggle", Label = "Minimize", Default = false, Key = "Survivor / KillerCDMin",
+			  GetState = function() return HV.FeatureState.KillerCDMin == true end },
+		},
+	})
+
 	-- MOONWALK (Hanx) - di tab Survivor
-	local moveSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOVEMENT")
-	HV.addFeatureRow(moveSec, {
+	local mw2Sec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOONWALK V2")
+	HV.addFeatureRow(mw2Sec, {
 		Title = "Moonwalk V2",
 		Subtitle = "Moonwalk glitch V2 + floating button • FREE",
 		Icon = "fast-forward",
@@ -24431,7 +24460,8 @@ function HV.buildSurvivor()
 			  GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V2 and HV.HanxMoonwalk.V2.Float ~= nil) end },
 		},
 	})
-	HV.addFeatureRow(moveSec, {
+	local mw1Sec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOONWALK V1")
+	HV.addFeatureRow(mw1Sec, {
 		Title = "Moonwalk V1",
 		Subtitle = "Classic moonwalk (B key) • FREE",
 		Icon = "rotate-ccw",
@@ -24500,6 +24530,21 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryFreeTimingAuto = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(HV.FeatureState.AutoParryFreeTimingAuto) end
 	end
+	HV.Callbacks["Survivor / KillerCD"] = function(v)
+		HV.FeatureState.KillerCDEnable = (v == true)
+		if v then
+			if not HV._killerCDGui then
+				HV._killerCDGui = HV.createKillerCDGui()
+			end
+			if HV._killerCDGui then HV._killerCDGui.Enabled = true end
+		else
+			if HV._killerCDGui then HV._killerCDGui.Enabled = false end
+		end
+	end
+	HV.Callbacks["Survivor / KillerCDMin"] = function(v)
+		HV.FeatureState.KillerCDMin = (v == true)
+	end
+
 	HV.Callbacks["Survivor / AutoParryFree"] = function(v)
 		local want = (v == true)
 		if want then
@@ -26808,6 +26853,321 @@ function HV.buildSurvivor()
 	end
 
 
+	-- Killer CD Tracker GUI
+	function HV.createKillerCDGui()
+		local GuiParent = HV.GUIParent or HV.CoreGui or PlayerGui
+		local old = GuiParent:FindFirstChild("HanxKillerCD")
+		if old then old:Destroy() end
+		
+		local sg = Instance.new("ScreenGui")
+		sg.Name = "HanxKillerCD"
+		sg.ResetOnSpawn = false
+		sg.Enabled = false
+		sg.Parent = GuiParent
+		
+		local minimized = false
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromOffset(140, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		frame.Position = UDim2.new(0.5, -70, 0, 8)
+		frame.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+		frame.BackgroundTransparency = 0.08
+		frame.BorderSizePixel = 0
+		frame.Parent = sg
+		
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = frame
+		
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(120, 40, 40)
+		stroke.Thickness = 1
+		stroke.Transparency = 0.5
+		stroke.Parent = frame
+		
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, 6)
+		pad.PaddingBottom = UDim.new(0, 6)
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		pad.Parent = frame
+		
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Padding = UDim.new(0, 3)
+		layout.Parent = frame
+		
+		local headerRow = Instance.new("Frame")
+		headerRow.Size = UDim2.new(1, 0, 0, 16)
+		headerRow.BackgroundTransparency = 1
+		headerRow.LayoutOrder = 1
+		headerRow.Parent = frame
+		
+		local header = Instance.new("TextLabel")
+		header.Size = UDim2.new(1, -20, 1, 0)
+		header.BackgroundTransparency = 1
+		header.TextColor3 = Color3.fromRGB(255, 255, 255)
+		header.TextSize = 11
+		header.Font = Enum.Font.GothamBold
+		header.TextXAlignment = Enum.TextXAlignment.Left
+		header.Text = "Killer"
+		header.Parent = headerRow
+		
+		local minBtn = Instance.new("TextButton")
+		minBtn.Size = UDim2.fromOffset(16, 16)
+		minBtn.Position = UDim2.new(1, -16, 0, 0)
+		minBtn.BackgroundTransparency = 1
+		minBtn.Text = "−"
+		minBtn.TextColor3 = Color3.fromRGB(150, 150, 160)
+		minBtn.TextSize = 14
+		minBtn.Font = Enum.Font.GothamBold
+		minBtn.Parent = headerRow
+		
+		local rows = {}
+		local currentRows = {}
+		
+		local function makeRow(name, order)
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, 0, 0, 16)
+			row.BackgroundTransparency = 1
+			row.LayoutOrder = order
+			row.Parent = frame
+			
+			local dot = Instance.new("Frame")
+			dot.Size = UDim2.fromOffset(6, 6)
+			dot.Position = UDim2.fromOffset(2, 5)
+			dot.BackgroundColor3 = Color3.fromRGB(80, 220, 80)
+			dot.BorderSizePixel = 0
+			dot.Parent = row
+			local dc = Instance.new("UICorner")
+			dc.CornerRadius = UDim.new(1, 0)
+			dc.Parent = dot
+			
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(0.55, -12, 1, 0)
+			nameLbl.Position = UDim2.fromOffset(12, 0)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Text = name
+			nameLbl.TextSize = 10
+			nameLbl.Font = Enum.Font.GothamMedium
+			nameLbl.TextColor3 = Color3.fromRGB(170, 170, 180)
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = row
+			
+			local statusLbl = Instance.new("TextLabel")
+			statusLbl.Size = UDim2.new(0.45, 0, 1, 0)
+			statusLbl.Position = UDim2.new(0.55, 0, 0, 0)
+			statusLbl.BackgroundTransparency = 1
+			statusLbl.Text = "Ready"
+			statusLbl.TextSize = 10
+			statusLbl.Font = Enum.Font.GothamBold
+			statusLbl.TextColor3 = Color3.fromRGB(80, 220, 80)
+			statusLbl.TextXAlignment = Enum.TextXAlignment.Right
+			statusLbl.Parent = row
+			
+			rows[name] = { status = statusLbl, dot = dot }
+			currentRows[name] = row
+			return row
+		end
+		
+		local dragging, dragStart, startPos = false, nil, nil
+		frame.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragStart = input.Position
+				startPos = frame.Position
+			end
+		end)
+		frame.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+			end
+		end)
+		HV.UserInputService.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local delta = input.Position - dragStart
+				frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end)
+		
+		minBtn.MouseButton1Click:Connect(function()
+			minimized = not minimized
+			minBtn.Text = minimized and "+" or "−"
+			for _, row in pairs(currentRows) do
+				row.Visible = not minimized
+			end
+		end)
+		
+		local skillCD = {}
+		local skillActive = {}
+		local SKILL_ANIMS = {
+			["75613723058031"] = { name = "Kentut", cd = 26 },
+			["100014992013740"] = { name = "Slash", cd = 28 },
+			["88848807662765"] = { name = "Leap", cd = 24 },
+			["98163597193511"] = { name = "Mark", cd = 16 },
+			["134450878841800"] = { name = "Rantai", cd = 46 },
+		}
+		
+		local function triggerCD(skill, duration)
+			skillActive[skill] = false
+			skillCD[skill] = os.clock() + duration
+		end
+		
+		local function findKiller()
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= LP and p.Team and string.find(string.lower(p.Team.Name), "killer") then
+					return p
+				end
+			end
+			return nil
+		end
+		
+		local function getKillerType(player)
+			if not player then return nil end
+			local rs = game:GetService("ReplicatedStorage")
+			local killers = rs:FindFirstChild("Killers")
+			if killers then
+				for _, folder in ipairs(killers:GetChildren()) do
+					if folder:IsA("Folder") and not string.match(folder.Name, "!") then
+						local name = string.lower(folder.Name)
+						for _, val in pairs(player:GetAttributes()) do
+							if type(val) == "string" and string.lower(val) == name then
+								return name
+							end
+						end
+						local char = player.Character
+						if char then
+							for _, val in pairs(char:GetAttributes()) do
+								if type(val) == "string" and string.lower(val) == name then
+									return name
+								end
+							end
+						end
+					end
+				end
+			end
+			return nil
+		end
+		
+		local function getKillerKey(kType)
+			if not kType then return nil end
+			if string.find(kType, "abys") then return "ABYS" end
+			if string.find(kType, "hidden") then return "HIDDEN" end
+			if string.find(kType, "slasher") then return "SLASHER" end
+			if string.find(kType, "veil") then return "VEIL" end
+			if string.find(kType, "butcher") or string.find(kType, "bucther") then return "BUTCHER" end
+			return nil
+		end
+		
+		local hooked = {}
+		local function watchKiller(player)
+			if hooked[player] then return end
+			local char = player.Character
+			if not char then return end
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local anim = hum and hum:FindFirstChildOfClass("Animator")
+			if not anim then return end
+			hooked[player] = true
+			anim.AnimationPlayed:Connect(function(track)
+				local id = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+")
+				if id and SKILL_ANIMS[id] then
+					local s = SKILL_ANIMS[id]
+					triggerCD(s.name, s.cd)
+				end
+			end)
+			char.AttributeChanged:Connect(function(attr)
+				if attr == "LakeMist" then
+					local val = char:GetAttribute("LakeMist")
+					if val == true then
+						skillActive["LakeMist"] = true
+						skillCD["LakeMist"] = 0
+					elseif val == false and skillActive["LakeMist"] then
+						triggerCD("LakeMist", 30)
+					end
+				elseif attr == "PursuitStartup" then
+					if char:GetAttribute("PursuitStartup") == true then
+						triggerCD("Kretek", 80)
+					end
+				elseif attr == "special" then
+					if char:GetAttribute("special") == false then
+						triggerCD("SpearPasif", 45)
+					end
+				end
+			end)
+		end
+		
+		local function clearRows()
+			for _, row in pairs(currentRows) do
+				if row and row.Parent then row:Destroy() end
+			end
+			currentRows = {}
+			rows = {}
+		end
+		
+		local function setupRows(kKey)
+			clearRows()
+			local skills = {}
+			if kKey == "ABYS" then
+				skills = { "Kentut", "Slash" }
+			elseif kKey == "HIDDEN" then
+				skills = { "Leap", "Mark" }
+			elseif kKey == "SLASHER" then
+				skills = { "LakeMist", "Kretek" }
+			elseif kKey == "VEIL" then
+				skills = { "Spear" }
+			elseif kKey == "BUTCHER" then
+				skills = { "Rantai" }
+			end
+			for i, name in ipairs(skills) do
+				makeRow(name, i + 1)
+			end
+		end
+		
+		local lastKey = nil
+		RunService.Heartbeat:Connect(function()
+			if not sg.Enabled then return end
+			local killer = findKiller()
+			if killer then
+				watchKiller(killer)
+				header.Text = killer.DisplayName
+				local kType = getKillerType(killer)
+				local kKey = getKillerKey(kType)
+				if kKey ~= lastKey then
+					lastKey = kKey
+					setupRows(kKey)
+				end
+				for name, data in pairs(rows) do
+					local lbl, dot = data.status, data.dot
+					if skillActive[name] then
+						lbl.Text = "AKTIF"
+						lbl.TextColor3 = Color3.fromRGB(255, 200, 50)
+						dot.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+					else
+						local endT = skillCD[name] or 0
+						local rem = math.ceil(endT - os.clock())
+						if rem > 0 then
+							lbl.Text = rem .. "s"
+							lbl.TextColor3 = Color3.fromRGB(255, 70, 70)
+							dot.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+						else
+							lbl.Text = "Ready"
+							lbl.TextColor3 = Color3.fromRGB(80, 220, 80)
+							dot.BackgroundColor3 = Color3.fromRGB(80, 220, 80)
+						end
+					end
+				end
+			else
+				header.Text = "No Killer"
+				if lastKey then
+					lastKey = nil
+					clearRows()
+				end
+			end
+		end)
+		
+		return sg
+	end
+
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
 	local apVipSec = HV.sectionCard(HV.GUIRefs.RightColumn, "AUTO PARRY (VIP)")
 	HV.addFeatureRow(apVipSec, {
@@ -26924,7 +27284,8 @@ function HV.buildSurvivor()
 		},
 	})
 
-	HV.addFeatureRow(moveSec, {
+	local autoRunSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO RUN")
+	HV.addFeatureRow(autoRunSec, {
 		Title = "Auto Run (PC Only)",
 		Subtitle = "PC only: hold LeftShift. Not for mobile — do not turn on on phone. • FREE",
 		Icon = "footprints",
@@ -27324,7 +27685,10 @@ function HV.buildSurvivor()
 	HV.addModuleRow({ noFallSec }, { fakePerkSec })
 	HV.addModuleRow({ genFreeSec }, { palletSec })
 	HV.addModuleRow({}, { trapSec })
-	HV.addModuleRow({ moveSec }, {})
+	HV.addModuleRow({ killerCDSec }, {})
+	HV.addModuleRow({ mw2Sec }, {})
+	HV.addModuleRow({ mw1Sec }, {})
+	HV.addModuleRow({ autoRunSec }, {})
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
